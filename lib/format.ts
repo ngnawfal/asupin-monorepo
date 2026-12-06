@@ -1,0 +1,102 @@
+export function formatRupiah(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) {
+    return "Rp0";
+  }
+  const sign = amount < 0 ? "-" : "";
+  const formatted = Math.abs(Math.round(amount)).toLocaleString("id-ID");
+  return `${sign}Rp${formatted}`;
+}
+
+export function formatDistance(meters: number | null | undefined): string {
+  if (meters === null || meters === undefined) return "-";
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+export function formatDateID(dateStr: string): string {
+  if (!dateStr) return "-";
+  const d = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatTimeID(isoStr: string): string {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function getMondayISO(date = new Date()): string {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+
+export function getMapsUrl(lat: number, lng: number, label?: string): string {
+  const query = label ? `${lat},${lng} (${label})` : `${lat},${lng}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export const RULE_KEY_LABELS: Record<string, string> = {
+  avoid_spicy: "Hindari Pedas",
+  avoid_high_acid: "Hindari Asam",
+  limit_fried: "Batasi Gorengan",
+  avoid_high_sugar: "Hindari Tinggi Gula",
+  limit_refined_carb: "Batasi Karbo Olahan",
+  limit_sodium: "Batasi Natrium",
+  avoid_fried_chol: "Hindari Gorengan (Kolesterol)",
+  limit_saturated_fat: "Batasi Lemak Jenuh",
+  limit_purine: "Batasi Purin",
+  exclude_peanut: "Bebas Kacang",
+  exclude_seafood: "Bebas Seafood",
+  exclude_egg: "Bebas Telur",
+  exclude_milk: "Bebas Susu",
+};
+
+export const VENDOR_TYPE_LABELS: Record<string, string> = {
+  warteg: "Warteg",
+  penyetan: "Penyetan",
+  warung_makan: "Warung Makan",
+  katering: "Katering",
+  lainnya: "Lainnya",
+};
+
+export const GOAL_LABELS: Record<string, string> = {
+  cutting: "Cutting (−300 kkal)",
+  maintain: "Maintain (Tetap)",
+  bulking: "Bulking (+300 kkal)",
+};
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  warteg_hacks: "Trik Warteg",
+  maag_gerd: "Maag / GERD",
+  diet_hemat: "Diet Hemat",
+  protein_hemat: "Protein Hemat",
+  diabetes: "Diabetes",
+  hipertensi: "Hipertensi",
+  kolesterol: "Kolesterol",
+  asam_urat: "Asam Urat",
+  umum: "Gizi Umum",
+};

@@ -1,0 +1,748 @@
+"use client";
+
+import React, { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertCircle,
+  Bot,
+  Camera,
+  Check,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Plus,
+  Send,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { useApp } from "@/components/providers/AppProvider";
+import {
+  MedicalDisclaimer,
+  MedicalSafeBadge,
+  MedicalWarningsList,
+} from "@/components/ui/MedicalBadge";
+import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
+import { api, ApiError } from "@/lib/api";
+import { formatDistance, formatRupiah, getMapsUrl } from "@/lib/format";
+import type {
+  AiChatResponse,
+  AiFoodScanResponse,
+  AiFoodTextResponse,
+} from "@/lib/types";
+
+const QUICK_PROMPTS = [
+  "Lagi pengen yang berkuah dan hangat, murah ya",
+  "Cari menu tinggi protein di bawah Rp15.000",
+  "Rekomendasi makan siang yang aman untuk maag",
+  "Yang cepat dimakan dan dekat sini",
+];
+
+interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
+  response?: AiChatResponse;
+}
+
+function AsistenContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") as
+    | "chat"
+    | "text"
+    | "scan"
+    | null;
+
+  const { location, toast } = useApp();
+  const [tab, setTab] = useState<"chat" | "text" | "scan">(
+    initialTab === "text" || initialTab === "scan" ? initialTab : "chat"
+  );
+
+  // Chat state
+  const [chatInput, setChatInput] = useState("");
+  const [chatBudget, setChatBudget] = useState("20000");
+  const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
+
+  // Food-text state
+  const [foodText, setFoodText] = useState("");
+  const [textResult, setTextResult] = useState<AiFoodTextResponse | null>(null);
+  const [textPrice, setTextPrice] = useState("15000");
+  const [textLoading, setTextLoading] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
+  const [savingTextLog, setSavingTextLog] = useState(false);
+
+  // Food-scan state
+  const [scanFile, setScanFile] = useState<File | null>(null);
+  const [scanResult, setScanResult] = useState<AiFoodScanResponse | null>(null);
+  const [scanGrams, setScanGrams] = useState<Record<string, number>>({});
+  const [scanPrice, setScanPrice] = useState("12000");
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [confirmingScan, setConfirmingScan] = useState(false);
+
+  async function sendChat(messageText?: string) {
+    const msg = (messageText ?? chatInput).trim();
+    if (!msg) return;
+    setChatInput("");
+    setChatError(null);
+    setChatTurns((prev) => [...prev, { role: "user", text: msg }]);
+    setChatLoading(true);
+    try {
+      const res = await api.aiChat({
+        message: msg,
+        lat: location.lat,
+        lng: location.lng,
+        budget_idr: chatBudget ? Number(chatBudget) : undefined,
+      });
+      setChatTurns((prev) => [
+        ...prev,
+        { role: "assistant", text: res.reply, response: res },
+      ]);
+    } catch (err) {
+      const errMsg =
+        err instanceof ApiError
+          ? err.status === 503
+            ? "Fitur Asisten AI sedang tidak aktif di server (503 UNAVAILABLE). Kamu tetap bisa menggunakan halaman Rekomendasi & LokaMakan."
+            : err.message
+          : "Gagal menghubungi Asisten AI.";
+      setChatError(errMsg);
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  async function handleAnalyzeText(e: React.FormEvent) {
+    e.preventDefault();
+    if (!foodText.trim()) return;
+    setTextLoading(true);
+    setTextError(null);
+    setTextResult(null);
+    try {
+      const res = await api.aiFoodText(foodText.trim());
+      setTextResult(res);
+    } catch (err) {
+      setTextError(
+        err instanceof ApiError
+          ? err.status === 503
+            ? "Fitur urai teks AI belum aktif di server (503). Gunakan Catat Manual di halaman Tracker."
+            : err.message
+          : "Gagal menganalisis teks makanan."
+      );
+    } finally {
+      setTextLoading(false);
+    }
+  }
+
+  async function handleConfirmFoodText() {
+    if (!textResult) return;
+    setSavingTextLog(true);
+    try {
+      const title = textResult.items.map((i) => i.name).join(" + ") || foodText;
+      await api.logMeal({
+        source: "manual",
+        title: title.slice(0, 120),
+        price_idr: Number(textPrice) || 0,
+        nutrition: textResult.total_nutrition,
+      });
+      toast("Hasil analisis teks disimpan ke Tracker!", "success");
+      setTextResult(null);
+      setFoodText("");
+    } catch (err) {
+      toast(
+        err instanceof ApiError ? err.message : "Gagal menyimpan ke Tracker.",
+        "error"
+      );
+    } finally {
+      setSavingTextLog(false);
+    }
+  }
+
+  async function handleUploadScan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!scanFile) return;
+    setScanLoading(true);
+    setScanError(null);
+    setScanResult(null);
+    try {
+      const res = await api.aiFoodScan(scanFile);
+      setScanResult(res);
+      const initialGrams: Record<string, number> = {};
+      res.items.forEach((it) => {
+        initialGrams[it.item_id] = it.estimated_grams;
+      });
+      setScanGrams(initialGrams);
+    } catch (err) {
+      setScanError(
+        err instanceof ApiError
+          ? err.status === 503
+            ? "Quick Food Scan belum aktif di server dev (DETECTOR=none / 503 UNAVAILABLE). Coba gunakan tab Urai Teks Makanan atau Catat Manual."
+            : err.message
+          : "Gagal memindai foto makanan."
+      );
+    } finally {
+      setScanLoading(false);
+    }
+  }
+
+  async function handleConfirmScan() {
+    if (!scanResult) return;
+    setConfirmingScan(true);
+    try {
+      await api.confirmFoodScan(scanResult.scan_id, {
+        items: scanResult.items.map((it) => ({
+          item_id: it.item_id,
+          grams: scanGrams[it.item_id] ?? it.estimated_grams,
+        })),
+        price_idr: Number(scanPrice) || 0,
+      });
+      toast("Hasil Quick Food Scan dikonfirmasi ke Tracker!", "success");
+      setScanResult(null);
+      setScanFile(null);
+    } catch (err) {
+      toast(
+        err instanceof ApiError ? err.message : "Gagal mengonfirmasi scan.",
+        "error"
+      );
+    } finally {
+      setConfirmingScan(false);
+    }
+  }
+
+  return (
+    <AppShell
+      title="Asisten AI Asupin"
+      subtitle="AI hanya memilih dari kandidat yang sudah lolos Medical Guard — harga dan gizi tetap dari database."
+    >
+      <div className="space-y-5">
+        {/* Tabs */}
+        <div className="bg-white rounded-2xl border border-emerald-100 p-2 inline-flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTab("chat")}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              tab === "chat"
+                ? "bg-[#1b7a56] text-white"
+                : "text-emerald-900 hover:bg-emerald-50"
+            }`}
+          >
+            <Bot className="h-4 w-4" />
+            Chat Rekomendasi
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("text")}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              tab === "text"
+                ? "bg-[#1b7a56] text-white"
+                : "text-emerald-900 hover:bg-emerald-50"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            Catat dari Teks
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("scan")}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              tab === "scan"
+                ? "bg-[#1b7a56] text-white"
+                : "text-emerald-900 hover:bg-emerald-50"
+            }`}
+          >
+            <Camera className="h-4 w-4" />
+            Quick Food Scan
+          </button>
+        </div>
+
+        {/* TAB 1: CHAT */}
+        {tab === "chat" && (
+          <div className="bg-white rounded-2xl border border-emerald-100 shadow-xs overflow-hidden flex flex-col">
+            <div className="p-4 sm:p-5 border-b border-emerald-100 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-emerald-900">
+                <Sparkles className="h-4 w-4 text-[#1b7a56]" />
+                <span>
+                  Tanyakan keinginan makanmu pakai bahasa santai (maks 30
+                  permintaan/jam).
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-emerald-800">
+                  Budget (Rp):
+                </span>
+                <input
+                  type="number"
+                  min={3000}
+                  step={1000}
+                  value={chatBudget}
+                  onChange={(e) => setChatBudget(e.target.value)}
+                  className="w-28 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-950"
+                />
+              </div>
+            </div>
+
+            <div className="p-5 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 bg-[#f9fdfb]">
+              {chatTurns.length === 0 ? (
+                <div className="py-10 text-center space-y-4">
+                  <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-[#1b7a56] flex items-center justify-center mx-auto">
+                    <Bot className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-emerald-950">
+                      Mau makan apa hari ini?
+                    </p>
+                    <p className="text-xs text-emerald-700 mt-1">
+                      Pilih salah satu pertanyaan cepat atau ketik pesanmu di
+                      bawah.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
+                    {QUICK_PROMPTS.map((qp) => (
+                      <button
+                        key={qp}
+                        type="button"
+                        onClick={() => sendChat(qp)}
+                        className="px-3.5 py-2 rounded-full bg-white border border-emerald-200 hover:border-[#1b7a56] hover:bg-emerald-50 text-xs text-emerald-900 font-medium transition-colors cursor-pointer"
+                      >
+                        “{qp}”
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                chatTurns.map((turn, idx) => (
+                  <div
+                    key={idx}
+                    className={`flex flex-col ${
+                      turn.role === "user" ? "items-end" : "items-start"
+                    } space-y-2`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                        turn.role === "user"
+                          ? "bg-[#1b7a56] text-white rounded-br-sm"
+                          : "bg-white border border-emerald-100 text-emerald-950 rounded-bl-sm shadow-xs"
+                      }`}
+                    >
+                      {turn.text}
+                      {turn.response && (
+                        <div className="mt-2 flex items-center gap-2 text-[10px] text-emerald-700">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 font-semibold">
+                            {turn.response.ai_used
+                              ? "Dipilih oleh AI"
+                              : "Fallback rekomendasi biasa"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {turn.response && turn.response.items.length > 0 && (
+                      <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {turn.response.items.map((item) => (
+                          <div
+                            key={item.menu_id}
+                            className="bg-white rounded-2xl border border-emerald-100 p-4 space-y-2 shadow-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-sm text-emerald-950">
+                                  {item.menu_name}
+                                </p>
+                                <p className="text-xs text-emerald-700">
+                                  {item.vendor_name} ·{" "}
+                                  {formatDistance(item.distance_m)}
+                                </p>
+                              </div>
+                              <span className="font-bold text-sm text-[#1b7a56] shrink-0">
+                                {formatRupiah(item.price_idr)}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap gap-1">
+                              <MedicalSafeBadge
+                                safe={item.medical_safe}
+                                compact
+                              />
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px]">
+                                {Math.round(item.nutrition.calories)} kkal ·{" "}
+                                {item.nutrition.protein_g.toFixed(1)}g P
+                              </span>
+                            </div>
+
+                            {item.reason && (
+                              <p className="text-xs text-emerald-900/80">
+                                {item.reason}
+                              </p>
+                            )}
+
+                            <MedicalWarningsList
+                              warnings={item.medical_warnings}
+                            />
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLogMenu({
+                                    menu_id: item.menu_id,
+                                    name: item.menu_name,
+                                    vendor_name: item.vendor_name,
+                                    price_idr: item.price_idr,
+                                    nutrition: item.nutrition,
+                                  })
+                                }
+                                className="flex-1 py-1.5 px-3 rounded-lg bg-[#1b7a56] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Catat
+                              </button>
+                              <a
+                                href={getMapsUrl(
+                                  item.lat,
+                                  item.lng,
+                                  item.vendor_name
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg border border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+
+              {chatLoading && (
+                <div className="inline-flex items-center gap-2 rounded-2xl bg-white border border-emerald-100 px-4 py-3 text-xs text-emerald-800">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#1b7a56]" />
+                  Asisten sedang mencocokkan menu terdekat...
+                </div>
+              )}
+
+              {chatError && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>{chatError}</span>
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendChat();
+              }}
+              className="p-3.5 border-t border-emerald-100 bg-white flex gap-2"
+            >
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ketik keinginan makanmu, misal: yang berkuah dan murah..."
+                className="flex-1 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
+              />
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="px-4 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" />
+                Kirim
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 2: FOOD TEXT */}
+        {tab === "text" && (
+          <div className="space-y-4">
+            <form
+              onSubmit={handleAnalyzeText}
+              className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-3.5"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
+                  Tulis makanan yang baru kamu makan
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={foodText}
+                  onChange={(e) => setFoodText(e.target.value)}
+                  placeholder='Contoh: "1 piring nasi goreng pakai telur ceplok, sambal, dan es teh manis"'
+                  className="w-full rounded-xl border border-emerald-200 px-4 py-3 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={textLoading || !foodText.trim()}
+                className="px-5 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {textLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                Urai Gizi & Cek Medis
+              </button>
+            </form>
+
+            {textError && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">
+                {textError}
+              </div>
+            )}
+
+            {textResult && (
+              <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
+                  {textResult.notice}
+                </div>
+
+                <div className="space-y-2.5">
+                  {textResult.items.map((it, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-sm text-emerald-950">
+                            {it.name}{" "}
+                            <span className="font-normal text-emerald-700">
+                              ({it.grams} g)
+                            </span>
+                          </p>
+                          <p className="text-xs text-emerald-800/80">
+                            {Math.round(it.nutrition.calories)} kkal · P{" "}
+                            {it.nutrition.protein_g.toFixed(1)}g · K{" "}
+                            {it.nutrition.carbs_g.toFixed(1)}g · L{" "}
+                            {it.nutrition.fat_g.toFixed(1)}g
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              it.source === "database"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {it.source === "database"
+                              ? "Database TKPI"
+                              : "Estimasi AI"}
+                          </span>
+                          <MedicalSafeBadge safe={it.medical_safe} compact />
+                        </div>
+                      </div>
+                      <MedicalWarningsList warnings={it.medical_warnings} />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-800">
+                      Total Estimasi Gizi
+                    </p>
+                    <p className="text-sm font-bold text-emerald-950 mt-0.5">
+                      {Math.round(textResult.total_nutrition.calories)} kkal · P{" "}
+                      {textResult.total_nutrition.protein_g.toFixed(1)}g · K{" "}
+                      {textResult.total_nutrition.carbs_g.toFixed(1)}g · L{" "}
+                      {textResult.total_nutrition.fat_g.toFixed(1)}g
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={textPrice}
+                      onChange={(e) => setTextPrice(e.target.value)}
+                      placeholder="Harga (Rp)"
+                      className="w-28 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingTextLog}
+                      onClick={handleConfirmFoodText}
+                      className="px-4 py-2 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {savingTextLog ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                      Konfirmasi & Catat
+                    </button>
+                  </div>
+                </div>
+
+                <MedicalDisclaimer text={textResult.disclaimer} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: QUICK FOOD SCAN */}
+        {tab === "scan" && (
+          <div className="space-y-4">
+            <form
+              onSubmit={handleUploadScan}
+              className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4"
+            >
+              <div>
+                <h3 className="font-bold text-emerald-950 text-sm">
+                  Upload Foto Makanan (JPEG/PNG/WebP, maks 5 MB)
+                </h3>
+                <p className="text-xs text-emerald-700 mt-0.5">
+                  Metadata EXIF/GPS otomatis dihapus server demi privasi. Porsi
+                  2D adalah estimasi dan wajib dikonfirmasi sebelum disimpan.
+                </p>
+              </div>
+
+              <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-[#f4faf7] hover:border-[#1b7a56] p-8 cursor-pointer transition-colors">
+                <Upload className="h-8 w-8 text-[#1b7a56] mb-2" />
+                <span className="text-sm font-semibold text-emerald-950">
+                  {scanFile ? scanFile.name : "Pilih foto makanan dari galeri"}
+                </span>
+                <span className="text-xs text-emerald-700 mt-1">
+                  Maksimal 5 MB · Format JPG, PNG, atau WebP
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => setScanFile(e.target.files?.[0] || null)}
+                />
+              </label>
+
+              <button
+                type="submit"
+                disabled={!scanFile || scanLoading}
+                className="px-5 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {scanLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+                Pindai Foto
+              </button>
+            </form>
+
+            {scanError && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900 flex items-start gap-2.5">
+                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <span>{scanError}</span>
+              </div>
+            )}
+
+            {scanResult && (
+              <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                  {scanResult.limitations}
+                </div>
+
+                <div className="space-y-2.5">
+                  {scanResult.items.map((it) => (
+                    <div
+                      key={it.item_id}
+                      className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    >
+                      <div>
+                        <p className="font-bold text-sm text-emerald-950">
+                          {it.name}{" "}
+                          <span className="text-xs font-normal text-emerald-700">
+                            (porsi {it.portion} · yakin{" "}
+                            {Math.round(it.confidence * 100)}%)
+                          </span>
+                        </p>
+                        <p className="text-xs text-emerald-800/80 mt-0.5">
+                          {Math.round(it.nutrition.calories)} kkal · P{" "}
+                          {it.nutrition.protein_g.toFixed(1)}g
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs text-emerald-800">
+                          Gram:
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          step={5}
+                          value={scanGrams[it.item_id] ?? it.estimated_grams}
+                          onChange={(e) =>
+                            setScanGrams((prev) => ({
+                              ...prev,
+                              [it.item_id]: Number(e.target.value) || 0,
+                            }))
+                          }
+                          className="w-20 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-100">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold text-emerald-900">
+                      Harga (Rp):
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={scanPrice}
+                      onChange={(e) => setScanPrice(e.target.value)}
+                      className="w-32 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-semibold"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={confirmingScan}
+                    onClick={handleConfirmScan}
+                    className="px-4 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    {confirmingScan ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4" />
+                    )}
+                    Konfirmasi & Simpan ke Tracker
+                  </button>
+                </div>
+
+                <MedicalDisclaimer text={scanResult.disclaimer} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} />
+    </AppShell>
+  );
+}
+
+export default function AsistenPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#f4faf7]">
+          <Loader2 className="h-6 w-6 animate-spin text-[#1b7a56]" />
+        </div>
+      }
+    >
+      <AsistenContent />
+    </Suspense>
+  );
+}

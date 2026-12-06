@@ -1,0 +1,450 @@
+// TypeScript types matching Asupin Backend v0.1.0 OpenAPI specification
+
+export type Gender = "male" | "female";
+export type ActivityLevel =
+  | "sedentary"
+  | "light"
+  | "moderate"
+  | "active"
+  | "very_active";
+export type Goal = "cutting" | "maintain" | "bulking";
+export type MealSlot = "Pagi" | "Siang" | "Malam";
+export type LogSource = "manual" | "menu" | "scan" | "plan";
+
+export interface ApiSuccessResponse<T> {
+  status: "success";
+  data: T;
+}
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  fields?: Record<string, string>;
+  details?: {
+    min_budget_needed_idr?: number;
+    [key: string]: unknown;
+  };
+}
+
+export interface ApiErrorResponse {
+  status: "error";
+  error: ApiErrorBody;
+}
+
+export interface Nutrition {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+export interface TargetMacros {
+  carbs_g: number;
+  protein_g: number;
+  fat_g: number;
+}
+
+export interface NutritionTargets {
+  bmr_kcal: number;
+  tdee_kcal: number;
+  target_kcal: number;
+  target_macros: TargetMacros;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user: AuthUser;
+  nutrition_targets?: NutritionTargets | null;
+  medical_guard_rules?: string[];
+  notice?: string | null;
+}
+
+export interface RefreshResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  birth_date: string;
+  height_cm: number;
+  weight_kg: number;
+  gender: Gender;
+  activity_level: ActivityLevel;
+  medical_conditions?: string[];
+  allergies?: string[];
+  other_conditions_note?: string;
+}
+
+export interface OptionItem {
+  code: string;
+  label: string;
+  factor?: number;
+}
+
+export interface RegisterOptionsResponse {
+  genders: OptionItem[];
+  activity_levels: OptionItem[];
+  medical_conditions: OptionItem[];
+  allergies: OptionItem[];
+}
+
+export interface MedicalOptionsResponse {
+  medical_conditions: OptionItem[];
+  allergies: OptionItem[];
+}
+
+export interface ProfileBody {
+  height_cm: number;
+  weight_kg: number;
+  birth_date: string;
+  age: number;
+  gender: Gender;
+  activity_level: ActivityLevel;
+}
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  body: ProfileBody;
+  goal: Goal;
+  daily_budget_idr: number;
+  other_conditions_note?: string | null;
+  consent_training: boolean;
+  medical_conditions: string[];
+  allergies: string[];
+  nutrition_targets: NutritionTargets;
+  medical_guard_rules: string[];
+  notice?: string | null;
+}
+
+export interface MedicalUpdateResponse {
+  medical_conditions: string[];
+  allergies: string[];
+  medical_guard_rules: string[];
+}
+
+export interface ReminderDto {
+  slot: MealSlot;
+  local_time: string;
+  enabled: boolean;
+}
+
+export interface MedicalWarning {
+  rule_key: string;
+  condition: string;
+  message: string;
+  action: string;
+}
+
+export interface RecommendationItem {
+  rank: number;
+  score: number;
+  menu_id: string;
+  menu_name: string;
+  vendor_id: string;
+  vendor_name: string;
+  vendor_type: string;
+  distance_m: number;
+  walk_minutes: number;
+  lat: number;
+  lng: number;
+  is_open_now: boolean;
+  price_idr: number;
+  budget_left_idr: number;
+  nutrition: Nutrition;
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+  tags: string[];
+  reason?: string | null;
+}
+
+export interface HomeRecipe {
+  id?: string;
+  title?: string;
+  name?: string;
+  price_idr?: number;
+  estimated_cost_idr?: number;
+  nutrition?: Nutrition;
+  calories?: number;
+  protein_g?: number;
+  [key: string]: unknown;
+}
+
+export interface RecommendationResponse {
+  request_id: string;
+  context: {
+    budget_idr: number;
+    meal_slot: MealSlot;
+    needs_this_meal: {
+      calories: number;
+      protein_g: number;
+    };
+    remaining_today: {
+      calories: number;
+      protein_g: number;
+    };
+    searched_radius_m: number;
+    active_guard_rules: string[];
+  };
+  items: RecommendationItem[];
+  fallback: "radius_expanded" | "home_recipes" | "budget_too_low" | null;
+  min_price_nearby_idr: number | null;
+  home_recipes: HomeRecipe[];
+  disclaimer: string;
+}
+
+export interface EducationTip {
+  id: string;
+  category: string;
+  title: string;
+  body_md: string;
+  read_seconds: number;
+  bookmarked: boolean;
+  relevance: number;
+}
+
+export interface DashboardSummary {
+  date: string;
+  name: string;
+  targets: Nutrition;
+  consumed: Nutrition & {
+    entries: number;
+    spent_idr: number;
+  };
+  remaining: Nutrition;
+  budget: {
+    daily_budget_idr: number;
+    spent_today_idr: number;
+    remaining_today_idr: number;
+    weekly_budget_idr: number;
+    spent_week_idr: number;
+    remaining_week_idr: number;
+  };
+  top_recommendation: RecommendationItem | null;
+  tip: EducationTip | null;
+}
+
+export interface NearbyVendor {
+  vendor_id: string;
+  name: string;
+  vendor_type: string;
+  lat: number;
+  lng: number;
+  distance_m: number;
+  walk_minutes: number;
+  is_open_now: boolean;
+  address: string;
+  photo_url: string | null;
+  verified: boolean;
+  min_price_idr: number;
+  menu_count: number;
+  safe_menu_count: number;
+  tags: string[];
+}
+
+export interface NearbyVendorsResponse {
+  items: NearbyVendor[];
+  next_cursor: string | null;
+  searched_radius_m: number;
+  disclaimer: string;
+}
+
+export interface VendorMenu {
+  menu_id: string;
+  name: string;
+  price_idr: number;
+  nutrition: Nutrition;
+  photo_url: string | null;
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+  tags: string[];
+}
+
+export interface VendorDetail {
+  vendor_id: string;
+  name: string;
+  vendor_type: string;
+  lat: number;
+  lng: number;
+  address: string;
+  photo_url: string | null;
+  verified: boolean;
+  is_open_now: boolean;
+  open_hours: Record<string, [string, string][]>;
+  distance_m?: number | null;
+  walk_minutes?: number | null;
+  menus: VendorMenu[];
+  disclaimer: string;
+}
+
+export interface MenuDetail {
+  menu_id: string;
+  name: string;
+  price_idr: number;
+  nutrition: Nutrition;
+  photo_url: string | null;
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+  tags: string[];
+  vendor_id: string;
+  vendor_name: string;
+  components: {
+    name: string;
+    grams: number;
+  }[];
+  disclaimer: string;
+}
+
+export interface TrackerLog {
+  id: string;
+  eaten_at: string;
+  local_date: string;
+  source: LogSource;
+  menu_id: string | null;
+  scan_id: string | null;
+  title: string;
+  price_idr: number;
+  nutrition: Nutrition;
+}
+
+export interface DayTotals {
+  entries: number;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  spent_idr: number;
+}
+
+export interface TrackerLogsResponse {
+  date: string;
+  logs: TrackerLog[];
+  totals: DayTotals;
+}
+
+export interface TrackerLogMutationResponse {
+  log: TrackerLog;
+  day_totals: DayTotals;
+}
+
+export interface SurvivalMeal {
+  slot: MealSlot;
+  kind: "recipe" | "menu";
+  id: string;
+  title: string;
+  price_idr: number;
+  nutrition: Nutrition;
+  vendor_name?: string | null;
+}
+
+export interface SurvivalDay {
+  day: number;
+  meals: SurvivalMeal[];
+  total_cost_idr: number;
+  total_calories: number;
+  total_protein_g: number;
+}
+
+export interface SurvivalPlanResponse {
+  plan_id: string;
+  created_at: string;
+  remaining_budget_idr: number;
+  days: SurvivalDay[];
+  total_cost_idr: number;
+  budget_left_idr: number;
+  min_nutrition_score: number;
+  relaxed: boolean;
+  notes: string[];
+  disclaimer: string;
+}
+
+export interface AiFoodTextItem {
+  name: string;
+  matched_food: string | null;
+  grams: number;
+  nutrition: Nutrition;
+  source: "database" | "ai_estimate";
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+}
+
+export interface AiFoodTextResponse {
+  items: AiFoodTextItem[];
+  total_nutrition: Nutrition;
+  needs_confirmation: boolean;
+  notice: string;
+  disclaimer: string;
+}
+
+export interface AiChatResponse {
+  reply: string;
+  items: RecommendationItem[];
+  ai_used: boolean;
+  disclaimer: string;
+}
+
+export interface AiFoodScanItem {
+  item_id: string;
+  name: string;
+  label: string;
+  confidence: number;
+  low_confidence: boolean;
+  bbox: [number, number, number, number];
+  portion: string;
+  estimated_grams: number;
+  nutrition: Nutrition;
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+}
+
+export interface AiFoodScanResponse {
+  scan_id: string;
+  model_version: string;
+  plate_detected: boolean;
+  items: AiFoodScanItem[];
+  unrecognized_labels: string[];
+  total_nutrition: Nutrition;
+  medical: {
+    safe: boolean | null;
+    warnings: MedicalWarning[];
+  };
+  needs_confirmation: boolean;
+  limitations: string;
+  disclaimer: string;
+}
+
+export interface WeeklyReportDay {
+  date: string;
+  entries: number;
+  calories: number;
+  protein_g: number;
+  spent_idr: number;
+}
+
+export interface WeeklyReportResponse {
+  week_start: string;
+  week_end: string;
+  days: WeeklyReportDay[];
+  target_kcal: number;
+  target_protein_g: number;
+  avg_calories: number;
+  avg_protein_g: number;
+  avg_calories_pct_of_target: number;
+  total_spent_idr: number;
+  weekly_budget_idr: number;
+  consistency_score: number;
+  logged_days: number;
+  advice: string[];
+}

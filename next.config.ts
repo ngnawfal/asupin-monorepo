@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
+const BACKEND_ORIGIN =
+  process.env.ASUPIN_BACKEND_ORIGIN || "https://asupinbe.nawf.dev";
+
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },
@@ -14,6 +16,22 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${BACKEND_ORIGIN}/api/v1/:path*`,
+      },
+      {
+        source: "/api/health",
+        destination: `${BACKEND_ORIGIN}/health`,
+      },
+      {
+        source: "/api/ready",
+        destination: `${BACKEND_ORIGIN}/ready`,
+      },
+    ];
   },
 };
 

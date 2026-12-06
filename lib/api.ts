@@ -1,0 +1,517 @@
+import type {
+  AiChatResponse,
+  AiFoodScanResponse,
+  AiFoodTextResponse,
+  ApiErrorBody,
+  ApiErrorResponse,
+  ApiSuccessResponse,
+  AuthResponse,
+  AuthUser,
+  DashboardSummary,
+  EducationTip,
+  Goal,
+  LogSource,
+  MealSlot,
+  MedicalOptionsResponse,
+  MedicalUpdateResponse,
+  MenuDetail,
+  NearbyVendorsResponse,
+  Nutrition,
+  RecommendationResponse,
+  RefreshResponse,
+  RegisterOptionsResponse,
+  RegisterRequest,
+  ReminderDto,
+  SurvivalPlanResponse,
+  TrackerLogMutationResponse,
+  TrackerLogsResponse,
+  UserProfile,
+  VendorDetail,
+  WeeklyReportResponse,
+  ActivityLevel,
+  Gender,
+} from "./types";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL || "/api/v1";
+
+const STORAGE_KEYS = {
+  accessToken: "asupin_access_token",
+  refreshToken: "asupin_refresh_token",
+  user: "asupin_user",
+};
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  fields?: Record<string, string>;
+  details?: ApiErrorBody["details"];
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message || "Terjadi kesalahan pada server");
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.code || "UNKNOWN_ERROR";
+    this.fields = body.fields;
+    this.details = body.details;
+  }
+}
+
+export function getStoredTokens(): {
+  accessToken: string | null;
+  refreshToken: string | null;
+} {
+  if (typeof window === "undefined") {
+    return { accessToken: null, refreshToken: null };
+  }
+  return {
+    accessToken: localStorage.getItem(STORAGE_KEYS.accessToken),
+    refreshToken: localStorage.getItem(STORAGE_KEYS.refreshToken),
+  };
+}
+
+export function getStoredUser(): AuthUser | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(STORAGE_KEYS.user);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuthSession(
+  accessToken: string,
+  refreshToken: string,
+  user?: AuthUser
+) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEYS.accessToken, accessToken);
+  localStorage.setItem(STORAGE_KEYS.refreshToken, refreshToken);
+  if (user) {
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+  }
+}
+
+export function clearAuthSession() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(STORAGE_KEYS.accessToken);
+  localStorage.removeItem(STORAGE_KEYS.refreshToken);
+  localStorage.removeItem(STORAGE_KEYS.user);
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    const { refreshToken } = getStoredTokens();
+    if (!refreshToken) return null;
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+
+      if (!res.ok) {
+        clearAuthSession();
+        return null;
+      }
+
+      const json = (await res.json()) as ApiSuccessResponse<RefreshResponse>;
+      saveAuthSession(json.data.access_token, json.data.refresh_token);
+      return json.data.access_token;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  auth?: boolean;
+  isFormData?: boolean;
+  query?: Record<string, string | number | boolean | undefined | null>;
+}
+
+async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+  isRetry = false
+): Promise<T> {
+  const { method = "GET", body, auth = true, isFormData = false, query } = options;
+
+  let url = `${API_BASE}${path}`;
+  if (query) {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        params.append(k, String(v));
+      }
+    });
+    const qs = params.toString();
+    if (qs) url += `?${qs}`;
+  }
+
+  const headers: Record<string, string> = {};
+  if (!isFormData && body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (auth) {
+    const { accessToken } = getStoredTokens();
+    if (accessToken) {
+      headers["Authorization"] = `Bearer ${accessToken}`;
+    }
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      body: isFormData
+        ? (body as FormData)
+        : body !== undefined
+          ? JSON.stringify(body)
+          : undefined,
+    });
+  } catch {
+    throw new ApiError(0, {
+      code: "NETWORK_ERROR",
+      message:
+        "Tidak dapat terhubung ke server Asupin. Periksa koneksi internet kamu.",
+    });
+  }
+
+  if (res.status === 401 && auth && !isRetry) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return request<T>(path, options, true);
+    }
+    clearAuthSession();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("asupin:unauthorized"));
+    }
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch {
+    throw new ApiError(res.status, {
+      code: "INVALID_RESPONSE",
+      message: `Server mengembalikan status ${res.status}`,
+    });
+  }
+
+  if (!res.ok) {
+    const err = json as ApiErrorResponse;
+    throw new ApiError(
+      res.status,
+      err?.error || {
+        code: "HTTP_ERROR",
+        message: `Permintaan gagal (${res.status})`,
+      }
+    );
+  }
+
+  return (json as ApiSuccessResponse<T>).data;
+}
+
+export const api = {
+  // Auth
+  register: (payload: RegisterRequest) =>
+    request<AuthResponse>("/auth/register", {
+      method: "POST",
+      body: payload,
+      auth: false,
+    }),
+
+  login: (email: string, password: string) =>
+    request<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: { email, password },
+      auth: false,
+    }),
+
+  loginGoogle: (id_token: string) =>
+    request<AuthResponse>("/auth/google", {
+      method: "POST",
+      body: { id_token },
+      auth: false,
+    }),
+
+  logout: async () => {
+    const { refreshToken } = getStoredTokens();
+    try {
+      if (refreshToken) {
+        await request<void>("/auth/logout", {
+          method: "POST",
+          body: { refresh_token: refreshToken },
+          auth: false,
+        });
+      }
+    } finally {
+      clearAuthSession();
+    }
+  },
+
+  // Meta
+  getRegisterOptions: () =>
+    request<RegisterOptionsResponse>("/meta/register-options", { auth: false }),
+
+  getMedicalOptions: () =>
+    request<MedicalOptionsResponse>("/meta/medical-options", { auth: false }),
+
+  // Profile
+  getProfile: () => request<UserProfile>("/profile"),
+
+  patchProfile: (payload: {
+    name?: string;
+    height_cm?: number;
+    weight_kg?: number;
+    birth_date?: string;
+    activity_level?: ActivityLevel;
+    goal?: Goal;
+    daily_budget_idr?: number;
+    other_conditions_note?: string;
+    consent_training?: boolean;
+  }) =>
+    request<UserProfile>("/profile", {
+      method: "PATCH",
+      body: payload,
+    }),
+
+  nutriSetup: (payload: {
+    height_cm: number;
+    weight_kg: number;
+    birth_date: string;
+    gender: Gender;
+    activity_level: ActivityLevel;
+    goal?: Goal;
+    daily_budget_idr?: number;
+    medical_conditions?: string[];
+    allergies?: string[];
+    other_conditions_note?: string;
+  }) =>
+    request<UserProfile>("/profile/nutri-setup", {
+      method: "POST",
+      body: payload,
+    }),
+
+  updateMedical: (payload: {
+    medical_conditions: string[];
+    allergies: string[];
+  }) =>
+    request<MedicalUpdateResponse>("/profile/medical", {
+      method: "PUT",
+      body: payload,
+    }),
+
+  getReminders: () =>
+    request<{ reminders: ReminderDto[] }>("/profile/reminders"),
+
+  updateReminders: (reminders: ReminderDto[]) =>
+    request<{ reminders: ReminderDto[] }>("/profile/reminders", {
+      method: "PUT",
+      body: { reminders },
+    }),
+
+  deleteAccount: () =>
+    request<void>("/account", {
+      method: "DELETE",
+    }),
+
+  // Dashboard
+  getDashboardSummary: (lat?: number, lng?: number) =>
+    request<DashboardSummary>("/dashboard/summary", {
+      query: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+    }),
+
+  // LokaMakan
+  getNearbyVendors: (params: {
+    lat: number;
+    lng: number;
+    radius_m?: number;
+    max_price?: number;
+    safe_only?: boolean;
+    tags?: string;
+    q?: string;
+    limit?: number;
+    cursor?: string;
+  }) =>
+    request<NearbyVendorsResponse>("/lokamakan/nearby", {
+      query: params,
+    }),
+
+  getVendorDetail: (id: string, lat?: number, lng?: number) =>
+    request<VendorDetail>(`/lokamakan/vendors/${id}`, {
+      query: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+    }),
+
+  getMenuDetail: (id: string) =>
+    request<MenuDetail>(`/lokamakan/menus/${id}`),
+
+  // Recommendations
+  searchRecommendations: (payload: {
+    budget_idr: number;
+    lat: number;
+    lng: number;
+    meal_slot?: MealSlot;
+    radius_m?: number;
+    limit?: number;
+  }) =>
+    request<RecommendationResponse>("/recommendations/search", {
+      method: "POST",
+      body: payload,
+    }),
+
+  getTodayRecommendations: (lat: number, lng: number, limit = 5) =>
+    request<RecommendationResponse>("/recommendations/today", {
+      query: { lat, lng, limit },
+    }),
+
+  // Tracker
+  logMeal: (payload: {
+    source: LogSource;
+    menu_id?: string;
+    scan_id?: string;
+    recommendation_id?: string;
+    portion_multiplier?: number;
+    price_idr?: number;
+    title?: string;
+    nutrition?: Nutrition;
+    eaten_at?: string;
+  }) =>
+    request<TrackerLogMutationResponse>("/tracker/log", {
+      method: "POST",
+      body: payload,
+    }),
+
+  getTrackerLogs: (date?: string) =>
+    request<TrackerLogsResponse>("/tracker/logs", {
+      query: date ? { date } : undefined,
+    }),
+
+  patchTrackerLog: (
+    id: string,
+    payload: {
+      title?: string;
+      price_idr?: number;
+      nutrition?: Nutrition;
+      eaten_at?: string;
+    }
+  ) =>
+    request<TrackerLogMutationResponse>(`/tracker/logs/${id}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+
+  deleteTrackerLog: (id: string) =>
+    request<void>(`/tracker/logs/${id}`, {
+      method: "DELETE",
+    }),
+
+  // Planner (Mode Tanggal Tua)
+  createSurvivalPlan: (payload: {
+    remaining_budget_idr: number;
+    days_count: number;
+    has_rice_cooker: boolean;
+    lat: number;
+    lng: number;
+    radius_m?: number;
+  }) =>
+    request<SurvivalPlanResponse>("/planner/survival-mode", {
+      method: "POST",
+      body: payload,
+    }),
+
+  getLatestSurvivalPlan: () =>
+    request<SurvivalPlanResponse>("/planner/survival-mode/latest"),
+
+  // AI
+  aiFoodText: (text: string) =>
+    request<AiFoodTextResponse>("/ai/food-text", {
+      method: "POST",
+      body: { text },
+    }),
+
+  aiChat: (payload: {
+    message: string;
+    lat?: number;
+    lng?: number;
+    budget_idr?: number;
+  }) =>
+    request<AiChatResponse>("/ai/chat", {
+      method: "POST",
+      body: payload,
+    }),
+
+  aiFoodScan: (file: File) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return request<AiFoodScanResponse>("/ai/food-scan", {
+      method: "POST",
+      body: formData,
+      isFormData: true,
+    });
+  },
+
+  confirmFoodScan: (
+    scanId: string,
+    payload: {
+      items: { item_id: string; grams: number }[];
+      price_idr?: number;
+      title?: string;
+      eaten_at?: string;
+    }
+  ) =>
+    request<TrackerLogMutationResponse>(`/ai/food-scan/${scanId}/confirm`, {
+      method: "POST",
+      body: payload,
+    }),
+
+  // Education
+  getEducationTips: (params?: {
+    category?: string;
+    limit?: number;
+    cursor?: string;
+  }) =>
+    request<{ items: EducationTip[]; next_cursor: string | null }>(
+      "/education/tips",
+      { query: params }
+    ),
+
+  getEducationBookmarks: () =>
+    request<{ items: EducationTip[] }>("/education/bookmarks"),
+
+  bookmarkTip: (id: string) =>
+    request<void>(`/education/tips/${id}/bookmark`, {
+      method: "POST",
+    }),
+
+  unbookmarkTip: (id: string) =>
+    request<void>(`/education/tips/${id}/bookmark`, {
+      method: "DELETE",
+    }),
+
+  // Reports
+  getWeeklyReport: (week_start?: string) =>
+    request<WeeklyReportResponse>("/reports/weekly", {
+      query: week_start ? { week_start } : undefined,
+    }),
+};
