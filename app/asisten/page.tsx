@@ -456,6 +456,15 @@ function AsistenContent() {
                             )}
 
                             <div className="flex flex-wrap gap-1">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  item.is_open_now
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-red-50 border border-red-200 text-red-700"
+                                }`}
+                              >
+                                {item.is_open_now ? "Buka" : "Sedang Tutup"}
+                              </span>
                               <MedicalSafeBadge
                                 safe={item.medical_safe}
                                 compact

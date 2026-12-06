@@ -535,11 +535,17 @@ export default function DashboardPage() {
                           <MedicalSafeBadge safe={topRec.medical_safe} compact />
                           {topRec.is_estimate && <EstimateBadge compact />}
                           <DataSourceBadge source={topRec.data_source} compact />
-                          {topRec.is_open_now && (
-                            <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
-                              Buka Sekarang
-                            </span>
-                          )}
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              topRec.is_open_now
+                                ? "bg-white border border-emerald-200 text-emerald-700"
+                                : "bg-red-50 border border-red-200 text-red-700"
+                            }`}
+                          >
+                            {topRec.is_open_now
+                              ? "Buka Sekarang"
+                              : "Sedang Tutup"}
+                          </span>
                         </div>
                         <h3 className="text-lg font-bold text-emerald-950">
                           {topRec.menu_name}
