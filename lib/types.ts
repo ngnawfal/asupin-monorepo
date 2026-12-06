@@ -150,6 +150,9 @@ export interface MedicalWarning {
 
 export interface RecommendationItem {
   rank: number;
+  is_estimate: boolean;
+  data_source: string;
+  maps_url: string;
   score: number;
   menu_id: string;
   menu_name: string;
@@ -161,6 +164,11 @@ export interface RecommendationItem {
   lat: number;
   lng: number;
   is_open_now: boolean;
+  photo_url: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  category: string | null;
+  price_range: string | null;
   price_idr: number;
   budget_left_idr: number;
   nutrition: Nutrition;
@@ -171,19 +179,17 @@ export interface RecommendationItem {
 }
 
 export interface HomeRecipe {
-  id?: string;
-  title?: string;
-  name?: string;
-  price_idr?: number;
-  estimated_cost_idr?: number;
-  nutrition?: Nutrition;
-  calories?: number;
-  protein_g?: number;
-  [key: string]: unknown;
+  recipe_id: string;
+  title: string;
+  cost_idr: number;
+  nutrition: Nutrition;
+  needs_rice_cooker: boolean;
+  tags: string[];
+  steps?: string[] | Record<string, unknown> | null;
 }
 
 export interface RecommendationResponse {
-  request_id: string;
+  request_id: string | null;
   context: {
     budget_idr: number;
     meal_slot: MealSlot;
@@ -202,6 +208,7 @@ export interface RecommendationResponse {
   fallback: "radius_expanded" | "home_recipes" | "budget_too_low" | null;
   min_price_nearby_idr: number | null;
   home_recipes: HomeRecipe[];
+  attribution: string | null;
   disclaimer: string;
 }
 
@@ -238,6 +245,8 @@ export interface DashboardSummary {
 
 export interface NearbyVendor {
   vendor_id: string;
+  data_source: string;
+  maps_url: string;
   name: string;
   vendor_type: string;
   lat: number;
@@ -245,8 +254,12 @@ export interface NearbyVendor {
   distance_m: number;
   walk_minutes: number;
   is_open_now: boolean;
-  address: string;
+  address: string | null;
   photo_url: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  category: string | null;
+  price_range: string | null;
   verified: boolean;
   min_price_idr: number;
   menu_count: number;
@@ -258,11 +271,13 @@ export interface NearbyVendorsResponse {
   items: NearbyVendor[];
   next_cursor: string | null;
   searched_radius_m: number;
+  attribution: string | null;
   disclaimer: string;
 }
 
 export interface VendorMenu {
   menu_id: string;
+  is_estimate: boolean;
   name: string;
   price_idr: number;
   nutrition: Nutrition;
@@ -274,15 +289,22 @@ export interface VendorMenu {
 
 export interface VendorDetail {
   vendor_id: string;
+  data_source: string;
+  maps_url: string;
   name: string;
   vendor_type: string;
   lat: number;
   lng: number;
-  address: string;
+  address: string | null;
   photo_url: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  category: string | null;
+  price_range: string | null;
+  description: string | null;
   verified: boolean;
   is_open_now: boolean;
-  open_hours: Record<string, [string, string][]>;
+  open_hours: Record<string, [string, string][]> | null;
   distance_m?: number | null;
   walk_minutes?: number | null;
   menus: VendorMenu[];
@@ -291,6 +313,7 @@ export interface VendorDetail {
 
 export interface MenuDetail {
   menu_id: string;
+  is_estimate: boolean;
   name: string;
   price_idr: number;
   nutrition: Nutrition;
@@ -346,7 +369,6 @@ export interface SurvivalMeal {
   title: string;
   price_idr: number;
   nutrition: Nutrition;
-  vendor_name?: string | null;
 }
 
 export interface SurvivalDay {
@@ -388,10 +410,15 @@ export interface AiFoodTextResponse {
   disclaimer: string;
 }
 
+export type ChatEmptyReason = "no_vendors_nearby" | "budget_too_low";
+
 export interface AiChatResponse {
   reply: string;
   items: RecommendationItem[];
   ai_used: boolean;
+  empty_reason: ChatEmptyReason | null;
+  candidates_count: number;
+  has_location: boolean;
   disclaimer: string;
 }
 

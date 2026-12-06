@@ -17,10 +17,15 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
 import {
+  DataAttribution,
+  DataSourceBadge,
+  EstimateBadge,
   MedicalDisclaimer,
   MedicalSafeBadge,
   MedicalWarningsList,
+  PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
+import { PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -63,6 +68,7 @@ export default function LokaMakanPage() {
 
   const [vendors, setVendors] = useState<NearbyVendor[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [attribution, setAttribution] = useState<string | null>(null);
   const [disclaimer, setDisclaimer] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -95,6 +101,7 @@ export default function LokaMakanPage() {
         });
         setVendors((prev) => (cursor ? [...prev, ...res.items] : res.items));
         setNextCursor(res.next_cursor);
+        setAttribution(res.attribution);
         setDisclaimer(res.disclaimer);
       } catch (err) {
         setError(
@@ -257,11 +264,18 @@ export default function LokaMakanPage() {
                   className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs hover:border-[#1b7a56] hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-2.5">
+                    <PlaceImage
+                      src={v.photo_url}
+                      alt={v.name}
+                      className="w-full h-36 object-cover rounded-xl border border-emerald-100"
+                    />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-[#1b7a56] text-[10px] font-bold uppercase">
-                            {VENDOR_TYPE_LABELS[v.vendor_type] || v.vendor_type}
+                            {v.category ||
+                              VENDOR_TYPE_LABELS[v.vendor_type] ||
+                              v.vendor_type}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
@@ -272,6 +286,7 @@ export default function LokaMakanPage() {
                           >
                             {v.is_open_now ? "Buka" : "Tutup"}
                           </span>
+                          <DataSourceBadge source={v.data_source} compact />
                         </div>
                         <h3 className="font-bold text-emerald-950 text-base mt-1.5 flex items-center gap-1 truncate">
                           <span className="truncate">{v.name}</span>
@@ -282,10 +297,27 @@ export default function LokaMakanPage() {
                       </div>
                     </div>
 
-                    <p className="text-xs text-emerald-800/75 flex items-start gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-[#1b7a56] shrink-0 mt-0.5" />
-                      <span className="line-clamp-2">{v.address}</span>
-                    </p>
+                    {(v.rating !== null || v.price_range) && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-800">
+                        <PlaceRatingBadge
+                          rating={v.rating}
+                          reviewsCount={v.reviews_count}
+                        />
+                        {v.rating !== null && v.price_range && <span>•</span>}
+                        {v.price_range && (
+                          <span className="text-emerald-700 font-medium">
+                            {v.price_range}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {v.address && (
+                      <p className="text-xs text-emerald-800/75 flex items-start gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-[#1b7a56] shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{v.address}</span>
+                      </p>
+                    )}
 
                     <div className="flex items-center justify-between text-xs pt-1">
                       <span className="inline-flex items-center gap-1 text-emerald-800 font-medium">
@@ -309,16 +341,28 @@ export default function LokaMakanPage() {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-emerald-50 flex items-center justify-between text-xs">
+                  <div className="pt-3 border-t border-emerald-50 flex items-center justify-between gap-2 text-xs">
                     <span className="text-emerald-700">
                       <strong className="text-emerald-950">
                         {v.safe_menu_count}
                       </strong>{" "}
                       / {v.menu_count} menu aman medis
                     </span>
-                    <span className="font-semibold text-[#1b7a56]">
-                      Lihat Menu →
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={getMapsUrl(v.lat, v.lng, v.name, v.maps_url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Buka di Google Maps"
+                        className="p-1.5 rounded-lg border border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <span className="font-semibold text-[#1b7a56]">
+                        Lihat Menu →
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -338,6 +382,7 @@ export default function LokaMakanPage() {
               </div>
             )}
 
+            <DataAttribution text={attribution} />
             <MedicalDisclaimer text={disclaimer} />
           </>
         )}
@@ -373,10 +418,16 @@ export default function LokaMakanPage() {
               ) : vendorDetail ? (
                 <>
                   <div className="rounded-2xl bg-[#f4faf7] border border-emerald-100 p-4 space-y-2.5">
+                    <PlaceImage
+                      src={vendorDetail.photo_url}
+                      alt={vendorDetail.name}
+                      className="w-full h-44 object-cover rounded-xl border border-emerald-100"
+                    />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="px-2.5 py-0.5 rounded-full bg-[#1b7a56] text-white text-xs font-semibold">
-                          {VENDOR_TYPE_LABELS[vendorDetail.vendor_type] ||
+                          {vendorDetail.category ||
+                            VENDOR_TYPE_LABELS[vendorDetail.vendor_type] ||
                             vendorDetail.vendor_type}
                         </span>
                         <span
@@ -390,12 +441,14 @@ export default function LokaMakanPage() {
                             ? "Buka Sekarang"
                             : "Sedang Tutup"}
                         </span>
+                        <DataSourceBadge source={vendorDetail.data_source} />
                       </div>
                       <a
                         href={getMapsUrl(
                           vendorDetail.lat,
                           vendorDetail.lng,
-                          vendorDetail.name
+                          vendorDetail.name,
+                          vendorDetail.maps_url
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -406,10 +459,35 @@ export default function LokaMakanPage() {
                       </a>
                     </div>
 
-                    <p className="text-sm text-emerald-900 flex items-start gap-2">
-                      <MapPin className="h-4 w-4 text-[#1b7a56] shrink-0 mt-0.5" />
-                      {vendorDetail.address}
-                    </p>
+                    {(vendorDetail.rating !== null ||
+                      vendorDetail.price_range) && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-800">
+                        <PlaceRatingBadge
+                          rating={vendorDetail.rating}
+                          reviewsCount={vendorDetail.reviews_count}
+                        />
+                        {vendorDetail.rating !== null &&
+                          vendorDetail.price_range && <span>•</span>}
+                        {vendorDetail.price_range && (
+                          <span className="font-medium text-emerald-700">
+                            {vendorDetail.price_range}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {vendorDetail.description && (
+                      <p className="text-xs text-emerald-900/85 leading-relaxed">
+                        {vendorDetail.description}
+                      </p>
+                    )}
+
+                    {vendorDetail.address && (
+                      <p className="text-sm text-emerald-900 flex items-start gap-2">
+                        <MapPin className="h-4 w-4 text-[#1b7a56] shrink-0 mt-0.5" />
+                        {vendorDetail.address}
+                      </p>
+                    )}
 
                     {vendorDetail.distance_m !== undefined &&
                       vendorDetail.distance_m !== null && (
@@ -438,7 +516,7 @@ export default function LokaMakanPage() {
                                 "sun",
                               ] as const
                             ).map((d) => {
-                              const slots = vendorDetail.open_hours[d];
+                              const slots = vendorDetail.open_hours?.[d];
                               return (
                                 <div
                                   key={d}
@@ -491,6 +569,7 @@ export default function LokaMakanPage() {
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <MedicalSafeBadge safe={m.medical_safe} compact />
+                          {m.is_estimate && <EstimateBadge compact />}
                           {m.tags.map((t) => (
                             <span
                               key={t}

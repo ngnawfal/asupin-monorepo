@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import type { MenuDetail } from "@/lib/types";
 import {
+  EstimateBadge,
   MedicalDisclaimer,
   MedicalSafeBadge,
   MedicalWarningsList,
@@ -107,6 +108,7 @@ export function MenuDetailModal({
 
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <MedicalSafeBadge safe={detail.medical_safe} />
+                  {detail.is_estimate && <EstimateBadge />}
                   {detail.tags.map((tag) => (
                     <span
                       key={tag}
@@ -117,6 +119,14 @@ export function MenuDetailModal({
                   ))}
                 </div>
               </div>
+
+              {detail.is_estimate && (
+                <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+                  Menu, harga, dan gizi ini merupakan estimasi otomatis untuk
+                  jenis warung terkait. Pastikan kembali bahan dan harga asli di
+                  tempat, terutama jika kamu memiliki alergi.
+                </p>
+              )}
 
               <MedicalWarningsList warnings={detail.medical_warnings} />
 

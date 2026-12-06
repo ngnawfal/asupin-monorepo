@@ -54,10 +54,25 @@ export function getMondayISO(date = new Date()): string {
   return `${y}-${m}-${dd}`;
 }
 
-export function getMapsUrl(lat: number, lng: number, label?: string): string {
+export function getMapsUrl(
+  lat: number,
+  lng: number,
+  label?: string,
+  mapsUrl?: string | null
+): string {
+  if (mapsUrl && mapsUrl.trim().length > 0) {
+    return mapsUrl;
+  }
   const query = label ? `${lat},${lng} (${label})` : `${lat},${lng}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
+
+export const DATA_SOURCE_LABELS: Record<string, string> = {
+  manual: "Terverifikasi",
+  osm: "OpenStreetMap",
+  csv: "Google Maps",
+  google: "Google Maps",
+};
 
 export const RULE_KEY_LABELS: Record<string, string> = {
   avoid_spicy: "Hindari Pedas",
@@ -73,6 +88,7 @@ export const RULE_KEY_LABELS: Record<string, string> = {
   exclude_seafood: "Bebas Seafood",
   exclude_egg: "Bebas Telur",
   exclude_milk: "Bebas Susu",
+  estimate_allergy_check: "Cek Alergi (Menu Estimasi)",
 };
 
 export const VENDOR_TYPE_LABELS: Record<string, string> = {

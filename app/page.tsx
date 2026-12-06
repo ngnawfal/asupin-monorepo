@@ -25,10 +25,14 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
 import {
+  DataSourceBadge,
+  EstimateBadge,
   MedicalDisclaimer,
   MedicalSafeBadge,
   MedicalWarningsList,
+  PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
+import { PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -517,6 +521,11 @@ export default function DashboardPage() {
 
                 {topRec ? (
                   <div className="rounded-2xl bg-[#f4faf7] border border-emerald-100 p-4 sm:p-5 space-y-3.5">
+                    <PlaceImage
+                      src={topRec.photo_url}
+                      alt={topRec.vendor_name}
+                      className="w-full h-40 object-cover rounded-xl border border-emerald-100"
+                    />
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
@@ -524,6 +533,8 @@ export default function DashboardPage() {
                             #{topRec.rank} Pilihan Terbaik
                           </span>
                           <MedicalSafeBadge safe={topRec.medical_safe} compact />
+                          {topRec.is_estimate && <EstimateBadge compact />}
+                          <DataSourceBadge source={topRec.data_source} compact />
                           {topRec.is_open_now && (
                             <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
                               Buka Sekarang
@@ -537,12 +548,33 @@ export default function DashboardPage() {
                           <span className="font-semibold">
                             {topRec.vendor_name}
                           </span>
+                          {topRec.category && (
+                            <>
+                              <span>•</span>
+                              <span>{topRec.category}</span>
+                            </>
+                          )}
                           <span>•</span>
                           <span className="inline-flex items-center gap-1">
                             <Footprints className="h-3.5 w-3.5 text-[#1b7a56]" />
                             {formatDistance(topRec.distance_m)} (~
                             {topRec.walk_minutes} mnt jalan)
                           </span>
+                          {topRec.rating !== null && (
+                            <>
+                              <span>•</span>
+                              <PlaceRatingBadge
+                                rating={topRec.rating}
+                                reviewsCount={topRec.reviews_count}
+                              />
+                            </>
+                          )}
+                          {topRec.price_range && (
+                            <>
+                              <span>•</span>
+                              <span>{topRec.price_range}</span>
+                            </>
+                          )}
                         </p>
                       </div>
 
@@ -632,7 +664,8 @@ export default function DashboardPage() {
                         href={getMapsUrl(
                           topRec.lat,
                           topRec.lng,
-                          topRec.vendor_name
+                          topRec.vendor_name,
+                          topRec.maps_url
                         )}
                         target="_blank"
                         rel="noopener noreferrer"

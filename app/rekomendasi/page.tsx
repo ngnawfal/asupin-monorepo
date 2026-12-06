@@ -17,10 +17,15 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
 import {
+  DataAttribution,
+  DataSourceBadge,
+  EstimateBadge,
   MedicalDisclaimer,
   MedicalSafeBadge,
   MedicalWarningsList,
+  PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
+import { PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -340,25 +345,25 @@ function RekomendasiContent() {
               </div>
             )}
 
-            {result.fallback === "budget_too_low" && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 space-y-3">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-amber-950">
-                      Budget terlalu rendah untuk menu warung terdekat
-                    </p>
-                    <p className="text-sm text-amber-900 mt-0.5">
-                      Menu termurah yang aman untuk profil medismu di sekitar
-                      sini mulai dari{" "}
-                      <strong>
-                        {formatRupiah(result.min_price_nearby_idr)}
-                      </strong>
-                      .
-                    </p>
+            {result.fallback === "budget_too_low" &&
+              result.min_price_nearby_idr !== null && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-amber-950">
+                        Budget terlalu rendah untuk menu warung terdekat
+                      </p>
+                      <p className="text-sm text-amber-900 mt-0.5">
+                        Menu termurah yang aman untuk profil medismu di sekitar
+                        sini mulai dari{" "}
+                        <strong>
+                          {formatRupiah(result.min_price_nearby_idr)}
+                        </strong>
+                        .
+                      </p>
+                    </div>
                   </div>
-                </div>
-                {result.min_price_nearby_idr && (
                   <button
                     type="button"
                     onClick={() => {
@@ -370,9 +375,28 @@ function RekomendasiContent() {
                   >
                     Cari dengan {formatRupiah(result.min_price_nearby_idr)}
                   </button>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+
+            {result.items.length === 0 &&
+              result.min_price_nearby_idr === null && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 flex items-start gap-3">
+                  <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-amber-950">
+                      Belum ada warung yang cocok di sekitar lokasimu
+                    </p>
+                    <p className="text-sm text-amber-900 mt-0.5">
+                      Belum ditemukan warung dalam radius{" "}
+                      <strong>
+                        {formatDistance(result.context.searched_radius_m)}
+                      </strong>{" "}
+                      yang sesuai budget, jam buka, dan profil medismu. Coba
+                      perluas radius atau lihat ide masak kos di bawah.
+                    </p>
+                  </div>
+                </div>
+              )}
 
             {/* Home Recipes Fallback */}
             {result.home_recipes && result.home_recipes.length > 0 && (
@@ -382,29 +406,56 @@ function RekomendasiContent() {
                   <span>Alternatif Resep Masak Kos Hemat</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {result.home_recipes.map((recipe, idx) => (
-                    <div
-                      key={recipe.id || idx}
-                      className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 flex items-center justify-between"
-                    >
-                      <div>
-                        <p className="font-semibold text-sm text-emerald-950">
-                          {recipe.title || recipe.name || "Resep Kos"}
-                        </p>
-                        {recipe.nutrition && (
-                          <p className="text-xs text-emerald-700 mt-0.5">
-                            {Math.round(recipe.nutrition.calories)} kkal ·{" "}
-                            {recipe.nutrition.protein_g}g protein
-                          </p>
+                  {result.home_recipes.map((recipe) => {
+                    const stepsList = Array.isArray(recipe.steps)
+                      ? recipe.steps.filter(
+                          (s): s is string => typeof s === "string"
+                        )
+                      : [];
+                    return (
+                      <div
+                        key={recipe.recipe_id}
+                        className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-sm text-emerald-950">
+                              {recipe.title}
+                            </p>
+                            <p className="text-xs text-emerald-700 mt-0.5">
+                              {Math.round(recipe.nutrition.calories)} kkal ·{" "}
+                              {recipe.nutrition.protein_g.toFixed(1)}g protein
+                            </p>
+                          </div>
+                          <span className="font-bold text-sm text-[#1b7a56] shrink-0">
+                            {formatRupiah(recipe.cost_idr)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {recipe.needs_rice_cooker && (
+                            <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-semibold text-emerald-800">
+                              Pakai Rice Cooker
+                            </span>
+                          )}
+                          {recipe.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-2 py-0.5 rounded-full bg-emerald-50 text-[10px] font-medium text-emerald-800"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                        {stepsList.length > 0 && (
+                          <ol className="list-decimal list-inside text-[11px] text-emerald-900/80 space-y-0.5 pt-1 border-t border-emerald-100">
+                            {stepsList.map((step, i) => (
+                              <li key={i}>{step}</li>
+                            ))}
+                          </ol>
                         )}
                       </div>
-                      <span className="font-bold text-sm text-[#1b7a56]">
-                        {formatRupiah(
-                          recipe.price_idr ?? recipe.estimated_cost_idr
-                        )}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -418,8 +469,13 @@ function RekomendasiContent() {
                     className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors"
                   >
                     <div className="space-y-3">
+                      <PlaceImage
+                        src={item.photo_url}
+                        alt={item.vendor_name}
+                        className="w-full h-36 object-cover rounded-xl border border-emerald-100"
+                      />
                       <div className="flex items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                             <span className="px-2 py-0.5 rounded-full bg-[#1b7a56] text-white text-[11px] font-bold">
                               #{item.rank}
@@ -431,17 +487,31 @@ function RekomendasiContent() {
                               safe={item.medical_safe}
                               compact
                             />
+                            {item.is_estimate && <EstimateBadge compact />}
+                            <DataSourceBadge
+                              source={item.data_source}
+                              compact
+                            />
                           </div>
                           <h3 className="font-bold text-base text-emerald-950">
                             {item.menu_name}
                           </h3>
-                          <p className="text-xs text-emerald-800/80 mt-0.5">
+                          <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                             <span className="font-semibold">
                               {item.vendor_name}
-                            </span>{" "}
-                            ·{" "}
-                            {VENDOR_TYPE_LABELS[item.vendor_type] ||
-                              item.vendor_type}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {item.category ||
+                                VENDOR_TYPE_LABELS[item.vendor_type] ||
+                                item.vendor_type}
+                            </span>
+                            {item.price_range && (
+                              <>
+                                <span>·</span>
+                                <span>{item.price_range}</span>
+                              </>
+                            )}
                           </p>
                         </div>
 
@@ -471,6 +541,15 @@ function RekomendasiContent() {
                         >
                           {item.is_open_now ? "Buka" : "Tutup"}
                         </span>
+                        {item.rating !== null && (
+                          <>
+                            <span>•</span>
+                            <PlaceRatingBadge
+                              rating={item.rating}
+                              reviewsCount={item.reviews_count}
+                            />
+                          </>
+                        )}
                       </div>
 
                       {item.reason && (
@@ -534,7 +613,7 @@ function RekomendasiContent() {
                             vendor_name: item.vendor_name,
                             price_idr: item.price_idr,
                             nutrition: item.nutrition,
-                            recommendation_id: result.request_id,
+                            recommendation_id: result.request_id ?? undefined,
                           })
                         }
                         className="flex-1 py-2 px-3 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -550,7 +629,12 @@ function RekomendasiContent() {
                         Detail
                       </button>
                       <a
-                        href={getMapsUrl(item.lat, item.lng, item.vendor_name)}
+                        href={getMapsUrl(
+                          item.lat,
+                          item.lng,
+                          item.vendor_name,
+                          item.maps_url
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Buka di Google Maps"
@@ -564,6 +648,7 @@ function RekomendasiContent() {
               </div>
             )}
 
+            <DataAttribution text={result.attribution} />
             <MedicalDisclaimer text={result.disclaimer} />
           </>
         )}
@@ -574,7 +659,10 @@ function RekomendasiContent() {
         menuId={detailMenuId}
         onClose={() => setDetailMenuId(null)}
         onSelectLog={(m) =>
-          setLogMenu({ ...m, recommendation_id: result?.request_id })
+          setLogMenu({
+            ...m,
+            recommendation_id: result?.request_id ?? undefined,
+          })
         }
       />
     </AppShell>
