@@ -3,6 +3,7 @@ import type {
   AiChatResponse,
   AiFoodScanResponse,
   AiFoodTextResponse,
+  AiUserMemoryResponse,
   ApiErrorBody,
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -469,6 +470,14 @@ export const api = {
 
   clearAiChatHistory: () =>
     request<void>("/ai/chat/history", {
+      method: "DELETE",
+    }),
+
+  getAiChatMemory: () =>
+    request<AiUserMemoryResponse>("/ai/chat/memory"),
+
+  clearAiChatMemory: () =>
+    request<void>("/ai/chat/memory", {
       method: "DELETE",
     }),
 

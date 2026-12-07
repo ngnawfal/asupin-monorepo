@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   Bot,
+  Brain,
   Camera,
   Check,
   ExternalLink,
@@ -15,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
@@ -38,13 +40,14 @@ import type {
   AiChatResponse,
   AiFoodScanResponse,
   AiFoodTextResponse,
+  AiUserMemoryResponse,
 } from "@/lib/types";
 
 const QUICK_PROMPTS = [
+  "Lagi capek banget hari ini, boleh curhat bentar?",
+  "Cek asupan makanku hari ini dong, masih kurang apa?",
+  "Gimana cara atur pola makan sehat buat anak kos?",
   "Lagi pengen yang berkuah dan hangat, murah ya",
-  "Cari menu tinggi protein di bawah Rp15.000",
-  "Rekomendasi makan siang yang aman untuk maag",
-  "Yang cepat dimakan dan dekat sini",
 ];
 
 interface ChatTurn {
@@ -84,7 +87,10 @@ function getChatBadgeLabel(res: AiChatResponse): {
   tone: "emerald" | "amber" | "slate";
 } | null {
   if (res.ai_used && res.items.length > 0) {
-    return { label: "Dipilih oleh AI", tone: "emerald" };
+    return { label: "Rekomendasi AI", tone: "emerald" };
+  }
+  if (res.mode === "conversation" && res.ai_used) {
+    return { label: "Asisten Asupin", tone: "emerald" };
   }
   if (res.empty_reason === "no_vendors_nearby") {
     return { label: "Belum ada warung di sekitar", tone: "amber" };
@@ -118,6 +124,9 @@ function AsistenContent() {
   const [chatInput, setChatInput] = useState("");
   const [chatBudget, setChatBudget] = useState("20000");
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
+  const [memory, setMemory] = useState<AiUserMemoryResponse | null>(null);
+  const [showMemory, setShowMemory] = useState(false);
+  const [clearingMemory, setClearingMemory] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
@@ -129,20 +138,21 @@ function AsistenContent() {
     if (!authReady || !isAuthenticated) return;
     let active = true;
     setHistoryLoading(true);
-    api
-      .getAiChatHistory(40)
-      .then((res) => {
+    Promise.allSettled([api.getAiChatHistory(40), api.getAiChatMemory()])
+      .then(([histRes, memRes]) => {
         if (!active) return;
-        setChatTurns(
-          res.messages.map((m) => ({
-            role: m.role,
-            text: m.text,
-            response: m.response ?? undefined,
-          }))
-        );
-      })
-      .catch(() => {
-        // ignore if history endpoint unavailable
+        if (histRes.status === "fulfilled") {
+          setChatTurns(
+            histRes.value.messages.map((m) => ({
+              role: m.role,
+              text: m.text,
+              response: m.response ?? undefined,
+            }))
+          );
+        }
+        if (memRes.status === "fulfilled") {
+          setMemory(memRes.value);
+        }
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
@@ -163,7 +173,7 @@ function AsistenContent() {
     try {
       await api.clearAiChatHistory();
       setChatTurns([]);
-      toast("Riwayat chat dihapus.", "info");
+      toast("Riwayat chat dihapus. Memori profilmu tetap tersimpan.", "info");
     } catch (err) {
       toast(
         err instanceof ApiError ? err.message : "Gagal menghapus riwayat chat.",
@@ -171,6 +181,33 @@ function AsistenContent() {
       );
     } finally {
       setClearingHistory(false);
+    }
+  }
+
+  async function handleClearMemory() {
+    setClearingMemory(true);
+    try {
+      await api.clearAiChatMemory();
+      setMemory({
+        preferred_name: null,
+        communication_tone: null,
+        personality_notes: "",
+        food_preferences: [],
+        food_dislikes: [],
+        lifestyle_notes: [],
+        emotional_context: "",
+        summary: "",
+        turn_count: 0,
+        updated_at: null,
+      });
+      toast("Memori karakter AI berhasil direset.", "info");
+    } catch (err) {
+      toast(
+        err instanceof ApiError ? err.message : "Gagal mereset memori AI.",
+        "error"
+      );
+    } finally {
+      setClearingMemory(false);
     }
   }
 
@@ -210,6 +247,11 @@ function AsistenContent() {
         ...prev,
         { role: "assistant", text: res.reply, response: res },
       ]);
+      // Refresh learned AI memory in background so the panel reflects new insights immediately.
+      api
+        .getAiChatMemory()
+        .then((m) => setMemory(m))
+        .catch(() => {});
     } catch (err) {
       const errMsg =
         err instanceof ApiError
@@ -323,7 +365,7 @@ function AsistenContent() {
   return (
     <AppShell
       title="Asisten AI Asupin"
-      subtitle="AI hanya memilih dari kandidat yang sudah lolos Medical Guard — harga dan gizi tetap dari database."
+      subtitle="Teman ngobrol, tempat curhat, konsultan gizi harian, dan pencari makan terdekat yang makin mengenalmu."
     >
       <div className="space-y-5">
         {/* Tabs */}
@@ -338,7 +380,7 @@ function AsistenContent() {
             }`}
           >
             <Bot className="h-4 w-4" />
-            Chat Rekomendasi
+            Chat & Konsultasi
           </button>
           <button
             type="button"
@@ -371,13 +413,27 @@ function AsistenContent() {
           <div className="bg-white rounded-2xl border border-emerald-100 shadow-xs overflow-hidden flex flex-col">
             <div className="p-4 sm:p-5 border-b border-emerald-100 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-emerald-900">
-                <Sparkles className="h-4 w-4 text-[#1b7a56]" />
+                <Sparkles className="h-4 w-4 text-[#1b7a56] shrink-0" />
                 <span>
-                  Tanyakan keinginan makanmu pakai bahasa santai (maks 30
-                  permintaan/jam).
+                  Bisa buat curhat, konsultasi gizi/pola makan, atau cari tempat
+                  makan terdekat (maks 30/jam).
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowMemory((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    showMemory
+                      ? "border-[#1b7a56] bg-emerald-100 text-emerald-950"
+                      : "border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <Brain className="h-3.5 w-3.5 text-[#1b7a56]" />
+                  {memory && memory.turn_count > 0
+                    ? `Mengenalmu · ${memory.turn_count} obrolan`
+                    : "Memori AI"}
+                </button>
                 <span className="font-semibold text-emerald-800">
                   Budget (Rp):
                 </span>
@@ -403,6 +459,115 @@ function AsistenContent() {
               </div>
             </div>
 
+            {showMemory && (
+              <div className="px-4 sm:px-5 py-3.5 border-b border-emerald-100 bg-white text-xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                    <Brain className="h-4 w-4 text-[#1b7a56]" />
+                    <span>Yang Asupin AI pelajari tentangmu</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {memory && memory.turn_count > 0 && (
+                      <button
+                        type="button"
+                        disabled={clearingMemory}
+                        onClick={handleClearMemory}
+                        className="px-2 py-1 rounded-md border border-red-200 text-red-700 hover:bg-red-50 font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {clearingMemory ? "Mereset..." : "Reset Memori"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowMemory(false)}
+                      className="p-1 rounded-md text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                      aria-label="Tutup panel memori"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {!memory ||
+                (memory.turn_count === 0 &&
+                  !memory.summary &&
+                  !memory.personality_notes &&
+                  memory.food_preferences.length === 0) ? (
+                  <p className="text-emerald-800/80">
+                    Belum ada catatan karakter. Makin sering kamu ngobrol atau
+                    curhat, Asupin AI akan otomatis mengingat gaya bicaramu,
+                    selera makan, kebiasaan, dan hal-hal penting tentangmu.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-emerald-900">
+                    {memory.summary && (
+                      <div className="sm:col-span-2 rounded-xl bg-emerald-50/70 border border-emerald-100 px-3 py-2">
+                        <span className="font-semibold text-emerald-950">
+                          Ringkasan:{" "}
+                        </span>
+                        {memory.summary}
+                      </div>
+                    )}
+                    {memory.preferred_name && (
+                      <div>
+                        <span className="font-semibold text-emerald-800">
+                          Panggilan:{" "}
+                        </span>
+                        {memory.preferred_name}
+                      </div>
+                    )}
+                    {memory.communication_tone && (
+                      <div>
+                        <span className="font-semibold text-emerald-800">
+                          Gaya bicara:{" "}
+                        </span>
+                        {memory.communication_tone}
+                      </div>
+                    )}
+                    {memory.personality_notes && (
+                      <div className="sm:col-span-2">
+                        <span className="font-semibold text-emerald-800">
+                          Karakter:{" "}
+                        </span>
+                        {memory.personality_notes}
+                      </div>
+                    )}
+                    {memory.emotional_context && (
+                      <div className="sm:col-span-2">
+                        <span className="font-semibold text-emerald-800">
+                          Suasana hati terbaru:{" "}
+                        </span>
+                        {memory.emotional_context}
+                      </div>
+                    )}
+                    {memory.food_preferences.length > 0 && (
+                      <div>
+                        <span className="font-semibold text-emerald-800">
+                          Disukai:{" "}
+                        </span>
+                        {memory.food_preferences.join(", ")}
+                      </div>
+                    )}
+                    {memory.food_dislikes.length > 0 && (
+                      <div>
+                        <span className="font-semibold text-emerald-800">
+                          Dihindari:{" "}
+                        </span>
+                        {memory.food_dislikes.join(", ")}
+                      </div>
+                    )}
+                    {memory.lifestyle_notes.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <span className="font-semibold text-emerald-800">
+                          Kebiasaan & rutinitas:{" "}
+                        </span>
+                        {memory.lifestyle_notes.join(" · ")}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div
               ref={chatScrollRef}
               className="p-5 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 bg-[#f9fdfb]"
@@ -419,11 +584,12 @@ function AsistenContent() {
                   </div>
                   <div>
                     <p className="font-bold text-emerald-950">
-                      Mau makan apa hari ini?
+                      Halo! Mau curhat, konsultasi, atau cari makan?
                     </p>
-                    <p className="text-xs text-emerald-700 mt-1">
-                      Pilih salah satu pertanyaan cepat atau ketik pesanmu di
-                      bawah.
+                    <p className="text-xs text-emerald-700 mt-1 max-w-md mx-auto">
+                      Cerita apa aja — mulai dari hari yang capek, pola makan &
+                      asupan hari ini, sampai cari tempat makan dekat sini.
+                      Makin sering ngobrol, Asupin makin kenal karaktermu.
                     </p>
                   </div>
                   <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
@@ -614,7 +780,7 @@ function AsistenContent() {
               {chatLoading && (
                 <div className="inline-flex items-center gap-2 rounded-2xl bg-white border border-emerald-100 px-4 py-3 text-xs text-emerald-800">
                   <Loader2 className="h-4 w-4 animate-spin text-[#1b7a56]" />
-                  Asisten sedang mencocokkan menu terdekat...
+                  Asisten sedang mengetik...
                 </div>
               )}
 
@@ -631,14 +797,23 @@ function AsistenContent() {
                 e.preventDefault();
                 sendChat();
               }}
-              className="p-3.5 border-t border-emerald-100 bg-white flex gap-2"
+              className="p-3.5 border-t border-emerald-100 bg-white flex items-end gap-2"
             >
-              <input
-                type="text"
+              <textarea
+                rows={1}
+                maxLength={1500}
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ketik keinginan makanmu, misal: yang berkuah dan murah..."
-                className="flex-1 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!chatLoading && chatInput.trim()) {
+                      sendChat();
+                    }
+                  }
+                }}
+                placeholder="Curhat, konsultasi gizi, atau cari makan terdekat... (Enter untuk kirim)"
+                className="flex-1 resize-none rounded-xl border border-emerald-200 px-4 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56] max-h-32"
               />
               <button
                 type="submit"

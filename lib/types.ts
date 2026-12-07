@@ -416,6 +416,7 @@ export interface AiChatResponse {
   reply: string;
   items: RecommendationItem[];
   ai_used: boolean;
+  mode?: "conversation" | "recommendation";
   empty_reason: ChatEmptyReason | null;
   candidates_count: number;
   has_location: boolean;
@@ -432,6 +433,19 @@ export interface ChatHistoryItem {
 
 export interface AiChatHistoryResponse {
   messages: ChatHistoryItem[];
+}
+
+export interface AiUserMemoryResponse {
+  preferred_name: string | null;
+  communication_tone: string | null;
+  personality_notes: string;
+  food_preferences: string[];
+  food_dislikes: string[];
+  lifestyle_notes: string[];
+  emotional_context: string;
+  summary: string;
+  turn_count: number;
+  updated_at: string | null;
 }
 
 export interface AiFoodScanItem {
