@@ -22,7 +22,7 @@ export interface UserLocation {
   lat: number;
   lng: number;
   label: string;
-  mode: "demo" | "gps";
+  mode: "demo" | "gps" | "custom";
 }
 
 // Default coordinates match the backend's demo seed area in Semarang
@@ -50,6 +50,8 @@ interface AppContextValue {
   refreshProfile: () => Promise<UserProfile | null>;
   logout: () => Promise<void>;
   requestGpsLocation: () => void;
+  getFreshLocation: () => Promise<UserLocation>;
+  setCustomLocation: (lat: number, lng: number, label: string) => void;
   useDemoLocation: () => void;
   toast: (message: string, type?: "success" | "error" | "info") => void;
 }
@@ -125,7 +127,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           parsed.lng >= 95 &&
           parsed.lng <= 141
         ) {
-          setLocation(parsed);
+          setLocation(
+            parsed.mode === "gps"
+              ? { ...parsed, label: formatGpsLabel(parsed.lat, parsed.lng) }
+              : parsed
+          );
         }
       }
     } catch {
@@ -229,7 +235,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       navigator.geolocation.getCurrentPosition(
         (pos) => applyGpsCoords(pos.coords.latitude, pos.coords.longitude, false),
         () => {},
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 15_000 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
       );
     };
 
@@ -275,6 +281,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }, [applyGpsCoords, toast]);
 
+  const getFreshLocation = useCallback((): Promise<UserLocation> => {
+    if (
+      location.mode !== "gps" ||
+      typeof navigator === "undefined" ||
+      !navigator.geolocation
+    ) {
+      return Promise.resolve(location);
+    }
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (
+            latitude >= -11 &&
+            latitude <= 6 &&
+            longitude >= 95 &&
+            longitude <= 141
+          ) {
+            const lat = Number(latitude.toFixed(6));
+            const lng = Number(longitude.toFixed(6));
+            const fresh: UserLocation = {
+              lat,
+              lng,
+              label: formatGpsLabel(lat, lng),
+              mode: "gps",
+            };
+            setLocation(fresh);
+            try {
+              localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(fresh));
+            } catch {
+              // ignore storage errors
+            }
+            resolve(fresh);
+          } else {
+            resolve(location);
+          }
+        },
+        () => resolve(location),
+        { enableHighAccuracy: true, timeout: 3000, maximumAge: 0 }
+      );
+    });
+  }, [location]);
+
+  const setCustomLocation = useCallback(
+    (lat: number, lng: number, label: string) => {
+      const next: UserLocation = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        label,
+        mode: "custom",
+      };
+      setLocation(next);
+      try {
+        localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      toast(`Lokasi diatur ke ${label}`, "success");
+    },
+    [toast]
+  );
+
   const useDemoLocation = useCallback(() => {
     setLocation(DEMO_LOCATION);
     localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(DEMO_LOCATION));
@@ -296,6 +364,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshProfile,
         logout,
         requestGpsLocation,
+        getFreshLocation,
+        setCustomLocation,
         useDemoLocation,
         toast,
       }}

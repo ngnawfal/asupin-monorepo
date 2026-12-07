@@ -1,4 +1,5 @@
 import type {
+  AiChatHistoryResponse,
   AiChatResponse,
   AiFoodScanResponse,
   AiFoodTextResponse,
@@ -459,6 +460,16 @@ export const api = {
     request<AiChatResponse>("/ai/chat", {
       method: "POST",
       body: payload,
+    }),
+
+  getAiChatHistory: (limit = 40) =>
+    request<AiChatHistoryResponse>("/ai/chat/history", {
+      query: { limit },
+    }),
+
+  clearAiChatHistory: () =>
+    request<void>("/ai/chat/history", {
+      method: "DELETE",
     }),
 
   aiFoodScan: (file: File) => {

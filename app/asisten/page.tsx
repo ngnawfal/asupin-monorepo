@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -13,6 +13,7 @@ import {
   Plus,
   Send,
   Sparkles,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -108,7 +109,7 @@ function AsistenContent() {
     | "scan"
     | null;
 
-  const { location, toast } = useApp();
+  const { isAuthenticated, authReady, getFreshLocation, toast } = useApp();
   const [tab, setTab] = useState<"chat" | "text" | "scan">(
     initialTab === "text" || initialTab === "scan" ? initialTab : "chat"
   );
@@ -117,9 +118,61 @@ function AsistenContent() {
   const [chatInput, setChatInput] = useState("");
   const [chatBudget, setChatBudget] = useState("20000");
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!authReady || !isAuthenticated) return;
+    let active = true;
+    setHistoryLoading(true);
+    api
+      .getAiChatHistory(40)
+      .then((res) => {
+        if (!active) return;
+        setChatTurns(
+          res.messages.map((m) => ({
+            role: m.role,
+            text: m.text,
+            response: m.response ?? undefined,
+          }))
+        );
+      })
+      .catch(() => {
+        // ignore if history endpoint unavailable
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, isAuthenticated]);
+
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [chatTurns.length, chatLoading]);
+
+  async function handleClearHistory() {
+    setClearingHistory(true);
+    try {
+      await api.clearAiChatHistory();
+      setChatTurns([]);
+      toast("Riwayat chat dihapus.", "info");
+    } catch (err) {
+      toast(
+        err instanceof ApiError ? err.message : "Gagal menghapus riwayat chat.",
+        "error"
+      );
+    } finally {
+      setClearingHistory(false);
+    }
+  }
 
   // Food-text state
   const [foodText, setFoodText] = useState("");
@@ -146,10 +199,11 @@ function AsistenContent() {
     setChatTurns((prev) => [...prev, { role: "user", text: msg }]);
     setChatLoading(true);
     try {
+      const activeLoc = await getFreshLocation();
       const res = await api.aiChat({
         message: msg,
-        lat: location.lat,
-        lng: location.lng,
+        lat: activeLoc.lat,
+        lng: activeLoc.lng,
         budget_idr: chatBudget ? Number(chatBudget) : undefined,
       });
       setChatTurns((prev) => [
@@ -323,7 +377,7 @@ function AsistenContent() {
                   permintaan/jam).
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-semibold text-emerald-800">
                   Budget (Rp):
                 </span>
@@ -335,11 +389,30 @@ function AsistenContent() {
                   onChange={(e) => setChatBudget(e.target.value)}
                   className="w-28 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-950"
                 />
+                {chatTurns.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={clearingHistory}
+                    onClick={handleClearHistory}
+                    className="px-2.5 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Reset Chat
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="p-5 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 bg-[#f9fdfb]">
-              {chatTurns.length === 0 ? (
+            <div
+              ref={chatScrollRef}
+              className="p-5 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 bg-[#f9fdfb]"
+            >
+              {historyLoading && chatTurns.length === 0 ? (
+                <div className="py-12 flex flex-col items-center gap-2 text-emerald-800">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#1b7a56]" />
+                  <p className="text-xs">Memuat riwayat chat...</p>
+                </div>
+              ) : chatTurns.length === 0 ? (
                 <div className="py-10 text-center space-y-4">
                   <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-[#1b7a56] flex items-center justify-center mx-auto">
                     <Bot className="h-6 w-6" />

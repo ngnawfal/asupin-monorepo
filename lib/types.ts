@@ -422,6 +422,18 @@ export interface AiChatResponse {
   disclaimer: string;
 }
 
+export interface ChatHistoryItem {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  response?: AiChatResponse | null;
+  created_at: string;
+}
+
+export interface AiChatHistoryResponse {
+  messages: ChatHistoryItem[];
+}
+
 export interface AiFoodScanItem {
   item_id: string;
   name: string;

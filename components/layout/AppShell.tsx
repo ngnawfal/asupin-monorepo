@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
+import { LocationModal } from "@/components/ui/LocationModal";
 import { formatRupiah } from "@/lib/format";
 
 const NAV_ITEMS = [
@@ -63,12 +64,11 @@ export function AppShell({
     isAuthenticated,
     location,
     locating,
-    requestGpsLocation,
-    useDemoLocation,
     logout,
   } = useApp();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
 
   useEffect(() => {
     if (authReady && !isAuthenticated) {
@@ -112,26 +112,20 @@ export function AppShell({
 
         {/* Location Pill */}
         <div className="px-4 py-3 border-b border-emerald-50 bg-emerald-50/50">
-          <div className="flex items-center justify-between gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setLocationModalOpen(true)}
+            disabled={locating}
+            className="w-full flex items-center justify-between gap-2 text-xs cursor-pointer group"
+          >
             <div className="flex items-center gap-1.5 text-emerald-900 font-medium truncate">
               <MapPin className="h-3.5 w-3.5 text-[#1b7a56] shrink-0" />
               <span className="truncate">{location.label}</span>
             </div>
-            <button
-              type="button"
-              onClick={
-                location.mode === "demo" ? requestGpsLocation : useDemoLocation
-              }
-              disabled={locating}
-              className="shrink-0 text-[11px] font-semibold text-[#1b7a56] hover:text-emerald-800 underline underline-offset-2 cursor-pointer disabled:opacity-50"
-            >
-              {locating
-                ? "Mencari..."
-                : location.mode === "demo"
-                  ? "Pakai GPS"
-                  : "Demo"}
-            </button>
-          </div>
+            <span className="shrink-0 text-[11px] font-semibold text-[#1b7a56] group-hover:text-emerald-800 underline underline-offset-2">
+              {locating ? "Mencari..." : "Ubah"}
+            </span>
+          </button>
         </div>
 
         {/* Navigation */}
@@ -206,15 +200,19 @@ export function AppShell({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={
-                location.mode === "demo" ? requestGpsLocation : useDemoLocation
-              }
+              onClick={() => setLocationModalOpen(true)}
               disabled={locating}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900 cursor-pointer"
             >
               <Navigation className="h-3 w-3 text-[#1b7a56]" />
-              <span className="max-w-[110px] truncate">
-                {locating ? "GPS..." : location.mode === "demo" ? "Demo" : "GPS"}
+              <span className="max-w-[120px] truncate">
+                {locating
+                  ? "GPS..."
+                  : location.mode === "demo"
+                    ? "Demo"
+                    : location.mode === "custom"
+                      ? location.label
+                      : "GPS"}
               </span>
             </button>
             <button
@@ -317,20 +315,20 @@ export function AppShell({
               </button>
             </div>
 
-            <div className="px-4 py-3 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between text-xs">
-              <span className="text-emerald-900 font-medium flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#1b7a56]" />
-                {location.label}
+            <div className="px-4 py-3 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2 text-xs">
+              <span className="text-emerald-900 font-medium flex items-center gap-1.5 truncate">
+                <MapPin className="h-3.5 w-3.5 text-[#1b7a56] shrink-0" />
+                <span className="truncate">{location.label}</span>
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  if (location.mode === "demo") requestGpsLocation();
-                  else useDemoLocation();
+                  setDrawerOpen(false);
+                  setLocationModalOpen(true);
                 }}
-                className="font-semibold text-[#1b7a56] underline cursor-pointer"
+                className="font-semibold text-[#1b7a56] underline cursor-pointer shrink-0"
               >
-                {location.mode === "demo" ? "Gunakan GPS" : "Pakai Demo"}
+                Ubah Lokasi
               </button>
             </div>
 
@@ -378,6 +376,10 @@ export function AppShell({
           </div>
         </div>
       )}
+      <LocationModal
+        open={locationModalOpen}
+        onClose={() => setLocationModalOpen(false)}
+      />
     </div>
   );
 }
