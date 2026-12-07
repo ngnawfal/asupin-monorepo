@@ -25,7 +25,7 @@ import {
   MedicalWarningsList,
   PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
-import { PlaceImage } from "@/components/ui/PlaceImage";
+import { PlaceCoverCard } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -469,10 +469,21 @@ function RekomendasiContent() {
                     className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors"
                   >
                     <div className="space-y-3">
-                      <PlaceImage
+                      <PlaceCoverCard
                         src={item.photo_url}
-                        alt={item.vendor_name}
-                        className="w-full h-36 object-cover rounded-xl border border-emerald-100"
+                        name={item.vendor_name}
+                        category={
+                          item.category ||
+                          VENDOR_TYPE_LABELS[item.vendor_type] ||
+                          item.vendor_type
+                        }
+                        rating={item.rating}
+                        reviewsCount={item.reviews_count}
+                        isOpen={item.is_open_now}
+                        distanceLabel={formatDistance(item.distance_m)}
+                        lat={item.lat}
+                        lng={item.lng}
+                        heightClass="h-36"
                       />
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -496,27 +507,31 @@ function RekomendasiContent() {
                           <h3 className="font-bold text-base text-emerald-950">
                             {item.menu_name}
                           </h3>
-                          <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span className="font-semibold">
-                              {item.vendor_name}
-                            </span>
-                            <span>·</span>
-                            <span>
-                              {item.category ||
-                                VENDOR_TYPE_LABELS[item.vendor_type] ||
-                                item.vendor_type}
-                            </span>
-                            {item.price_range && (
-                              <>
-                                <span>·</span>
-                                <span>{item.price_range}</span>
-                              </>
-                            )}
-                          </p>
+                          {item.menu_name.trim().toLowerCase() !==
+                            item.vendor_name.trim().toLowerCase() && (
+                            <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span className="font-semibold">
+                                {item.vendor_name}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {item.category ||
+                                  VENDOR_TYPE_LABELS[item.vendor_type] ||
+                                  item.vendor_type}
+                              </span>
+                              {item.price_range && (
+                                <>
+                                  <span>·</span>
+                                  <span>{item.price_range}</span>
+                                </>
+                              )}
+                            </p>
+                          )}
                         </div>
 
                         <div className="text-right shrink-0">
                           <p className="text-lg font-bold text-[#1b7a56]">
+                            {item.is_estimate ? "~" : ""}
                             {formatRupiah(item.price_idr)}
                           </p>
                           <p className="text-[11px] text-emerald-700">

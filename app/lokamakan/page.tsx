@@ -25,7 +25,7 @@ import {
   MedicalWarningsList,
   PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
-import { PlaceImage } from "@/components/ui/PlaceImage";
+import { PlaceCoverCard } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -264,10 +264,21 @@ export default function LokaMakanPage() {
                   className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs hover:border-[#1b7a56] hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-2.5">
-                    <PlaceImage
+                    <PlaceCoverCard
                       src={v.photo_url}
-                      alt={v.name}
-                      className="w-full h-36 object-cover rounded-xl border border-emerald-100"
+                      name={v.name}
+                      category={
+                        v.category ||
+                        VENDOR_TYPE_LABELS[v.vendor_type] ||
+                        v.vendor_type
+                      }
+                      rating={v.rating}
+                      reviewsCount={v.reviews_count}
+                      isOpen={v.is_open_now}
+                      distanceLabel={formatDistance(v.distance_m)}
+                      lat={v.lat}
+                      lng={v.lng}
+                      heightClass="h-36"
                     />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -418,10 +429,25 @@ export default function LokaMakanPage() {
               ) : vendorDetail ? (
                 <>
                   <div className="rounded-2xl bg-[#f4faf7] border border-emerald-100 p-4 space-y-2.5">
-                    <PlaceImage
+                    <PlaceCoverCard
                       src={vendorDetail.photo_url}
-                      alt={vendorDetail.name}
-                      className="w-full h-44 object-cover rounded-xl border border-emerald-100"
+                      name={vendorDetail.name}
+                      category={
+                        vendorDetail.category ||
+                        VENDOR_TYPE_LABELS[vendorDetail.vendor_type] ||
+                        vendorDetail.vendor_type
+                      }
+                      rating={vendorDetail.rating}
+                      reviewsCount={vendorDetail.reviews_count}
+                      isOpen={vendorDetail.is_open_now}
+                      distanceLabel={
+                        vendorDetail.distance_m != null
+                          ? formatDistance(vendorDetail.distance_m)
+                          : undefined
+                      }
+                      lat={vendorDetail.lat}
+                      lng={vendorDetail.lng}
+                      heightClass="h-44"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">

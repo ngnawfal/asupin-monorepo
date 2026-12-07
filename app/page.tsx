@@ -32,7 +32,7 @@ import {
   MedicalWarningsList,
   PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
-import { PlaceImage } from "@/components/ui/PlaceImage";
+import { PlaceCoverCard } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -521,10 +521,17 @@ export default function DashboardPage() {
 
                 {topRec ? (
                   <div className="rounded-2xl bg-[#f4faf7] border border-emerald-100 p-4 sm:p-5 space-y-3.5">
-                    <PlaceImage
+                    <PlaceCoverCard
                       src={topRec.photo_url}
-                      alt={topRec.vendor_name}
-                      className="w-full h-40 object-cover rounded-xl border border-emerald-100"
+                      name={topRec.vendor_name}
+                      category={topRec.category}
+                      rating={topRec.rating}
+                      reviewsCount={topRec.reviews_count}
+                      isOpen={topRec.is_open_now}
+                      distanceLabel={formatDistance(topRec.distance_m)}
+                      lat={topRec.lat}
+                      lng={topRec.lng}
+                      heightClass="h-40"
                     />
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                       <div>
