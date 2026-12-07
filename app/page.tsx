@@ -555,19 +555,25 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         <h3 className="text-lg font-bold text-emerald-950">
-                          {topRec.menu_name}
+                          {topRec.is_estimate
+                            ? topRec.vendor_name
+                            : topRec.menu_name}
                         </h3>
                         <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-semibold">
-                            {topRec.vendor_name}
-                          </span>
-                          {topRec.category && (
+                          {!topRec.is_estimate && (
                             <>
+                              <span className="font-semibold">
+                                {topRec.vendor_name}
+                              </span>
                               <span>•</span>
-                              <span>{topRec.category}</span>
                             </>
                           )}
-                          <span>•</span>
+                          {topRec.category && (
+                            <>
+                              <span>{topRec.category}</span>
+                              <span>•</span>
+                            </>
+                          )}
                           <span className="inline-flex items-center gap-1">
                             <Footprints className="h-3.5 w-3.5 text-[#1b7a56]" />
                             {formatDistance(topRec.distance_m)} (~
@@ -589,6 +595,13 @@ export default function DashboardPage() {
                             </>
                           )}
                         </p>
+                        {topRec.is_estimate &&
+                          topRec.menu_name.trim().toLowerCase() !==
+                            topRec.vendor_name.trim().toLowerCase() && (
+                            <p className="text-[11px] text-emerald-700/85 mt-0.5">
+                              Perkiraan porsi: {topRec.menu_name}
+                            </p>
+                          )}
                       </div>
 
                       <div className="sm:text-right shrink-0">

@@ -505,28 +505,38 @@ function RekomendasiContent() {
                             />
                           </div>
                           <h3 className="font-bold text-base text-emerald-950">
-                            {item.menu_name}
+                            {item.is_estimate
+                              ? item.vendor_name
+                              : item.menu_name}
                           </h3>
-                          {item.menu_name.trim().toLowerCase() !==
-                            item.vendor_name.trim().toLowerCase() && (
-                            <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                              <span className="font-semibold">
-                                {item.vendor_name}
-                              </span>
-                              <span>·</span>
-                              <span>
-                                {item.category ||
-                                  VENDOR_TYPE_LABELS[item.vendor_type] ||
-                                  item.vendor_type}
-                              </span>
-                              {item.price_range && (
-                                <>
-                                  <span>·</span>
-                                  <span>{item.price_range}</span>
-                                </>
-                              )}
-                            </p>
-                          )}
+                          <p className="text-xs text-emerald-800/80 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            {!item.is_estimate && (
+                              <>
+                                <span className="font-semibold">
+                                  {item.vendor_name}
+                                </span>
+                                <span>·</span>
+                              </>
+                            )}
+                            <span>
+                              {item.category ||
+                                VENDOR_TYPE_LABELS[item.vendor_type] ||
+                                item.vendor_type}
+                            </span>
+                            {item.price_range && (
+                              <>
+                                <span>·</span>
+                                <span>{item.price_range}</span>
+                              </>
+                            )}
+                          </p>
+                          {item.is_estimate &&
+                            item.menu_name.trim().toLowerCase() !==
+                              item.vendor_name.trim().toLowerCase() && (
+                              <p className="text-[11px] text-emerald-700/80 mt-0.5">
+                                Perkiraan porsi: {item.menu_name}
+                              </p>
+                            )}
                         </div>
 
                         <div className="text-right shrink-0">

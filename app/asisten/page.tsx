@@ -412,9 +412,10 @@ function AsistenContent() {
                     {turn.response && turn.response.items.length > 0 && (
                       <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {turn.response.items.map((item) => {
-                          const isPlaceOnly =
+                          const sameName =
                             item.menu_name.trim().toLowerCase() ===
                             item.vendor_name.trim().toLowerCase();
+                          const restaurantFirst = item.is_estimate || sameName;
                           const catLabel =
                             item.category ||
                             VENDOR_TYPE_LABELS[item.vendor_type] ||
@@ -440,15 +441,20 @@ function AsistenContent() {
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="min-w-0">
                                     <p className="font-bold text-sm text-emerald-950 leading-snug">
-                                      {isPlaceOnly
+                                      {restaurantFirst
                                         ? item.vendor_name
                                         : item.menu_name}
                                     </p>
                                     <p className="text-xs text-emerald-700 mt-0.5">
-                                      {isPlaceOnly
+                                      {restaurantFirst
                                         ? `${catLabel} · ${formatDistance(item.distance_m)}`
                                         : `${item.vendor_name} · ${catLabel} · ${formatDistance(item.distance_m)}`}
                                     </p>
+                                    {item.is_estimate && !sameName && (
+                                      <p className="text-[11px] text-emerald-800/70 mt-0.5">
+                                        Perkiraan porsi: {item.menu_name}
+                                      </p>
+                                    )}
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="font-bold text-sm text-[#1b7a56]">

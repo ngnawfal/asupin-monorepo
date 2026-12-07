@@ -58,6 +58,15 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 const LOCATION_STORAGE_KEY = "asupin_location";
 
+function movedSignificantly(aLat: number, aLng: number, bLat: number, bLng: number): boolean {
+  // ~0.0005 deg ≈ 55 metres
+  return Math.abs(aLat - bLat) > 0.0005 || Math.abs(aLng - bLng) > 0.0005;
+}
+
+function formatGpsLabel(lat: number, lng: number): string {
+  return `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -155,21 +164,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     router.push("/login");
   }, [router, toast]);
 
-  const requestGpsLocation = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast("Browser tidak mendukung GPS. Menggunakan lokasi demo.", "error");
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        if (
-          latitude < -11 ||
-          latitude > 6 ||
-          longitude < 95 ||
-          longitude > 141
-        ) {
+  const applyGpsCoords = useCallback(
+    (latitude: number, longitude: number, notify: boolean) => {
+      if (
+        latitude < -11 ||
+        latitude > 6 ||
+        longitude < 95 ||
+        longitude > 141
+      ) {
+        if (notify) {
           toast(
             "Koordinat GPS di luar wilayah Indonesia. Menggunakan Area Demo Semarang.",
             "info"
@@ -179,17 +182,86 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             LOCATION_STORAGE_KEY,
             JSON.stringify(DEMO_LOCATION)
           );
-        } else {
-          const next: UserLocation = {
-            lat: Number(latitude.toFixed(6)),
-            lng: Number(longitude.toFixed(6)),
-            label: "Lokasi GPS Saya",
-            mode: "gps",
-          };
-          setLocation(next);
-          localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(next));
-          toast("Lokasi GPS berhasil diperbarui!", "success");
         }
+        return;
+      }
+      const lat = Number(latitude.toFixed(6));
+      const lng = Number(longitude.toFixed(6));
+      setLocation((prev) => {
+        if (
+          !notify &&
+          prev.mode === "gps" &&
+          !movedSignificantly(prev.lat, prev.lng, lat, lng)
+        ) {
+          return prev;
+        }
+        const next: UserLocation = {
+          lat,
+          lng,
+          label: formatGpsLabel(lat, lng),
+          mode: "gps",
+        };
+        try {
+          localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+      if (notify) {
+        toast("Lokasi GPS berhasil diperbarui!", "success");
+      }
+    },
+    [toast]
+  );
+
+  // Keep GPS fresh automatically whenever the user is in GPS mode and moves or returns to the tab.
+  useEffect(() => {
+    if (
+      location.mode !== "gps" ||
+      typeof navigator === "undefined" ||
+      !navigator.geolocation
+    ) {
+      return;
+    }
+
+    const refreshSilent = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => applyGpsCoords(pos.coords.latitude, pos.coords.longitude, false),
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 15_000 }
+      );
+    };
+
+    refreshSilent();
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => applyGpsCoords(pos.coords.latitude, pos.coords.longitude, false),
+      () => {},
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 15_000 }
+    );
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshSilent();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [location.mode, applyGpsCoords]);
+
+  const requestGpsLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast("Browser tidak mendukung GPS. Menggunakan lokasi demo.", "error");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        applyGpsCoords(pos.coords.latitude, pos.coords.longitude, true);
         setLocating(false);
       },
       () => {
@@ -199,9 +271,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         setLocating(false);
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }
     );
-  }, [toast]);
+  }, [applyGpsCoords, toast]);
 
   const useDemoLocation = useCallback(() => {
     setLocation(DEMO_LOCATION);
