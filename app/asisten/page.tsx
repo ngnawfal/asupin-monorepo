@@ -223,6 +223,7 @@ function AsistenContent() {
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [scanResult, setScanResult] = useState<AiFoodScanResponse | null>(null);
   const [scanGrams, setScanGrams] = useState<Record<string, number>>({});
+  const [removedScanIds, setRemovedScanIds] = useState<string[]>([]);
   const [scanPrice, setScanPrice] = useState("12000");
   const [scanLoading, setScanLoading] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -317,6 +318,7 @@ function AsistenContent() {
     setScanLoading(true);
     setScanError(null);
     setScanResult(null);
+    setRemovedScanIds([]);
     try {
       const res = await api.aiFoodScan(scanFile);
       setScanResult(res);
@@ -340,10 +342,17 @@ function AsistenContent() {
 
   async function handleConfirmScan() {
     if (!scanResult) return;
+    const keptItems = scanResult.items.filter(
+      (it) => !removedScanIds.includes(it.item_id)
+    );
+    if (keptItems.length === 0) {
+      toast("Minimal pilih 1 item makanan untuk disimpan.", "error");
+      return;
+    }
     setConfirmingScan(true);
     try {
       await api.confirmFoodScan(scanResult.scan_id, {
-        items: scanResult.items.map((it) => ({
+        items: keptItems.map((it) => ({
           item_id: it.item_id,
           grams: scanGrams[it.item_id] ?? it.estimated_grams,
         })),
@@ -352,6 +361,7 @@ function AsistenContent() {
       toast("Hasil Quick Food Scan dikonfirmasi ke Tracker!", "success");
       setScanResult(null);
       setScanFile(null);
+      setRemovedScanIds([]);
     } catch (err) {
       toast(
         err instanceof ApiError ? err.message : "Gagal mengonfirmasi scan.",
@@ -1013,70 +1023,122 @@ function AsistenContent() {
               </div>
             )}
 
-            {scanResult && (
+            {scanResult && (() => {
+              const keptItems = scanResult.items.filter(
+                (it) => !removedScanIds.includes(it.item_id)
+              );
+              const totalKcal = keptItems.reduce((sum, it) => {
+                const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                const scale =
+                  it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                return sum + it.nutrition.calories * scale;
+              }, 0);
+              const totalProtein = keptItems.reduce((sum, it) => {
+                const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                const scale =
+                  it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                return sum + it.nutrition.protein_g * scale;
+              }, 0);
+              return (
               <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4">
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
                   {scanResult.limitations}
                 </div>
 
-                <div className="space-y-2.5">
-                  {scanResult.items.map((it) => (
-                    <div
-                      key={it.item_id}
-                      className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                    >
-                      <div>
-                        <p className="font-bold text-sm text-emerald-950">
-                          {it.name}{" "}
-                          <span className="text-xs font-normal text-emerald-700">
-                            (porsi {it.portion} · yakin{" "}
-                            {Math.round(it.confidence * 100)}%)
-                          </span>
-                        </p>
-                        <p className="text-xs text-emerald-800/80 mt-0.5">
-                          {Math.round(it.nutrition.calories)} kkal · P{" "}
-                          {it.nutrition.protein_g.toFixed(1)}g
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs text-emerald-800">
-                          Gram:
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          step={5}
-                          value={scanGrams[it.item_id] ?? it.estimated_grams}
-                          onChange={(e) =>
-                            setScanGrams((prev) => ({
-                              ...prev,
-                              [it.item_id]: Number(e.target.value) || 0,
-                            }))
-                          }
-                          className="w-20 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                {keptItems.length === 0 ? (
+                  <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-5 text-center space-y-2">
+                    <p className="text-sm font-semibold text-emerald-950">
+                      Tidak ada item makanan terpilih
+                    </p>
+                    <p className="text-xs text-emerald-700">
+                      Coba foto lebih jelas atau gunakan tab Catat dari Teks.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {keptItems.map((it) => {
+                      const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                      const scale =
+                        it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                      return (
+                        <div
+                          key={it.item_id}
+                          className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                        >
+                          <div>
+                            <p className="font-bold text-sm text-emerald-950">
+                              {it.name}{" "}
+                              <span className="text-xs font-normal text-emerald-700">
+                                (porsi {it.portion} · yakin{" "}
+                                {Math.round(it.confidence * 100)}%)
+                              </span>
+                            </p>
+                            <p className="text-xs text-emerald-800/80 mt-0.5">
+                              {Math.round(it.nutrition.calories * scale)} kkal · P{" "}
+                              {(it.nutrition.protein_g * scale).toFixed(1)}g
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs text-emerald-800">
+                              Gram:
+                            </label>
+                            <input
+                              type="number"
+                              min={5}
+                              max={2000}
+                              step={5}
+                              value={grams}
+                              onChange={(e) =>
+                                setScanGrams((prev) => ({
+                                  ...prev,
+                                  [it.item_id]: Number(e.target.value) || 0,
+                                }))
+                              }
+                              className="w-20 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                            />
+                            <button
+                              type="button"
+                              title="Hapus item ini"
+                              onClick={() =>
+                                setRemovedScanIds((prev) => [
+                                  ...prev,
+                                  it.item_id,
+                                ])
+                              }
+                              className="p-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-100">
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs font-semibold text-emerald-900">
-                      Harga (Rp):
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={500}
-                      value={scanPrice}
-                      onChange={(e) => setScanPrice(e.target.value)}
-                      className="w-32 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-semibold"
-                    />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-xs font-semibold text-emerald-900">
+                      Total: {Math.round(totalKcal)} kkal · P{" "}
+                      {totalProtein.toFixed(1)}g
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs font-semibold text-emerald-900">
+                        Harga (Rp):
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={scanPrice}
+                        onChange={(e) => setScanPrice(e.target.value)}
+                        className="w-32 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-semibold"
+                      />
+                    </div>
                   </div>
                   <button
                     type="button"
-                    disabled={confirmingScan}
+                    disabled={confirmingScan || keptItems.length === 0}
                     onClick={handleConfirmScan}
                     className="px-4 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
@@ -1091,7 +1153,8 @@ function AsistenContent() {
 
                 <MedicalDisclaimer text={scanResult.disclaimer} />
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </div>
