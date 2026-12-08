@@ -244,15 +244,29 @@ export default function LokaMakanPage() {
             <p className="text-sm">Mencari warung terdekat...</p>
           </div>
         ) : vendors.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-emerald-100 p-10 text-center space-y-2">
+          <div className="bg-white rounded-2xl border border-emerald-100 p-10 text-center space-y-3">
             <Store className="h-10 w-10 text-emerald-300 mx-auto" />
             <p className="font-bold text-emerald-950">
               Tidak ada warung yang cocok dengan filter
             </p>
-            <p className="text-xs text-emerald-700">
-              Coba perluas radius pencarian, hapus filter harga, atau gunakan
-              lokasi Area Demo Semarang.
+            <p className="text-xs text-emerald-700 max-w-md mx-auto">
+              Coba perluas radius pencarian, hapus filter harga, atau reset
+              filter yang sedang aktif.
             </p>
+            {(safeOnly || maxPrice || q.trim() || selectedTags.length > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSafeOnly(false);
+                  setMaxPrice("");
+                  setQ("");
+                  setSelectedTags([]);
+                }}
+                className="px-4 py-2 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold cursor-pointer"
+              >
+                Reset Semua Filter
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -354,10 +368,28 @@ export default function LokaMakanPage() {
 
                   <div className="pt-3 border-t border-emerald-50 flex items-center justify-between gap-2 text-xs">
                     <span className="text-emerald-700">
-                      <strong className="text-emerald-950">
-                        {v.safe_menu_count}
-                      </strong>{" "}
-                      / {v.menu_count} menu aman medis
+                      {v.verified || v.safe_menu_count > 0 ? (
+                        <>
+                          <strong className="text-emerald-950">
+                            {v.safe_menu_count}
+                          </strong>{" "}
+                          / {v.menu_count} menu aman medis
+                        </>
+                      ) : safeOnly ? (
+                        <>
+                          <strong className="text-emerald-950">
+                            {v.menu_count}
+                          </strong>{" "}
+                          menu bebas peringatan (estimasi)
+                        </>
+                      ) : (
+                        <>
+                          <strong className="text-emerald-950">
+                            {v.menu_count}
+                          </strong>{" "}
+                          menu estimasi
+                        </>
+                      )}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       <a
