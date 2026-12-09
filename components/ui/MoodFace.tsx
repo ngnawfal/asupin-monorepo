@@ -11,19 +11,19 @@ export const MOOD_LABELS: Record<MoodLevel, string> = {
 };
 
 /**
- * Warna per level dari satu keluarga `telang` (biru bunga telang = mood/tenang): makin baik
- * moodnya, makin jenuh warnanya; ekspresi wajah yang membawa arti. `ink` untuk garis wajah
- * (kontras ≥ 4.5 di atas `soft` maupun `strong`).
+ * Warna per level dari satu keluarga teal ke hijau brand (tenang -> segar): makin baik moodnya,
+ * makin hijau dan jenuh warnanya; ekspresi wajah yang membawa arti. `ink` (forest) untuk garis
+ * wajah, kontras >= 4.5 di atas `soft` maupun `strong`.
  */
 export const MOOD_COLORS: Record<
   MoodLevel,
   { soft: string; strong: string; ink: string }
 > = {
-  1: { soft: "#eceef2", strong: "#b5bccb", ink: "#1f2c4d" },
-  2: { soft: "#e7ebf3", strong: "#aab8d6", ink: "#1f2c4d" },
-  3: { soft: "#e0e7f4", strong: "#a0b3da", ink: "#1f2c4d" },
-  4: { soft: "#d8e1f2", strong: "#94a9d8", ink: "#1f2c4d" },
-  5: { soft: "#cdd9f0", strong: "#87a0d6", ink: "#1f2c4d" },
+  1: { soft: "#e8eeed", strong: "#b4c7c4", ink: "#0f2a1d" },
+  2: { soft: "#def0ee", strong: "#a3d3cd", ink: "#0f2a1d" },
+  3: { soft: "#d6efeb", strong: "#8dcbc2", ink: "#0f2a1d" },
+  4: { soft: "#d9f0e4", strong: "#8bcfae", ink: "#0f2a1d" },
+  5: { soft: "#def3e2", strong: "#86cf8f", ink: "#0f2a1d" },
 };
 
 interface MoodFaceProps {
@@ -56,7 +56,7 @@ function Features({ level, ink }: { level: MoodLevel; ink: string }) {
           {/* setetes air mata */}
           <path
             d="M33.5 27 Q35.5 30.2 33.5 31.6 Q31.5 30.2 33.5 27 Z"
-            fill="#4b6aab"
+            fill="#2a9d92"
             stroke="none"
           />
         </g>
@@ -126,10 +126,10 @@ export function MoodFace({
       <circle
         cx="24"
         cy="24"
-        r={selected ? 22 : 21}
+        r={22}
         fill={selected ? c.strong : c.soft}
-        stroke={selected ? c.ink : c.strong}
-        strokeWidth={selected ? 2.4 : 1.6}
+        stroke={c.strong}
+        strokeWidth={1.6}
       />
       <Features level={level} ink={c.ink} />
     </svg>

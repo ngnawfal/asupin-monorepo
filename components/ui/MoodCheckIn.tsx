@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, Undo2 } from "lucide-react";
-import { Eyebrow } from "@/components/ds";
+import { buttonClass, Card, CardHeader } from "@/components/ds";
 import { api, ApiError } from "@/lib/api";
 import type { MoodCheckin } from "@/lib/types";
 import { MOOD_LABELS, MoodFace, type MoodLevel } from "@/components/ui/MoodFace";
@@ -128,42 +128,34 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
     }
   }
 
-  const cardClass = `rounded-2xl border border-ink-100 bg-surface p-5 ${className}`;
+  const FOCUS =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
   if (phase === "loading") {
     return (
-      <section
-        className={cardClass}
-        aria-busy="true"
-        aria-label="Memuat check-in mood"
-      >
+      <Card className={className} aria-busy="true" aria-label="Memuat check-in mood">
         <div className="skeleton h-5 w-2/3" />
-        <div className="mt-4 grid grid-cols-5 gap-2">
+        <div className="mt-5 grid grid-cols-5 gap-2">
           {LEVELS.map((l) => (
-            <div key={l} className="skeleton h-[74px]" />
+            <div key={l} className="flex flex-col items-center gap-2">
+              <div className="skeleton h-12 w-12 !rounded-full" />
+              <div className="skeleton h-2.5 w-10" />
+            </div>
           ))}
         </div>
-      </section>
+      </Card>
     );
   }
 
   if (phase === "done-today") {
     return (
-      <section className={`${cardClass} anim-rise`} aria-label="Check-in mood">
-        <Eyebrow>Mood hari ini</Eyebrow>
-        <div className="mt-2 flex items-start gap-2.5">
-          <CheckCircle2
-            className="mt-0.5 h-4 w-4 shrink-0 text-telang"
-            aria-hidden="true"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-ink-950">
-              Sudah check-in hari ini
-            </p>
-            <p className="mt-0.5 text-[13px] text-ink-500">
-              Terima kasih sudah meluangkan waktu untuk dirimu.
-            </p>
-          </div>
+      <Card className={`anim-rise ${className}`} aria-label="Check-in mood">
+        <CardHeader eyebrow="Mood hari ini" title="Sudah check-in hari ini" />
+        <div className="-mt-1 flex items-start gap-3 rounded-2xl bg-teal-soft/60 p-3.5">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal" aria-hidden="true" />
+          <p className="text-[13px] leading-relaxed text-ink-700">
+            Terima kasih sudah meluangkan waktu untuk dirimu.
+          </p>
         </div>
         <button
           type="button"
@@ -171,34 +163,34 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
             resetForm();
             setPhase("picking");
           }}
-          className="mt-3 text-[13px] font-medium text-telang underline underline-offset-2 hover:text-ink-950 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className={buttonClass("secondary", "sm", "mt-4")}
         >
           Catat lagi
         </button>
-      </section>
+      </Card>
     );
   }
 
   if (phase === "saved" && saved) {
     const level = saved.mood as MoodLevel;
     return (
-      <section className={`${cardClass} anim-rise`} aria-label="Check-in mood">
-        <Eyebrow>Mood hari ini</Eyebrow>
-        <div role="status" aria-live="polite" className="mt-3 flex items-start gap-3">
-          <span className="anim-pop shrink-0">
-            <MoodFace level={level} size={48} selected decorative />
+      <Card className={`anim-rise ${className}`} aria-label="Check-in mood">
+        <CardHeader eyebrow="Mood hari ini" title={MOOD_LABELS[level]} />
+        <div role="status" aria-live="polite" className="-mt-1 flex items-start gap-3.5">
+          <span className="anim-pop shrink-0 rounded-full ring-2 ring-teal ring-offset-2">
+            <MoodFace level={level} size={52} selected decorative />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-ink-950">
+            <p className="text-sm font-semibold text-ink-950">
               Tercatat. Terima kasih sudah jujur pada dirimu.
             </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-600">
               {tailoredLine(level)}
             </p>
           </div>
         </div>
         {error && (
-          <p role="alert" className="mt-3 text-xs text-red-700">
+          <p role="alert" className="mt-3 rounded-2xl bg-coral-soft px-3.5 py-2.5 text-[13px] text-ink-900">
             {error}
           </p>
         )}
@@ -206,37 +198,28 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
           type="button"
           onClick={handleUndo}
           disabled={undoing}
-          className="press mt-4 inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-surface px-3 py-2 text-xs font-medium text-ink-800 hover:bg-ink-50 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className={buttonClass("secondary", "sm", "mt-4")}
         >
           {undoing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           Batalkan
         </button>
-      </section>
+      </Card>
     );
   }
 
   return (
-    <section className={cardClass} aria-labelledby="mood-checkin-title">
-      <Eyebrow>Mood hari ini</Eyebrow>
-      <h2
-        id="mood-checkin-title"
-        className="mt-1.5 text-base font-medium tracking-[-0.01em] text-ink-950"
-      >
-        Gimana perasaanmu hari ini?
-      </h2>
-      <p className="mt-1 text-[13px] text-ink-500">
-        Satu ketukan cukup. Catatan ini hanya untukmu.
-      </p>
+    <Card className={className} aria-labelledby="mood-checkin-title">
+      <CardHeader
+        eyebrow="Mood hari ini"
+        title={<span id="mood-checkin-title">Gimana perasaanmu hari ini?</span>}
+        description="Satu ketukan cukup. Catatan ini hanya untukmu."
+      />
 
-      <div
-        role="group"
-        aria-label="Pilih perasaanmu"
-        className="mt-4 grid grid-cols-5 gap-1.5"
-      >
+      <div role="group" aria-label="Pilih perasaanmu" className="grid grid-cols-5 gap-1">
         {LEVELS.map((l) => {
           const active = mood === l;
           return (
@@ -246,18 +229,21 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
               aria-pressed={active}
               aria-label={MOOD_LABELS[l]}
               onClick={() => setMood(l)}
-              className={`press flex min-w-0 flex-col items-center gap-1 rounded-xl border px-0.5 py-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                active
-                  ? "border-telang bg-telang-soft"
-                  : "border-transparent hover:bg-ink-50"
-              }`}
+              className={`group flex min-w-0 flex-col items-center gap-2 rounded-2xl py-1.5 cursor-pointer ${FOCUS}`}
             >
-              <span key={active ? "on" : "off"} className={active ? "anim-pop" : ""}>
-                <MoodFace level={l} size={40} selected={active} decorative />
+              <span
+                key={active ? "on" : "off"}
+                className={`press rounded-full transition-[box-shadow,transform] ${
+                  active
+                    ? "anim-pop ring-2 ring-teal ring-offset-2"
+                    : "group-hover:-translate-y-0.5 motion-reduce:group-hover:translate-y-0"
+                }`}
+              >
+                <MoodFace level={l} size={48} selected={active} decorative />
               </span>
               <span
-                className={`text-[11px] leading-tight text-center ${
-                  active ? "font-medium text-ink-950" : "text-ink-700"
+                className={`text-center text-[11px] leading-tight ${
+                  active ? "font-semibold text-ink-950" : "text-ink-600"
                 }`}
               >
                 {MOOD_LABELS[l]}
@@ -268,20 +254,12 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
       </div>
 
       {mood !== null && (
-        <div className="anim-rise mt-5 space-y-4">
+        <div className="anim-rise mt-5 space-y-4 border-t border-ink-100 pt-5">
           <div>
-            <p
-              id="stress-label"
-              className="text-[13px] font-medium text-ink-900"
-            >
-              Seberapa stres hari ini?{" "}
-              <span className="font-normal text-ink-500">(opsional)</span>
+            <p id="stress-label" className="text-[12px] font-medium text-ink-600">
+              Seberapa stres hari ini? <span className="font-normal text-ink-500">(opsional)</span>
             </p>
-            <div
-              role="group"
-              aria-labelledby="stress-label"
-              className="mt-2 flex flex-wrap gap-1.5"
-            >
+            <div role="group" aria-labelledby="stress-label" className="mt-2 flex flex-wrap gap-1.5">
               {Object.entries(STRESS_LABELS).map(([k, label]) => {
                 const value = Number(k);
                 const active = stress === value;
@@ -291,10 +269,10 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStress(active ? null : value)}
-                    className={`press rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                    className={`press h-9 rounded-full px-3.5 text-[12px] font-medium cursor-pointer transition-colors ${FOCUS} ${
                       active
-                        ? "border-telang bg-telang text-white"
-                        : "border-ink-200 bg-surface text-ink-800 hover:bg-ink-50"
+                        ? "bg-teal text-white"
+                        : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
                     }`}
                   >
                     {label}
@@ -305,12 +283,8 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
           </div>
 
           <div>
-            <label
-              htmlFor="mood-note"
-              className="text-[13px] font-medium text-ink-900"
-            >
-              Catatan singkat{" "}
-              <span className="font-normal text-ink-500">(opsional)</span>
+            <label htmlFor="mood-note" className="text-[12px] font-medium text-ink-600">
+              Catatan singkat <span className="font-normal text-ink-500">(opsional)</span>
             </label>
             <textarea
               id="mood-note"
@@ -319,21 +293,15 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
               rows={2}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Ada yang mau kamu ceritakan?"
-              className="mt-2 w-full resize-none rounded-xl border border-ink-200 bg-surface px-3 py-2 text-sm text-ink-950 placeholder:text-ink-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="mt-2 w-full resize-none rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-950 ring-1 ring-transparent transition-shadow placeholder:text-ink-400 hover:ring-ink-200 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
-            <p
-              className="num mt-1 text-right font-mono text-[11px] text-ink-500"
-              aria-live="off"
-            >
+            <p className="num mt-1 text-right text-[11px] text-ink-500" aria-live="off">
               {note.length}/{NOTE_MAX}
             </p>
           </div>
 
           {error && (
-            <p
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-            >
+            <p role="alert" className="rounded-2xl bg-coral-soft px-3.5 py-2.5 text-[13px] text-ink-900">
               {error}
             </p>
           )}
@@ -342,21 +310,19 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-telang px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ink-900 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            className={buttonClass("primary", "md", "w-full")}
           >
-            {saving && (
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-            )}
-            {saving ? "Menyimpan..." : "Simpan"}
+            {saving && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            {saving ? "Menyimpan..." : "Simpan check-in"}
           </button>
         </div>
       )}
 
       {mood === null && error && (
-        <p role="alert" className="mt-3 text-xs text-red-700">
+        <p role="alert" className="mt-3 rounded-2xl bg-coral-soft px-3.5 py-2.5 text-[13px] text-ink-900">
           {error}
         </p>
       )}
-    </section>
+    </Card>
   );
 }
