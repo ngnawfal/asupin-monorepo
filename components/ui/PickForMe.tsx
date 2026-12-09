@@ -37,13 +37,24 @@ interface PickResult {
   locKey: string;
 }
 
-/** Menu terverifikasi lebih dulu, estimasi di belakang; menu yang ditandai tidak aman tidak pernah dipilih. */
+/** Makanan utuh (bukan lauk/porsi setengah): cukup energi dan protein. */
+function isFullMeal(i: RecommendationItem): boolean {
+  return i.nutrition.calories >= 300 && i.nutrition.protein_g >= 10;
+}
+
+/**
+ * Urutan pilihan: menu terverifikasi lebih dulu, estimasi di belakang; di tiap kelompok,
+ * makanan utuh sebelum porsi kecil (mis. "nasi putih 1/2 porsi" tidak jadi pilihan utama).
+ * Urutan asli server dipertahankan di dalam tiap kelompok. Menu yang ditandai tidak aman
+ * tidak pernah dipilih.
+ */
 function orderCandidates(items: RecommendationItem[]): RecommendationItem[] {
   const usable = items.filter((i) => i.medical_safe !== false);
-  return [
-    ...usable.filter((i) => !i.is_estimate),
-    ...usable.filter((i) => i.is_estimate),
-  ];
+  const group = (estimate: boolean) => {
+    const g = usable.filter((i) => i.is_estimate === estimate);
+    return [...g.filter(isFullMeal), ...g.filter((i) => !isFullMeal(i))];
+  };
+  return [...group(false), ...group(true)];
 }
 
 function buildReasons(
