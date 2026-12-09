@@ -33,6 +33,14 @@ export const DEMO_LOCATION: UserLocation = {
   mode: "demo",
 };
 
+// Kampus Politeknik Negeri Semarang: lokasi untuk akses tamu dan demo juri.
+export const POLINES_LOCATION: UserLocation = {
+  lat: -7.0526,
+  lng: 110.4354,
+  label: "Politeknik Negeri Semarang",
+  mode: "demo",
+};
+
 export interface ToastItem {
   id: number;
   type: "success" | "error" | "info";
@@ -53,6 +61,7 @@ interface AppContextValue {
   getFreshLocation: () => Promise<UserLocation>;
   setCustomLocation: (lat: number, lng: number, label: string) => void;
   useDemoLocation: () => void;
+  applyPolinesLocation: () => void;
   toast: (message: string, type?: "success" | "error" | "info") => void;
 }
 
@@ -349,6 +358,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toast("Menggunakan lokasi Area Demo (Semarang).", "info");
   }, [toast]);
 
+  const applyPolinesLocation = useCallback(() => {
+    setLocation(POLINES_LOCATION);
+    try {
+      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(POLINES_LOCATION));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Service worker (cache aset statis + push). Hanya di produksi atau jika diaktifkan manual.
+  useEffect(() => {
+    if (
+      !("serviceWorker" in navigator) ||
+      (process.env.NODE_ENV !== "production" &&
+        process.env.NEXT_PUBLIC_ENABLE_SW !== "1")
+    ) {
+      return;
+    }
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .catch(() => {
+        // aplikasi tetap berjalan tanpa service worker
+      });
+  }, []);
+
   const isAuthenticated = Boolean(user || getStoredTokens().accessToken);
 
   return (
@@ -367,6 +401,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getFreshLocation,
         setCustomLocation,
         useDemoLocation,
+        applyPolinesLocation,
         toast,
       }}
     >

@@ -9,6 +9,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  UserRound,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -18,11 +19,18 @@ import { useApp } from "@/components/providers/AppProvider";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { isAuthenticated, authReady, setSessionFromAuth, toast } = useApp();
+  const {
+    isAuthenticated,
+    authReady,
+    setSessionFromAuth,
+    applyPolinesLocation,
+    toast,
+  } = useApp();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -51,6 +59,34 @@ export default function LoginPage() {
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleGuest() {
+    setGuestLoading(true);
+    setErrorMsg(null);
+    setFieldErrors({});
+    try {
+      const res = await api.guestLogin();
+      setSessionFromAuth(res);
+      applyPolinesLocation();
+      toast(
+        res.notice || `Selamat datang, ${res.user.name}!`,
+        res.notice ? "info" : "success"
+      );
+      router.replace("/");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setErrorMsg("Akses tamu belum tersedia.");
+      } else {
+        setErrorMsg(
+          err instanceof ApiError
+            ? err.message
+            : "Gagal masuk sebagai tamu. Silakan coba lagi."
+        );
+      }
+    } finally {
+      setGuestLoading(false);
     }
   }
 
@@ -177,7 +213,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || guestLoading}
               className="w-full py-3 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
             >
               {loading ? (
@@ -190,6 +226,26 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={handleGuest}
+              disabled={loading || guestLoading}
+              className="press w-full py-2.5 px-4 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-[#1b7a56] font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+            >
+              {guestLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRound className="h-4 w-4" />
+              )}
+              Coba sebagai tamu (tanpa daftar)
+            </button>
+            <p className="mt-2 text-[11px] leading-relaxed text-emerald-800/70 text-center">
+              Akun tamu berisi profil contoh (maag/GERD + alergi kacang) dan
+              dihapus otomatis dalam 24 jam.
+            </p>
+          </div>
 
           <div className="mt-6 pt-6 border-t border-emerald-100 text-center text-sm text-emerald-900/80">
             Belum punya akun Asupin?{" "}

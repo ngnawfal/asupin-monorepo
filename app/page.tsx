@@ -32,6 +32,8 @@ import {
   MedicalWarningsList,
   PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
+import { MoodCheckIn } from "@/components/ui/MoodCheckIn";
+import { PickForMe } from "@/components/ui/PickForMe";
 import { PlaceCoverCard } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
@@ -150,6 +152,10 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <div className="space-y-6">
+        <PickForMe onLogged={fetchSummary} />
+
+        <MoodCheckIn />
+
         {/* Hero Quick Search Card */}
         <section className="rounded-3xl bg-gradient-to-br from-[#1b7a56] via-[#176c4c] to-[#0f5138] text-white p-6 sm:p-7 shadow-sm relative overflow-hidden">
           <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl pointer-events-none" />
