@@ -30,17 +30,17 @@ export function KpiTile({
   const t = TONE[tone];
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border border-ink-100 bg-surface p-4 sm:flex-row sm:items-start ${className}`}
+      className={`flex flex-col gap-3 rounded-3xl bg-surface p-4 card-raise sm:flex-row sm:items-center ${className}`}
       style={style}
     >
       <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.solid} text-white`}
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${t.soft} ${t.text}`}
         aria-hidden="true"
       >
         <Icon className="h-5 w-5" strokeWidth={2} />
       </span>
       <div className="min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">{label}</p>
+        <p className="text-[12px] font-medium text-ink-600">{label}</p>
         <p className="num mt-0.5 text-2xl font-medium tracking-[-0.03em] text-ink-950">
           {value}
           {unit && <span className="ml-1 text-sm font-normal tracking-normal text-ink-500">{unit}</span>}

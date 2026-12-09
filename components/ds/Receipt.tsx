@@ -15,11 +15,11 @@ export function Receipt({
 }) {
   return (
     <div className={`receipt-edge bg-white px-5 pt-4 shadow-[0_1px_0_rgba(24,23,19,0.06)] ${className}`}>
-      <p className="text-center font-mono text-[11px] uppercase tracking-[0.18em] text-ink-500">
+      <p className="text-center text-[11px] uppercase tracking-[0.18em] text-ink-500">
         {title}
       </p>
       <div className="my-3 border-t border-dashed border-ink-200" />
-      <div className="space-y-1.5 font-mono text-[13px] text-ink-800">{children}</div>
+      <div className="space-y-1.5 text-[13px] text-ink-800">{children}</div>
     </div>
   );
 }
