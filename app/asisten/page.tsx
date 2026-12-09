@@ -27,7 +27,7 @@ import {
   MedicalSafeBadge,
   MedicalWarningsList,
 } from "@/components/ui/MedicalBadge";
-import { PlaceCoverCard } from "@/components/ui/PlaceImage";
+import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -41,13 +41,14 @@ import type {
   AiFoodScanResponse,
   AiFoodTextResponse,
   AiUserMemoryResponse,
+  VendorDetail,
 } from "@/lib/types";
 
 const QUICK_PROMPTS = [
   "Lagi capek banget hari ini, boleh curhat bentar?",
-  "Cek asupan makanku hari ini dong, masih kurang apa?",
-  "Gimana cara atur pola makan sehat buat anak kos?",
-  "Lagi pengen yang berkuah dan hangat, murah ya",
+  "Bingung mau makan apa, kasih pilihan dong",
+  "Cek asupan makanku hari ini masih kurang apa?",
+  "Carikan makan enak & murah dekat sini",
 ];
 
 interface ChatTurn {
@@ -57,6 +58,16 @@ interface ChatTurn {
 }
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;
+
+function stripAppendedLinks(text: string, hasCards: boolean): string {
+  if (!hasCards) return text;
+  // Remove auto-appended "\n\n• Resto: https://..." lines when rich place cards are already rendered below.
+  const idx = text.indexOf("\n\n• ");
+  if (idx !== -1 && text.slice(idx).includes("http")) {
+    return text.slice(0, idx).trim();
+  }
+  return text;
+}
 
 function renderChatText(text: string, isUser: boolean) {
   const parts = text.split(URL_REGEX);
@@ -132,7 +143,27 @@ function AsistenContent() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
+  const [activeVendorDetail, setActiveVendorDetail] =
+    useState<VendorDetail | null>(null);
+  const [vendorDetailLoading, setVendorDetailLoading] = useState(false);
+  const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+
+  async function openVendorMenu(vendorId: string) {
+    setVendorModalOpen(true);
+    setVendorDetailLoading(true);
+    setActiveVendorDetail(null);
+    try {
+      const loc = await getFreshLocation();
+      const detail = await api.getVendorDetail(vendorId, loc.lat, loc.lng);
+      setActiveVendorDetail(detail);
+    } catch {
+      toast("Gagal memuat detail menu tempat makan.", "error");
+      setVendorModalOpen(false);
+    } finally {
+      setVendorDetailLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return;
@@ -630,7 +661,15 @@ function AsistenContent() {
                           : "bg-white border border-emerald-100 text-emerald-950 rounded-bl-sm shadow-xs"
                       }`}
                     >
-                      {renderChatText(turn.text, turn.role === "user")}
+                      {renderChatText(
+                        stripAppendedLinks(
+                          turn.text,
+                          Boolean(
+                            turn.response && turn.response.items.length > 0
+                          )
+                        ),
+                        turn.role === "user"
+                      )}
                       {turn.response && (() => {
                         const badge = getChatBadgeLabel(turn.response);
                         if (!badge) return null;
@@ -767,6 +806,13 @@ function AsistenContent() {
                                   <Plus className="h-3.5 w-3.5" />
                                   Catat
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openVendorMenu(item.vendor_id)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-800 hover:bg-emerald-50 text-xs font-semibold cursor-pointer"
+                                >
+                                  Menu
+                                </button>
                                 <a
                                   href={getMapsUrl(
                                     item.lat,
@@ -788,6 +834,27 @@ function AsistenContent() {
                         })}
                       </div>
                     )}
+
+                    {/* Context-aware interactive quick-reply buttons on the latest assistant message */}
+                    {turn.role === "assistant" &&
+                      idx === chatTurns.length - 1 &&
+                      !chatLoading &&
+                      turn.response?.suggested_replies &&
+                      turn.response.suggested_replies.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1 max-w-2xl">
+                          {turn.response.suggested_replies.map((label) => (
+                            <button
+                              key={label}
+                              type="button"
+                              onClick={() => sendChat(label)}
+                              className="px-3 py-1.5 rounded-full bg-white border border-emerald-200 hover:border-[#1b7a56] hover:bg-emerald-50 text-xs text-emerald-900 font-medium transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                            >
+                              <Sparkles className="h-3 w-3 text-[#1b7a56]" />
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                   </div>
                 ))
               )}
@@ -1163,6 +1230,139 @@ function AsistenContent() {
           </div>
         )}
       </div>
+
+      {vendorModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+          <div
+            className="fixed inset-0 bg-emerald-950/40 backdrop-blur-[2px]"
+            onClick={() => setVendorModalOpen(false)}
+          />
+          <div className="relative w-full max-w-xl max-h-[85vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-emerald-100">
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-emerald-100 flex items-center justify-between">
+              <h2 className="font-bold text-emerald-950 text-sm truncate pr-3">
+                {activeVendorDetail?.name || "Menu Tempat Makan"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setVendorModalOpen(false)}
+                className="p-1.5 rounded-lg text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              {vendorDetailLoading ? (
+                <div className="py-10 flex flex-col items-center gap-2 text-emerald-800">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#1b7a56]" />
+                  <p className="text-xs">Memuat menu lengkap...</p>
+                </div>
+              ) : activeVendorDetail?.grab_menu &&
+                activeVendorDetail.grab_menu.categories.length > 0 ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-emerald-700 font-medium">
+                    Menu & harga asli GrabFood ({activeVendorDetail.grab_menu.item_count} item)
+                  </p>
+                  {activeVendorDetail.grab_menu.categories
+                    .flatMap((c) => c.items)
+                    .filter((d) => d.available)
+                    .slice(0, 20)
+                    .map((dish) => (
+                      <div
+                        key={dish.id}
+                        className="rounded-2xl border border-emerald-100 p-3 flex gap-3 items-start bg-white"
+                      >
+                        {dish.photo_url && (
+                          <PlaceImage
+                            src={dish.photo_url}
+                            alt={dish.name}
+                            className="h-16 w-16 rounded-xl object-cover shrink-0 border border-emerald-100"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-bold text-xs text-emerald-950 leading-snug">
+                              {dish.name}
+                            </p>
+                            <span className="font-bold text-xs text-[#1b7a56] shrink-0">
+                              {dish.discounted_price_display || dish.price_display}
+                            </span>
+                          </div>
+                          {dish.description && (
+                            <p className="text-[11px] text-emerald-800/75 line-clamp-2">
+                              {dish.description}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVendorModalOpen(false);
+                              setLogMenu({
+                                name: dish.name,
+                                vendor_name: activeVendorDetail.name,
+                                price_idr:
+                                  dish.discounted_price_idr ?? dish.price_idr,
+                                nutrition: {
+                                  calories: 450,
+                                  protein_g: 20,
+                                  carbs_g: 55,
+                                  fat_g: 15,
+                                },
+                              });
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#1b7a56] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Catat
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : activeVendorDetail ? (
+                <div className="space-y-2.5">
+                  {activeVendorDetail.menus.map((m) => (
+                    <div
+                      key={m.menu_id}
+                      className="rounded-2xl border border-emerald-100 p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs text-emerald-950">
+                          {m.name}
+                        </p>
+                        <p className="text-[11px] text-emerald-700">
+                          {Math.round(m.nutrition.calories)} kkal · P{" "}
+                          {m.nutrition.protein_g.toFixed(1)}g
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold text-xs text-[#1b7a56]">
+                          {formatRupiah(m.price_idr)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVendorModalOpen(false);
+                            setLogMenu({
+                              menu_id: m.menu_id,
+                              name: m.name,
+                              vendor_name: activeVendorDetail.name,
+                              price_idr: m.price_idr,
+                              nutrition: m.nutrition,
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#1b7a56] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          + Catat
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
 
       <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} />
     </AppShell>

@@ -419,6 +419,7 @@ export type ChatEmptyReason = "no_vendors_nearby" | "budget_too_low";
 export interface AiChatResponse {
   reply: string;
   items: RecommendationItem[];
+  suggested_replies?: string[];
   ai_used: boolean;
   mode?: "conversation" | "recommendation";
   empty_reason: ChatEmptyReason | null;
