@@ -72,6 +72,7 @@ export const DATA_SOURCE_LABELS: Record<string, string> = {
   osm: "OpenStreetMap",
   csv: "Google Maps",
   google: "Google Maps",
+  grab: "GrabFood",
 };
 
 export const RULE_KEY_LABELS: Record<string, string> = {

@@ -8,7 +8,7 @@ import type { Nutrition } from "@/lib/types";
 import { useApp } from "@/components/providers/AppProvider";
 
 export interface LoggableMenu {
-  menu_id: string;
+  menu_id?: string;
   name: string;
   vendor_name?: string;
   price_idr: number;
@@ -45,16 +45,33 @@ export function LogMenuModal({
     setSubmitting(true);
     try {
       const parsedPrice = priceStr.trim() ? Number(priceStr) : undefined;
-      await api.logMeal({
-        source: "menu",
-        menu_id: menu.menu_id,
-        recommendation_id: menu.recommendation_id,
-        portion_multiplier: portion,
-        price_idr:
-          parsedPrice !== undefined && !Number.isNaN(parsedPrice)
-            ? parsedPrice
-            : undefined,
-      });
+      const validPrice =
+        parsedPrice !== undefined && !Number.isNaN(parsedPrice)
+          ? parsedPrice
+          : undefined;
+      if (menu.menu_id) {
+        await api.logMeal({
+          source: "menu",
+          menu_id: menu.menu_id,
+          recommendation_id: menu.recommendation_id,
+          portion_multiplier: portion,
+          price_idr: validPrice,
+        });
+      } else {
+        await api.logMeal({
+          source: "manual",
+          title: menu.vendor_name
+            ? `${menu.name} (${menu.vendor_name})`.slice(0, 120)
+            : menu.name.slice(0, 120),
+          price_idr: validPrice ?? menu.price_idr,
+          nutrition: {
+            calories: Math.round(menu.nutrition.calories * portion),
+            protein_g: Number((menu.nutrition.protein_g * portion).toFixed(1)),
+            carbs_g: Number((menu.nutrition.carbs_g * portion).toFixed(1)),
+            fat_g: Number((menu.nutrition.fat_g * portion).toFixed(1)),
+          },
+        });
+      }
       toast(`"${menu.name}" berhasil dicatat ke Tracker!`, "success");
       onLogged?.();
       onClose();

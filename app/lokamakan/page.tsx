@@ -25,7 +25,7 @@ import {
   MedicalWarningsList,
   PlaceRatingBadge,
 } from "@/components/ui/MedicalBadge";
-import { PlaceCoverCard } from "@/components/ui/PlaceImage";
+import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
 import { api, ApiError } from "@/lib/api";
@@ -61,6 +61,7 @@ export default function LokaMakanPage() {
   const { location, isAuthenticated, authReady } = useApp();
 
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [radiusM, setRadiusM] = useState("1500");
   const [safeOnly, setSafeOnly] = useState(false);
@@ -78,9 +79,15 @@ export default function LokaMakanPage() {
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [vendorDetail, setVendorDetail] = useState<VendorDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [grabCategoryIdx, setGrabCategoryIdx] = useState(0);
 
   const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
   const [detailMenuId, setDetailMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q.trim()), 450);
+    return () => clearTimeout(t);
+  }, [q]);
 
   const fetchVendors = useCallback(
     async (cursor?: string) => {
@@ -95,7 +102,7 @@ export default function LokaMakanPage() {
           max_price: maxPrice ? Number(maxPrice) : undefined,
           safe_only: safeOnly || undefined,
           tags: selectedTags.length > 0 ? selectedTags.join(",") : undefined,
-          q: q.trim() || undefined,
+          q: debouncedQ || undefined,
           limit: 12,
           cursor,
         });
@@ -114,7 +121,7 @@ export default function LokaMakanPage() {
         setLoadingMore(false);
       }
     },
-    [location.lat, location.lng, maxPrice, q, radiusM, safeOnly, selectedTags]
+    [location.lat, location.lng, maxPrice, debouncedQ, radiusM, safeOnly, selectedTags]
   );
 
   useEffect(() => {
@@ -130,6 +137,7 @@ export default function LokaMakanPage() {
     }
     let active = true;
     setDetailLoading(true);
+    setGrabCategoryIdx(0);
     api
       .getVendorDetail(selectedVendorId, location.lat, location.lng)
       .then((data) => {
@@ -311,7 +319,11 @@ export default function LokaMakanPage() {
                           >
                             {v.is_open_now ? "Buka" : "Tutup"}
                           </span>
-                          <DataSourceBadge source={v.data_source} compact />
+                          <DataSourceBadge
+                            source={v.data_source}
+                            hasGrab={Boolean(v.grab_merchant_id)}
+                            compact
+                          />
                         </div>
                         <h3 className="font-bold text-emerald-950 text-base mt-1.5 flex items-center gap-1 truncate">
                           <span className="truncate">{v.name}</span>
@@ -499,7 +511,10 @@ export default function LokaMakanPage() {
                             ? "Buka Sekarang"
                             : "Sedang Tutup"}
                         </span>
-                        <DataSourceBadge source={vendorDetail.data_source} />
+                        <DataSourceBadge
+                          source={vendorDetail.data_source}
+                          hasGrab={Boolean(vendorDetail.grab_merchant_id)}
+                        />
                       </div>
                       <a
                         href={getMapsUrl(
@@ -598,10 +613,171 @@ export default function LokaMakanPage() {
                       )}
                   </div>
 
-                  {/* Menus List */}
+                  {/* Unified GrabFood Live Menu (when restaurant is also on GrabFood) */}
+                  {vendorDetail.grab_menu &&
+                    vendorDetail.grab_menu.categories.length > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-bold text-emerald-950 text-sm">
+                            Menu & Harga Asli GrabFood (
+                            {vendorDetail.grab_menu.item_count} item)
+                          </h3>
+                          <span className="text-[11px] text-emerald-700 font-medium">
+                            {vendorDetail.grab_menu.attribution}
+                          </span>
+                        </div>
+
+                        {vendorDetail.grab_menu.categories.length > 1 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {vendorDetail.grab_menu.categories.map(
+                              (cat, idx) => (
+                                <button
+                                  key={`${cat.name}-${idx}`}
+                                  type="button"
+                                  onClick={() => setGrabCategoryIdx(idx)}
+                                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                    grabCategoryIdx === idx
+                                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
+                                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                                  }`}
+                                >
+                                  {cat.name} ({cat.items.length})
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        <div className="space-y-2.5">
+                          {(
+                            vendorDetail.grab_menu.categories[
+                              grabCategoryIdx
+                            ] ?? vendorDetail.grab_menu.categories[0]
+                          )?.items.map((dish) => {
+                            const effectivePrice =
+                              dish.discounted_price_idr ?? dish.price_idr;
+                            const matchedDbMenu = vendorDetail.menus.find(
+                              (m) =>
+                                m.name.trim().toLowerCase() ===
+                                dish.name.trim().toLowerCase()
+                            );
+                            return (
+                              <div
+                                key={dish.id}
+                                className={`rounded-2xl border border-emerald-100 p-3.5 bg-white flex gap-3 items-start ${
+                                  !dish.available ? "opacity-60" : ""
+                                }`}
+                              >
+                                {dish.photo_url && (
+                                  <PlaceImage
+                                    src={dish.photo_url}
+                                    alt={dish.name}
+                                    className="h-20 w-20 rounded-xl object-cover shrink-0 border border-emerald-100"
+                                  />
+                                )}
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <h4 className="font-bold text-emerald-950 text-sm leading-snug">
+                                        {dish.name}
+                                      </h4>
+                                      {dish.description && (
+                                        <p className="text-xs text-emerald-800/75 line-clamp-2 mt-0.5">
+                                          {dish.description}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      <span className="font-bold text-[#1b7a56] text-sm block">
+                                        {dish.discounted_price_display ||
+                                          dish.price_display}
+                                      </span>
+                                      {dish.discounted_price_display && (
+                                        <span className="text-[11px] text-slate-400 line-through block">
+                                          {dish.price_display}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {dish.promo && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                                        {dish.promo}
+                                      </span>
+                                    )}
+                                    {!dish.available && (
+                                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                        Habis
+                                      </span>
+                                    )}
+                                    {matchedDbMenu && (
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-medium">
+                                        ~
+                                        {Math.round(
+                                          matchedDbMenu.nutrition.calories
+                                        )}{" "}
+                                        kkal · P{" "}
+                                        {matchedDbMenu.nutrition.protein_g.toFixed(
+                                          1
+                                        )}
+                                        g
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {matchedDbMenu &&
+                                    matchedDbMenu.medical_warnings.length >
+                                      0 && (
+                                      <MedicalWarningsList
+                                        warnings={
+                                          matchedDbMenu.medical_warnings
+                                        }
+                                      />
+                                    )}
+
+                                  {dish.available && (
+                                    <div className="pt-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLogMenu({
+                                            menu_id: matchedDbMenu?.menu_id,
+                                            name: dish.name,
+                                            vendor_name: vendorDetail.name,
+                                            price_idr: effectivePrice,
+                                            nutrition: matchedDbMenu?.nutrition ?? {
+                                              calories: 450,
+                                              protein_g: 20,
+                                              carbs_g: 55,
+                                              fat_g: 15,
+                                            },
+                                          })
+                                        }
+                                        className="px-3 py-1.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Catat Makan
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Menus List (Medical Guard / Verified / Cached) */}
+                  {(!vendorDetail.grab_menu ||
+                    vendorDetail.grab_menu.categories.length === 0 ||
+                    vendorDetail.verified) && (
                   <div className="space-y-3">
                     <h3 className="font-bold text-emerald-950 text-sm">
-                      Daftar Menu ({vendorDetail.menus.length})
+                      {vendorDetail.verified
+                        ? `Menu Terverifikasi (${vendorDetail.menus.length})`
+                        : `Daftar Menu (${vendorDetail.menus.length})`}
                     </h3>
                     {vendorDetail.menus.map((m) => (
                       <div
@@ -609,16 +785,25 @@ export default function LokaMakanPage() {
                         className="rounded-2xl border border-emerald-100 p-4 space-y-2.5 bg-white"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h4 className="font-bold text-emerald-950 text-sm">
-                              {m.name}
-                            </h4>
-                            <p className="text-xs text-emerald-700 mt-0.5">
-                              {Math.round(m.nutrition.calories)} kkal · P{" "}
-                              {m.nutrition.protein_g.toFixed(1)}g · K{" "}
-                              {m.nutrition.carbs_g.toFixed(1)}g · L{" "}
-                              {m.nutrition.fat_g.toFixed(1)}g
-                            </p>
+                          <div className="flex items-start gap-3 min-w-0">
+                            {m.photo_url && (
+                              <PlaceImage
+                                src={m.photo_url}
+                                alt={m.name}
+                                className="h-16 w-16 rounded-xl object-cover shrink-0 border border-emerald-100"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-emerald-950 text-sm">
+                                {m.name}
+                              </h4>
+                              <p className="text-xs text-emerald-700 mt-0.5">
+                                {Math.round(m.nutrition.calories)} kkal · P{" "}
+                                {m.nutrition.protein_g.toFixed(1)}g · K{" "}
+                                {m.nutrition.carbs_g.toFixed(1)}g · L{" "}
+                                {m.nutrition.fat_g.toFixed(1)}g
+                              </p>
+                            </div>
                           </div>
                           <span className="font-bold text-[#1b7a56] text-sm shrink-0">
                             {formatRupiah(m.price_idr)}
@@ -627,7 +812,9 @@ export default function LokaMakanPage() {
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <MedicalSafeBadge safe={m.medical_safe} compact />
-                          {m.is_estimate && <EstimateBadge compact />}
+                          {m.is_estimate && !vendorDetail.grab_merchant_id && (
+                            <EstimateBadge compact />
+                          )}
                           {m.tags.map((t) => (
                             <span
                               key={t}
@@ -668,6 +855,7 @@ export default function LokaMakanPage() {
                       </div>
                     ))}
                   </div>
+                  )}
 
                   <MedicalDisclaimer text={vendorDetail.disclaimer} />
                 </>

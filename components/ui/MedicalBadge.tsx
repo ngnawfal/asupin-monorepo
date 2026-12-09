@@ -99,20 +99,34 @@ export function EstimateBadge({ compact = false }: { compact?: boolean }) {
 
 export function DataSourceBadge({
   source,
+  hasGrab = false,
   compact = false,
 }: {
   source?: string | null;
+  hasGrab?: boolean;
   compact?: boolean;
 }) {
-  if (!source || source === "manual") return null;
-  const label = DATA_SOURCE_LABELS[source] || source;
+  if ((!source || source === "manual") && !hasGrab) return null;
+  const isGrab = source === "grab" || hasGrab;
+  const label =
+    source === "grab"
+      ? "GrabFood"
+      : hasGrab && source && source !== "manual"
+        ? `${DATA_SOURCE_LABELS[source] || source} · GrabFood`
+        : hasGrab
+          ? "GrabFood"
+          : DATA_SOURCE_LABELS[source!] || source;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-medium ${
-        compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[11px]"
-      }`}
+      className={`inline-flex items-center gap-1 rounded-full border font-medium ${
+        isGrab
+          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+          : "bg-slate-100 border-slate-200 text-slate-700"
+      } ${compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[11px]"}`}
     >
-      <Database className="h-3 w-3 text-slate-500" />
+      <Database
+        className={`h-3 w-3 ${isGrab ? "text-[#1b7a56]" : "text-slate-500"}`}
+      />
       {label}
     </span>
   );

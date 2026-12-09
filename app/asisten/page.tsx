@@ -661,10 +661,12 @@ function AsistenContent() {
                     {turn.response && turn.response.items.length > 0 && (
                       <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {turn.response.items.map((item) => {
+                          const hasGrab = Boolean(item.grab_merchant_id);
                           const sameName =
                             item.menu_name.trim().toLowerCase() ===
                             item.vendor_name.trim().toLowerCase();
-                          const restaurantFirst = item.is_estimate || sameName;
+                          const restaurantFirst =
+                            (!hasGrab && item.is_estimate) || sameName;
                           const catLabel =
                             item.category ||
                             VENDOR_TYPE_LABELS[item.vendor_type] ||
@@ -699,7 +701,7 @@ function AsistenContent() {
                                         ? `${catLabel} · ${formatDistance(item.distance_m)}`
                                         : `${item.vendor_name} · ${catLabel} · ${formatDistance(item.distance_m)}`}
                                     </p>
-                                    {item.is_estimate && !sameName && (
+                                    {item.is_estimate && !hasGrab && !sameName && (
                                       <p className="text-[11px] text-emerald-800/70 mt-0.5">
                                         Perkiraan porsi: {item.menu_name}
                                       </p>
@@ -707,7 +709,7 @@ function AsistenContent() {
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className="font-bold text-sm text-[#1b7a56]">
-                                      {item.is_estimate ? "~" : ""}
+                                      {item.is_estimate && !hasGrab ? "~" : ""}
                                       {formatRupiah(item.price_idr)}
                                     </span>
                                     {item.price_range && (
@@ -723,9 +725,12 @@ function AsistenContent() {
                                     safe={item.medical_safe}
                                     compact
                                   />
-                                  {item.is_estimate && <EstimateBadge compact />}
+                                  {item.is_estimate && !hasGrab && (
+                                    <EstimateBadge compact />
+                                  )}
                                   <DataSourceBadge
                                     source={item.data_source}
+                                    hasGrab={hasGrab}
                                     compact
                                   />
                                   <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px]">

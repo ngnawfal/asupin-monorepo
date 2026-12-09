@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bike,
   BookOpen,
   Bot,
   CalendarClock,
@@ -30,7 +29,6 @@ const NAV_ITEMS = [
   { href: "/", label: "Beranda", icon: Home },
   { href: "/rekomendasi", label: "Rekomendasi", icon: Search },
   { href: "/lokamakan", label: "LokaMakan", icon: Compass },
-  { href: "/grabfood", label: "GrabFood", icon: Bike },
   { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed },
   { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
   { href: "/asisten", label: "Asisten AI", icon: Bot },
@@ -43,8 +41,8 @@ const MOBILE_TABS = [
   { href: "/", label: "Beranda", icon: Home },
   { href: "/rekomendasi", label: "Cari", icon: Search },
   { href: "/lokamakan", label: "Warung", icon: Compass },
-  { href: "/grabfood", label: "Grab", icon: Bike },
   { href: "/tracker", label: "Catatan", icon: UtensilsCrossed },
+  { href: "/asisten", label: "Asisten", icon: Bot },
 ];
 
 export function AppShell({

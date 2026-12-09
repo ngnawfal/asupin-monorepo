@@ -152,6 +152,7 @@ export interface RecommendationItem {
   rank: number;
   is_estimate: boolean;
   data_source: string;
+  grab_merchant_id?: string | null;
   maps_url: string;
   score: number;
   menu_id: string;
@@ -246,6 +247,7 @@ export interface DashboardSummary {
 export interface NearbyVendor {
   vendor_id: string;
   data_source: string;
+  grab_merchant_id?: string | null;
   maps_url: string;
   name: string;
   vendor_type: string;
@@ -290,6 +292,7 @@ export interface VendorMenu {
 export interface VendorDetail {
   vendor_id: string;
   data_source: string;
+  grab_merchant_id?: string | null;
   maps_url: string;
   name: string;
   vendor_type: string;
@@ -308,6 +311,7 @@ export interface VendorDetail {
   distance_m?: number | null;
   walk_minutes?: number | null;
   menus: VendorMenu[];
+  grab_menu?: GrabMenu | null;
   disclaimer: string;
 }
 
