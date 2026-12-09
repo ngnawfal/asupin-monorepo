@@ -6,12 +6,19 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApp } from "@/components/providers/AppProvider";
+import { buttonClass } from "@/components/ds";
 import {
   AuthError,
   AuthField,
   AuthLayout,
   authInputClass,
 } from "@/components/layout/AuthLayout";
+
+const TOGGLE_CLASS =
+  "absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
+const LINK_CLASS =
+  "rounded-full font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -124,14 +131,14 @@ export default function LoginPage() {
               placeholder="Minimal 8 karakter"
               aria-invalid={Boolean(fieldErrors.password)}
               aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
-              className={`${authInputClass} pr-11`}
+              className={`${authInputClass} pr-12`}
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
               aria-pressed={showPassword}
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-ink-500 hover:bg-ink-50 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className={TOGGLE_CLASS}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -142,7 +149,7 @@ export default function LoginPage() {
           type="submit"
           disabled={busy}
           aria-busy={loading}
-          className="press flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60"
+          className={buttonClass("primary", "lg", "mt-6 w-full")}
         >
           {loading ? (
             <>
@@ -160,7 +167,7 @@ export default function LoginPage() {
 
       <div className="my-6 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-ink-100" />
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">atau</span>
+        <span className="text-[12px] font-medium text-ink-500">atau</span>
         <span className="h-px flex-1 bg-ink-100" />
       </div>
 
@@ -170,26 +177,22 @@ export default function LoginPage() {
         disabled={busy}
         aria-busy={guestLoading}
         aria-describedby="guest-note"
-        className="press flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink-200 bg-surface px-4 py-2.5 text-sm font-medium text-ink-900 transition-colors hover:border-ink-300 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+        className={buttonClass("secondary", "lg", "w-full")}
       >
         {guestLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <UserRound className="h-4 w-4 text-ink-500" />
+          <UserRound className="h-4 w-4 text-brand" />
         )}
-        Coba sebagai tamu (tanpa daftar)
+        Coba sebagai tamu
       </button>
-      <p id="guest-note" className="mt-2 text-[13px] leading-relaxed text-ink-500">
-        Akun tamu berisi profil contoh (maag/GERD + alergi kacang) dan dihapus
-        otomatis dalam 24 jam.
+      <p id="guest-note" className="mt-2.5 text-center text-[13px] leading-relaxed text-ink-500">
+        Tanpa daftar. Berisi profil contoh (maag/GERD + alergi kacang) dan dihapus otomatis dalam 24 jam.
       </p>
 
-      <p className="mt-8 border-t border-ink-100 pt-6 text-sm text-ink-700">
+      <p className="mt-6 border-t border-ink-100 pt-5 text-center text-sm text-ink-600">
         Belum punya akun?{" "}
-        <Link
-          href="/register"
-          className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-        >
+        <Link href="/register" className={LINK_CLASS}>
           Daftar sekarang
         </Link>
       </p>

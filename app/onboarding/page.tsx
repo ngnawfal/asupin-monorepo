@@ -2,7 +2,20 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Loader2, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  Check,
+  Loader2,
+  Plus,
+  Scale,
+  ShieldCheck,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type {
   ActivityLevel,
@@ -12,10 +25,13 @@ import type {
 } from "@/lib/types";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatRupiah, getTodayISO } from "@/lib/format";
+import { buttonClass } from "@/components/ds";
 import {
   AuthError,
   AuthField,
+  AuthFieldError,
   AuthLayout,
+  CORAL_TEXT,
   ProgressSteps,
   authInputClass,
 } from "@/components/layout/AuthLayout";
@@ -56,16 +72,28 @@ const STEP_FIELDS = [
   ["medical_conditions", "allergies", "other_conditions_note"],
 ];
 
-const WHY = [
-  "Usia, tinggi dan berat dipakai untuk menghitung kebutuhan kalori harianmu.",
-  "Aktivitas dan tujuan menggeser target kalori; budget menentukan menu yang kami sarankan.",
-  "Riwayat penyakit dan alergi menyalakan aturan Medical Guard untuk setiap menu.",
+const STEP_TITLES = ["Tentang tubuhmu", "Aktivitas dan tujuan", "Kesehatan"];
+
+/** Why we ask, per step: shown right under the step title so nobody wonders. */
+const WHY: { icon: LucideIcon; text: string }[] = [
+  {
+    icon: Calculator,
+    text: "Umur, tinggi, dan berat kami pakai untuk menghitung berapa kalori yang kamu butuhkan tiap hari.",
+  },
+  {
+    icon: Target,
+    text: "Seberapa aktif kamu dan tujuanmu menggeser target kalori. Budget bikin saran menu tetap pas di kantong.",
+  },
+  {
+    icon: ShieldCheck,
+    text: "Penyakit dan alergi menyalakan Medical Guard, yang menyaring dan menandai menu berisiko. Boleh dilewati, dan bisa diubah kapan saja di Profil.",
+  },
 ];
 
-const GOALS: { code: Goal; label: string; delta: string }[] = [
-  { code: "maintain", label: "Jaga berat", delta: "±0 kkal" },
-  { code: "cutting", label: "Cutting", delta: "−300 kkal" },
-  { code: "bulking", label: "Bulking", delta: "+300 kkal" },
+const GOALS: { code: Goal; label: string; delta: string; icon: LucideIcon }[] = [
+  { code: "maintain", label: "Jaga berat", delta: "±0 kkal", icon: Scale },
+  { code: "cutting", label: "Cutting", delta: "−300 kkal", icon: TrendingDown },
+  { code: "bulking", label: "Bulking", delta: "+300 kkal", icon: TrendingUp },
 ];
 
 const BUDGET_CHIPS = [15000, 20000, 25000, 30000, 50000];
@@ -80,8 +108,18 @@ function toggleItem(list: string[], code: string) {
   return list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
 }
 
-const tileBase =
-  "cursor-pointer rounded-xl border border-ink-200 bg-surface transition-colors hover:border-ink-300 has-[:checked]:border-brand has-[:checked]:bg-brand-soft/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand";
+/** White option tile; selected = brand ring (+ the round check rendered inside). */
+function tileClass(on: boolean, extra = "") {
+  return `relative flex cursor-pointer rounded-2xl bg-surface transition-[box-shadow,background-color] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+    on ? "shadow-card ring-2 ring-brand" : "ring-1 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300"
+  } ${extra}`;
+}
+
+const legendClass = "mb-2 text-[13px] font-medium text-ink-800";
+const unitClass = "pointer-events-none absolute top-1/2 -translate-y-1/2 text-[13px] font-medium text-ink-500";
+/** Number inputs without the browser spinner; the unit suffix sits where the arrows would be. */
+const NO_SPIN =
+  "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -200,33 +238,14 @@ export default function OnboardingPage() {
     "aria-describedby": errors[f] ? `ob-${f}-error` : undefined,
   });
 
-  const aside = (
-    <div>
-      <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">Kenapa kami tanya</p>
-      <ul className="border-b border-ink-100">
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex gap-3 border-t border-ink-100 py-3.5">
-            <span
-              className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${i === step ? "bg-brand" : "bg-ink-200"}`}
-              aria-hidden="true"
-            />
-            <div>
-              <p className={`text-sm font-medium ${i === step ? "text-ink-950" : "text-ink-500"}`}>{s}</p>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{WHY[i]}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const Why = WHY[step];
 
   return (
     <AuthLayout
       title="Lengkapi profil gizimu"
       subtitle="Tiga langkah singkat supaya target kalori dan Medical Guard pas untukmu."
-      aside={aside}
     >
-      <div className="mb-7">
+      <div className="mb-6">
         <ProgressSteps steps={STEPS} current={step} />
       </div>
 
@@ -236,15 +255,21 @@ export default function OnboardingPage() {
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-base font-medium tracking-[-0.01em] text-ink-950 focus:outline-none"
+          className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950 focus:outline-none"
         >
-          {step === 0 && "Tentang tubuhmu"}
-          {step === 1 && "Aktivitas dan tujuan"}
-          {step === 2 && "Kesehatan"}
+          {STEP_TITLES[step]}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-ink-500 lg:hidden">{WHY[step]}</p>
+        <div className="mt-3 flex gap-3 rounded-2xl bg-mint-soft px-4 py-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-brand">
+            <Why.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <p className="text-[13px] leading-relaxed text-ink-700">
+            <span className="font-semibold text-ink-900">Kenapa kami tanya? </span>
+            {Why.text}
+          </p>
+        </div>
 
-        <div key={step} className="anim-rise mt-5 space-y-5">
+        <div key={step} className="anim-rise mt-6 space-y-6">
           {step === 0 && (
             <>
               <AuthField id="ob-birth_date" label="Tanggal lahir" error={errors.birth_date}>
@@ -258,31 +283,38 @@ export default function OnboardingPage() {
                     clearError("birth_date");
                   }}
                   {...invalid("birth_date")}
-                  className={`${authInputClass} font-mono`}
+                  className={authInputClass}
                 />
               </AuthField>
 
               <fieldset>
-                <legend className="mb-1.5 text-[13px] font-medium text-ink-800">Jenis kelamin</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {options.genders.map((g) => (
-                    <label key={g.code} className={`${tileBase} px-3 py-2.5 text-center text-sm text-ink-900`}>
-                      <input
-                        type="radio"
-                        name="gender"
-                        value={g.code}
-                        checked={gender === g.code}
-                        onChange={() => setGender(g.code as Gender)}
-                        className="sr-only"
-                      />
-                      {g.label}
-                    </label>
-                  ))}
+                <legend className={legendClass}>Jenis kelamin</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {options.genders.map((g) => {
+                    const on = gender === g.code;
+                    return (
+                      <label
+                        key={g.code}
+                        className={tileClass(on, "h-12 items-center justify-between gap-2 pl-4 pr-3.5")}
+                      >
+                        <input
+                          type="radio"
+                          name="gender"
+                          value={g.code}
+                          checked={on}
+                          onChange={() => setGender(g.code as Gender)}
+                          className="sr-only"
+                        />
+                        <span className="text-[15px] font-medium text-ink-950">{g.label}</span>
+                        <SelectMark on={on} />
+                      </label>
+                    );
+                  })}
                 </div>
-                {errors.gender && <p className="mt-1.5 text-[13px] text-red-600">{errors.gender}</p>}
+                {errors.gender && <AuthFieldError>{errors.gender}</AuthFieldError>}
               </fieldset>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <AuthField id="ob-height_cm" label="Tinggi badan" error={errors.height_cm}>
                   <div className="relative">
                     <input
@@ -298,11 +330,9 @@ export default function OnboardingPage() {
                         clearError("height_cm");
                       }}
                       {...invalid("height_cm")}
-                      className={`${authInputClass} num pr-11`}
+                      className={`${authInputClass} ${NO_SPIN} num pr-12`}
                     />
-                    <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-500">
-                      cm
-                    </span>
+                    <span className={`${unitClass} right-4`}>cm</span>
                   </div>
                 </AuthField>
                 <AuthField id="ob-weight_kg" label="Berat badan" error={errors.weight_kg}>
@@ -320,11 +350,9 @@ export default function OnboardingPage() {
                         clearError("weight_kg");
                       }}
                       {...invalid("weight_kg")}
-                      className={`${authInputClass} num pr-11`}
+                      className={`${authInputClass} ${NO_SPIN} num pr-12`}
                     />
-                    <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-500">
-                      kg
-                    </span>
+                    <span className={`${unitClass} right-4`}>kg</span>
                   </div>
                 </AuthField>
               </div>
@@ -334,16 +362,13 @@ export default function OnboardingPage() {
           {step === 1 && (
             <>
               <fieldset>
-                <legend className="mb-1.5 text-[13px] font-medium text-ink-800">Aktivitas harian</legend>
-                <div className="divide-y divide-ink-100 overflow-hidden rounded-xl border border-ink-200">
+                <legend className={legendClass}>Aktivitas harian</legend>
+                <div className="space-y-2">
                   {options.activity_levels.map((a) => {
                     const [title, desc] = splitLabel(a.label);
                     const checked = activityLevel === a.code;
                     return (
-                      <label
-                        key={a.code}
-                        className="flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors hover:bg-paper has-[:checked]:bg-brand-soft/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-brand"
-                      >
+                      <label key={a.code} className={tileClass(checked, "items-start gap-3 px-4 py-3")}>
                         <input
                           type="radio"
                           name="activity_level"
@@ -352,51 +377,62 @@ export default function OnboardingPage() {
                           onChange={() => setActivityLevel(a.code as ActivityLevel)}
                           className="sr-only"
                         />
-                        <span
-                          aria-hidden="true"
-                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            checked ? "border-brand" : "border-ink-300"
-                          }`}
-                        >
-                          {checked && <span className="h-2 w-2 rounded-full bg-brand" />}
-                        </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm text-ink-950">{title}</span>
-                          {desc && <span className="mt-0.5 block text-[13px] leading-snug text-ink-500">{desc}</span>}
-                        </span>
-                        {a.factor != null && (
-                          <span className="num shrink-0 font-mono text-xs text-ink-500">
-                            ×{a.factor.toLocaleString("id-ID")}
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold text-ink-950">{title}</span>
+                            {a.factor != null && (
+                              <span
+                                className="num rounded-full bg-ink-50 px-2 py-0.5 text-[11px] font-medium text-ink-600"
+                                title="Faktor pengali kebutuhan kalori"
+                              >
+                                ×{a.factor.toLocaleString("id-ID")}
+                              </span>
+                            )}
                           </span>
-                        )}
+                          {desc && (
+                            <span className="mt-0.5 block text-[13px] leading-snug text-ink-500">{desc}</span>
+                          )}
+                        </span>
+                        <SelectMark on={checked} className="mt-px" />
                       </label>
                     );
                   })}
                 </div>
-                {errors.activity_level && (
-                  <p className="mt-1.5 text-[13px] text-red-600">{errors.activity_level}</p>
-                )}
+                {errors.activity_level && <AuthFieldError>{errors.activity_level}</AuthFieldError>}
               </fieldset>
 
               <fieldset>
-                <legend className="mb-1.5 text-[13px] font-medium text-ink-800">Tujuan</legend>
-                <div className="grid grid-cols-3 gap-2">
-                  {GOALS.map((g) => (
-                    <label key={g.code} className={`${tileBase} px-2 py-2.5 text-center`}>
-                      <input
-                        type="radio"
-                        name="goal"
-                        value={g.code}
-                        checked={goal === g.code}
-                        onChange={() => setGoal(g.code)}
-                        className="sr-only"
-                      />
-                      <span className="block text-sm text-ink-950">{g.label}</span>
-                      <span className="mt-0.5 block font-mono text-[11px] text-ink-500">{g.delta}</span>
-                    </label>
-                  ))}
+                <legend className={legendClass}>Tujuan</legend>
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  {GOALS.map((g) => {
+                    const on = goal === g.code;
+                    return (
+                      <label key={g.code} className={tileClass(on, "flex-col items-start p-3")}>
+                        <input
+                          type="radio"
+                          name="goal"
+                          value={g.code}
+                          checked={on}
+                          onChange={() => setGoal(g.code)}
+                          className="sr-only"
+                        />
+                        <span className="flex w-full items-start justify-between">
+                          <span
+                            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                              on ? "bg-brand-soft text-brand-deep" : "bg-ink-50 text-ink-600"
+                            }`}
+                          >
+                            <g.icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                          <SelectMark on={on} />
+                        </span>
+                        <span className="mt-3 block text-sm font-semibold leading-tight text-ink-950">{g.label}</span>
+                        <span className="num mt-0.5 block text-[12px] text-ink-500">{g.delta}</span>
+                      </label>
+                    );
+                  })}
                 </div>
-                {errors.goal && <p className="mt-1.5 text-[13px] text-red-600">{errors.goal}</p>}
+                {errors.goal && <AuthFieldError>{errors.goal}</AuthFieldError>}
               </fieldset>
 
               <AuthField
@@ -406,9 +442,7 @@ export default function OnboardingPage() {
                 hint="Kosongkan untuk memakai Rp30.000."
               >
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-500">
-                    Rp
-                  </span>
+                  <span className={`${unitClass} left-4`}>Rp</span>
                   <input
                     id="ob-daily_budget_idr"
                     type="number"
@@ -421,10 +455,10 @@ export default function OnboardingPage() {
                       clearError("daily_budget_idr");
                     }}
                     {...invalid("daily_budget_idr")}
-                    className={`${authInputClass} num pl-10 font-mono`}
+                    className={`${authInputClass} ${NO_SPIN} num pl-11`}
                   />
                 </div>
-                <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Pilihan cepat budget">
+                <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Pilihan cepat budget">
                   {BUDGET_CHIPS.map((b) => {
                     const active = Number(dailyBudget) === b;
                     return (
@@ -436,10 +470,8 @@ export default function OnboardingPage() {
                           setDailyBudget(String(b));
                           clearError("daily_budget_idr");
                         }}
-                        className={`press num cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                          active
-                            ? "border-brand bg-brand-soft text-ink-950"
-                            : "border-ink-200 text-ink-700 hover:border-ink-300 hover:bg-paper"
+                        className={`press num h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+                          active ? "bg-forest text-white" : "bg-ink-50 text-ink-700 hover:bg-ink-100 hover:text-ink-950"
                         }`}
                       >
                         {formatRupiah(b)}
@@ -455,11 +487,11 @@ export default function OnboardingPage() {
             <>
               <ChipGroup
                 legend="Riwayat penyakit"
-                hint="Opsional. Pilih yang pernah didiagnosis."
+                hint="Opsional. Pilih yang pernah didiagnosis dokter."
                 items={options.medical_conditions}
                 selected={medicalConditions}
                 onToggle={(code) => setMedicalConditions((p) => toggleItem(p, code))}
-                activeClass="has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+                tone="brand"
                 error={errors.medical_conditions}
               />
               <ChipGroup
@@ -468,7 +500,7 @@ export default function OnboardingPage() {
                 items={options.allergies}
                 selected={allergies}
                 onToggle={(code) => setAllergies((p) => toggleItem(p, code))}
-                activeClass="has-[:checked]:border-sambal has-[:checked]:bg-sambal-soft"
+                tone="coral"
                 error={errors.allergies}
               />
               <AuthField
@@ -489,16 +521,11 @@ export default function OnboardingPage() {
                   className={authInputClass}
                 />
               </AuthField>
-              <p className="flex gap-3 rounded-xl bg-paper px-4 py-3 text-[13px] leading-relaxed text-ink-700">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                Data ini dipakai Medical Guard untuk menyaring dan menandai menu. Kamu bisa mengubahnya kapan
-                saja di Profil.
-              </p>
             </>
           )}
         </div>
 
-        <div className="mt-8 flex items-center gap-3 border-t border-ink-100 pt-6">
+        <div className="mt-8 flex items-center gap-2 border-t border-ink-100 pt-6">
           {step > 0 && (
             <button
               type="button"
@@ -507,20 +534,17 @@ export default function OnboardingPage() {
                 setStep((s) => s - 1);
               }}
               disabled={submitting}
-              className="press inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium text-ink-700 transition-colors hover:bg-paper hover:text-ink-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+              className={buttonClass("ghost", "lg", "whitespace-nowrap px-3 sm:px-4")}
             >
               <ArrowLeft className="h-4 w-4" />
               Kembali
             </button>
           )}
-          <span className="ml-auto hidden font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500 sm:inline">
-            {step + 1}/{STEPS.length}
-          </span>
           <button
             type="submit"
             disabled={submitting}
             aria-busy={submitting}
-            className="press ml-auto inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60 sm:ml-0"
+            className={buttonClass("primary", "lg", "ml-auto flex-1 whitespace-nowrap sm:flex-none")}
           >
             {submitting ? (
               <>
@@ -545,13 +569,32 @@ export default function OnboardingPage() {
   );
 }
 
+/** Round selection mark inside option tiles: filled brand disc with a check when selected. */
+function SelectMark({ on, className = "" }: { on: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${
+        on ? "bg-brand text-white" : "bg-surface ring-1 ring-inset ring-ink-300"
+      } ${className}`}
+    >
+      {on && <Check className="anim-pop h-3 w-3" strokeWidth={3} />}
+    </span>
+  );
+}
+
+const CHIP_ON = {
+  brand: "bg-brand-soft text-brand-deep ring-1 ring-inset ring-brand/30",
+  coral: `bg-coral-soft ${CORAL_TEXT} ring-1 ring-inset ring-coral/40`,
+} as const;
+
 function ChipGroup({
   legend,
   hint,
   items,
   selected,
   onToggle,
-  activeClass,
+  tone,
   error,
 }: {
   legend: string;
@@ -559,29 +602,35 @@ function ChipGroup({
   items: { code: string; label: string }[];
   selected: string[];
   onToggle: (code: string) => void;
-  activeClass: string;
+  tone: keyof typeof CHIP_ON;
   error?: string;
 }) {
   return (
     <fieldset>
       <legend className="text-[13px] font-medium text-ink-800">{legend}</legend>
-      <p className="mb-2.5 mt-0.5 text-[13px] text-ink-500">{hint}</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-ink-500">{hint}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((it) => {
           const on = selected.includes(it.code);
           return (
             <label
               key={it.code}
-              className={`press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-ink-200 bg-surface px-3.5 py-2 text-[13px] text-ink-900 transition-colors hover:border-ink-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${activeClass}`}
+              className={`press inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full pl-3 pr-4 text-[13px] font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+                on ? CHIP_ON[tone] : "bg-ink-50 text-ink-700 hover:bg-ink-100 hover:text-ink-950"
+              }`}
             >
               <input type="checkbox" checked={on} onChange={() => onToggle(it.code)} className="sr-only" />
-              {on && <Check className="anim-pop h-3.5 w-3.5" aria-hidden="true" />}
+              {on ? (
+                <Check className="anim-pop h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Plus className="h-3.5 w-3.5 text-ink-400" strokeWidth={2} aria-hidden="true" />
+              )}
               {it.label}
             </label>
           );
         })}
       </div>
-      {error && <p className="mt-1.5 text-[13px] text-red-600">{error}</p>}
+      {error && <AuthFieldError>{error}</AuthFieldError>}
     </fieldset>
   );
 }
