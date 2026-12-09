@@ -19,6 +19,7 @@ import {
   Search,
   User,
   UtensilsCrossed,
+  Wind,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed },
   { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
   { href: "/asisten", label: "Asisten AI", icon: Bot },
+  { href: "/tenang", label: "Mode Tenang", icon: Wind },
   { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
   { href: "/edukasi", label: "Edukasi Gizi", icon: BookOpen },
   { href: "/profil", label: "Profil & Medis", icon: User },

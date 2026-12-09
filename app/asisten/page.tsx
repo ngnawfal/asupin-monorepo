@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/MedicalBadge";
 import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
+import { BreathingModal } from "@/components/ui/BreathingExercise";
+import { CrisisCard } from "@/components/ui/CrisisCard";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDistance,
@@ -56,6 +58,9 @@ interface ChatTurn {
   text: string;
   response?: AiChatResponse;
 }
+
+const BREATHE_REPLY = "ajari napas 1 menit";
+const CONTINUE_REPLY = "Aku mau lanjut cerita";
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;
 
@@ -97,6 +102,7 @@ function getChatBadgeLabel(res: AiChatResponse): {
   label: string;
   tone: "emerald" | "amber" | "slate";
 } | null {
+  if (res.crisis) return null;
   if (res.ai_used && res.items.length > 0) {
     return { label: "Rekomendasi AI", tone: "emerald" };
   }
@@ -148,6 +154,7 @@ function AsistenContent() {
   const [vendorDetailLoading, setVendorDetailLoading] = useState(false);
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const [breatheOpen, setBreatheOpen] = useState(false);
 
   async function openVendorMenu(vendorId: string) {
     setVendorModalOpen(true);
@@ -168,6 +175,7 @@ function AsistenContent() {
   useEffect(() => {
     if (!authReady || !isAuthenticated) return;
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setHistoryLoading(true);
     Promise.allSettled([api.getAiChatHistory(40), api.getAiChatMemory()])
       .then(([histRes, memRes]) => {
@@ -295,6 +303,15 @@ function AsistenContent() {
     } finally {
       setChatLoading(false);
     }
+  }
+
+  function handleSuggestedReply(label: string) {
+    // The breathing exercise runs locally; it is never sent to the server.
+    if (label.trim().toLowerCase() === BREATHE_REPLY) {
+      setBreatheOpen(true);
+      return;
+    }
+    sendChat(label);
   }
 
   async function handleAnalyzeText(e: React.FormEvent) {
@@ -654,6 +671,18 @@ function AsistenContent() {
                       turn.role === "user" ? "items-end" : "items-start"
                     } space-y-2`}
                   >
+                    {turn.role === "assistant" && turn.response?.crisis ? (
+                      <CrisisCard
+                        reply={turn.text}
+                        onBreathe={() => setBreatheOpen(true)}
+                        onContinue={
+                          idx === chatTurns.length - 1 && !chatLoading
+                            ? () => sendChat(CONTINUE_REPLY)
+                            : undefined
+                        }
+                      />
+                    ) : (
+                    <>
                     <div
                       className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-line ${
                         turn.role === "user"
@@ -834,19 +863,22 @@ function AsistenContent() {
                         })}
                       </div>
                     )}
+                    </>
+                    )}
 
                     {/* Context-aware interactive quick-reply buttons on the latest assistant message */}
                     {turn.role === "assistant" &&
                       idx === chatTurns.length - 1 &&
                       !chatLoading &&
                       turn.response?.suggested_replies &&
+                      !turn.response.crisis &&
                       turn.response.suggested_replies.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-1 max-w-2xl">
                           {turn.response.suggested_replies.map((label) => (
                             <button
                               key={label}
                               type="button"
-                              onClick={() => sendChat(label)}
+                              onClick={() => handleSuggestedReply(label)}
                               className="px-3 py-1.5 rounded-full bg-white border border-emerald-200 hover:border-[#1b7a56] hover:bg-emerald-50 text-xs text-emerald-900 font-medium transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                             >
                               <Sparkles className="h-3 w-3 text-[#1b7a56]" />
@@ -1363,6 +1395,8 @@ function AsistenContent() {
           </div>
         </div>
       )}
+
+      {breatheOpen && <BreathingModal onClose={() => setBreatheOpen(false)} />}
 
       <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} />
     </AppShell>
