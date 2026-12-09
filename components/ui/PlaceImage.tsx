@@ -29,6 +29,10 @@ export function PlaceImage({
   );
 }
 
+/**
+ * Vendor cover: the real photo when there is one, otherwise a static map of the spot, otherwise a
+ * quiet paper placeholder with a small line icon. Overlays stay readable on all three.
+ */
 export function PlaceCoverCard({
   src,
   name,
@@ -59,15 +63,12 @@ export function PlaceCoverCard({
     typeof lng === "number" &&
     !Number.isNaN(lat) &&
     !Number.isNaN(lng);
+  const onDark = hasPhoto || hasCoords;
 
   return (
     <div
-      className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-emerald-100 select-none ${
-        hasPhoto
-          ? "bg-emerald-950"
-          : hasCoords
-            ? "bg-emerald-50"
-            : "bg-gradient-to-br from-[#1b7a56] via-[#156547] to-[#0e4732]"
+      className={`relative w-full ${heightClass} select-none overflow-hidden rounded-xl border border-ink-100 ${
+        hasPhoto ? "bg-ink-950" : "bg-ink-50"
       }`}
     >
       {hasPhoto ? (
@@ -79,7 +80,7 @@ export function PlaceCoverCard({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setFailedSrc(src!)}
-            className="w-full h-full object-cover"
+            className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/20" />
         </>
@@ -90,20 +91,23 @@ export function PlaceCoverCard({
             src={`https://maps.google.com/maps?q=${lat},${lng}&z=16&hl=id&output=embed`}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            className="w-full h-full border-0 pointer-events-none scale-[1.05]"
+            className="pointer-events-none h-full w-full scale-[1.05] border-0"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25 pointer-events-none" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
         </>
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center opacity-15 pointer-events-none">
-          <Store className="h-16 w-16 text-white" />
+        <div
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <Store className="h-6 w-6 text-ink-400" strokeWidth={1.5} />
         </div>
       )}
 
-      {/* Top row: Category + Open status */}
-      <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1.5 pointer-events-none">
+      {/* Top row: category + open status */}
+      <div className="pointer-events-none absolute left-2 right-2 top-2 flex items-center justify-between gap-1.5">
         {category ? (
-          <span className="max-w-[65%] truncate px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-xs text-white text-[10px] font-semibold">
+          <span className="max-w-[65%] truncate rounded-full bg-surface/95 px-2 py-0.5 text-[10.5px] font-medium text-ink-800">
             {category}
           </span>
         ) : (
@@ -111,42 +115,46 @@ export function PlaceCoverCard({
         )}
         {isOpen !== undefined && (
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs ${
-              isOpen
-                ? "bg-emerald-500/90 text-white"
-                : "bg-red-500/90 text-white"
+            className={`inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10.5px] font-medium ${
+              isOpen ? "text-ink-900" : "text-red-700"
             }`}
           >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-brand" : "bg-red-600"}`}
+              aria-hidden="true"
+            />
             {isOpen ? "Buka" : "Tutup"}
           </span>
         )}
       </div>
 
-      {/* Bottom row: Rating + Distance */}
-      <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-2 text-white pointer-events-none">
-        <div className="min-w-0">
-          {!hasPhoto && !hasCoords && (
-            <p className="text-xs font-bold truncate drop-shadow-xs">{name}</p>
+      {/* Bottom row: name (placeholder only), rating, distance */}
+      <div
+        className={`pointer-events-none absolute bottom-2 left-2.5 right-2.5 ${
+          onDark ? "text-white" : "text-ink-700"
+        }`}
+      >
+        {!onDark && <p className="truncate text-xs font-medium text-ink-900">{name}</p>}
+        <div
+          className={`mt-0.5 flex items-center gap-2 text-[11px] ${onDark ? "drop-shadow-xs" : ""}`}
+        >
+          {rating !== null && rating !== undefined && (
+            <span className="inline-flex items-center gap-0.5 font-mono">
+              <Star className="h-3 w-3 fill-kunyit text-kunyit" aria-hidden="true" />
+              {rating.toFixed(1)}
+              {reviewsCount !== null && reviewsCount !== undefined && (
+                <span className={onDark ? "text-white/85" : "text-ink-500"}>
+                  ({reviewsCount.toLocaleString("id-ID")})
+                </span>
+              )}
+            </span>
           )}
-          <div className="flex items-center gap-2 text-[11px] text-white/95 mt-0.5 drop-shadow-xs">
-            {rating !== null && rating !== undefined && (
-              <span className="inline-flex items-center gap-0.5 font-semibold">
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                {rating.toFixed(1)}
-                {reviewsCount !== null && reviewsCount !== undefined && (
-                  <span className="text-white/85 font-normal">
-                    ({reviewsCount.toLocaleString("id-ID")})
-                  </span>
-                )}
-              </span>
-            )}
-            {distanceLabel && (
-              <span className="inline-flex items-center gap-0.5 text-white/95 font-medium">
-                <MapPin className="h-3 w-3" />
-                {distanceLabel}
-              </span>
-            )}
-          </div>
+          {distanceLabel && (
+            <span className="inline-flex items-center gap-0.5 font-mono">
+              <MapPin className="h-3 w-3" aria-hidden="true" />
+              {distanceLabel}
+            </span>
+          )}
         </div>
       </div>
     </div>

@@ -1,20 +1,58 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4faf7;
-  --foreground: #0f291e;
-  --brand-primary: #1b7a56;
-  --brand-primary-hover: #146345;
-  --brand-soft: #e6f5ee;
-  --surface: #ffffff;
-  --border-soft: #d9ebe2;
+  /* Palet warung: nasi hangat sebagai kanvas, tinta untuk teks, daun pisang sebagai satu warna
+     aksi, lalu bumbu (kunyit, sambal, tempe, telang) hanya untuk kategori dan data. */
+  --paper: #f6f3ec;
+  --surface: #fffdf8;
+  --brand: #1b7a56;
+  --brand-deep: #135a3f;
+  --brand-soft: #e2efe5;
+  --kunyit: #e3a02f;
+  --kunyit-soft: #fbefd5;
+  --sambal: #cf4b2f;
+  --sambal-soft: #f9ddd4;
+  --tempe: #94683f;
+  --tempe-soft: #f0e4d4;
+  --telang: #4b6aab;
+  --telang-soft: #e0e7f4;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--paper);
+  --color-foreground: var(--color-ink-950);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-kunyit: var(--kunyit);
+  --color-kunyit-soft: var(--kunyit-soft);
+  --color-sambal: var(--sambal);
+  --color-sambal-soft: var(--sambal-soft);
+  --color-tempe: var(--tempe);
+  --color-tempe-soft: var(--tempe-soft);
+  --color-telang: var(--telang);
+  --color-telang-soft: var(--telang-soft);
+}
+
+/* Warm ink scale (replaces the all-green text): 50-200 fills and hairlines, 400-700 secondary
+   text, 800-950 primary text. Slightly green-tinted so it still belongs to the brand. */
+@theme {
+  --color-ink-50: #f2efe7;
+  --color-ink-100: #e7e2d6;
+  --color-ink-200: #d6cfbf;
+  --color-ink-300: #b9b19f;
+  --color-ink-400: #958d7b;
+  --color-ink-500: #756e5f;
+  --color-ink-600: #5c574b;
+  --color-ink-700: #48443a;
+  --color-ink-800: #34312a;
+  --color-ink-900: #24221d;
+  --color-ink-950: #181713;
 }
 
 html {
@@ -22,8 +60,8 @@ html {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--color-ink-950);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
 
@@ -36,11 +74,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #b7dcc9;
+  background: var(--color-ink-200);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #84bfa1;
+  background: var(--color-ink-300);
 }
 
 /* ---- Motion (short, purposeful; every effect has a reduced-motion fallback below) ---------- */
@@ -80,7 +118,7 @@ body {
 @keyframes asupin-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(27, 122, 86, 0.28);
+    box-shadow: 0 0 0 0 rgba(27, 122, 86, 0.22);
   }
   50% {
     box-shadow: 0 0 0 10px rgba(27, 122, 86, 0);
@@ -105,7 +143,7 @@ body {
 
 /* Loading placeholder: use instead of a lone spinner so the layout does not jump. */
 .skeleton {
-  background: linear-gradient(90deg, #e3f1ea 25%, #f1f9f5 50%, #e3f1ea 75%);
+  background: linear-gradient(90deg, var(--color-ink-100) 25%, var(--color-ink-50) 50%, var(--color-ink-100) 75%);
   background-size: 200% 100%;
   animation: asupin-shimmer 1.4s linear infinite;
   border-radius: 0.75rem;
@@ -132,4 +170,20 @@ body {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Numbers that change or line up (prices, kcal, scores). */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* "Nota warung": the receipt edge used by the budget card. */
+.receipt-edge {
+  --tooth: 10px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  padding-bottom: calc(var(--tooth) / 2 + 12px);
 }

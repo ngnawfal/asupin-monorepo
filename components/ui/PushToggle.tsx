@@ -204,16 +204,16 @@ export function PushToggle({ className = "" }: { className?: string }) {
 
   return (
     <div
-      className={`rounded-xl border border-emerald-100 bg-[#f4faf7] p-3.5 space-y-2.5 ${className}`}
+      className={`rounded-xl border border-ink-100 bg-paper p-3.5 space-y-2.5 ${className}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 shrink-0 rounded-xl bg-white border border-emerald-100 text-[#1b7a56] flex items-center justify-center">
+          <div className="h-8 w-8 shrink-0 rounded-xl bg-white border border-ink-100 text-brand flex items-center justify-center">
             <BellRing className="h-4 w-4" />
           </div>
           <span
             id="push-toggle-label"
-            className="text-sm font-semibold text-emerald-950"
+            className="text-sm font-medium text-ink-950"
           >
             Notifikasi pengingat makan
           </span>
@@ -225,10 +225,10 @@ export function PushToggle({ className = "" }: { className?: string }) {
           aria-labelledby="push-toggle-label"
           disabled={switchDisabled}
           onClick={enabled ? disable : enable}
-          className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2 ${
+          className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
             enabled
-              ? "bg-[#1b7a56] border-[#1b7a56]"
-              : "bg-emerald-100 border-emerald-200"
+              ? "bg-brand border-brand"
+              : "bg-ink-100 border-ink-200"
           }`}
         >
           <span
@@ -237,7 +237,7 @@ export function PushToggle({ className = "" }: { className?: string }) {
             }`}
           >
             {busy && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-[#1b7a56]" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-brand" />
             )}
           </span>
           <span className="sr-only">{enabled ? "Aktif" : "Mati"}</span>
@@ -255,7 +255,7 @@ export function PushToggle({ className = "" }: { className?: string }) {
           type="button"
           onClick={sendTest}
           disabled={testing}
-          className="press px-3.5 py-2 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-xs font-semibold text-emerald-900 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+          className="press px-3.5 py-2 rounded-xl bg-white border border-ink-200 hover:bg-ink-50 text-xs font-medium text-ink-900 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {testing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
@@ -273,8 +273,8 @@ export function PushToggle({ className = "" }: { className?: string }) {
               notice.tone === "error"
                 ? "text-red-700"
                 : notice.tone === "success"
-                  ? "text-emerald-800 font-medium"
-                  : "text-emerald-800/80"
+                  ? "text-ink-800 font-medium"
+                  : "text-ink-800/80"
             }`}
           >
             {notice.text}
@@ -282,7 +282,7 @@ export function PushToggle({ className = "" }: { className?: string }) {
         )}
       </div>
 
-      <p className="text-[11px] text-emerald-800/70 flex items-start gap-1.5">
+      <p className="text-[11px] text-ink-800/70 flex items-start gap-1.5">
         <Smartphone className="h-3.5 w-3.5 shrink-0 mt-px" />
         Di iPhone/iPad, pasang Asupin ke layar utama dulu agar notifikasi bisa
         masuk.

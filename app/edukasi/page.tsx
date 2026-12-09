@@ -103,14 +103,14 @@ export default function EdukasiPage() {
     >
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="bg-white rounded-2xl border border-emerald-100 p-1.5 inline-flex gap-1 self-start">
+          <div className="bg-white rounded-2xl border border-ink-100 p-1.5 inline-flex gap-1 self-start">
             <button
               type="button"
               onClick={() => setTab("all")}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
                 tab === "all"
-                  ? "bg-[#1b7a56] text-white"
-                  : "text-emerald-900 hover:bg-emerald-50"
+                  ? "bg-brand text-white"
+                  : "text-ink-900 hover:bg-ink-50"
               }`}
             >
               Untukmu
@@ -118,10 +118,10 @@ export default function EdukasiPage() {
             <button
               type="button"
               onClick={() => setTab("bookmarks")}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
                 tab === "bookmarks"
-                  ? "bg-[#1b7a56] text-white"
-                  : "text-emerald-900 hover:bg-emerald-50"
+                  ? "bg-brand text-white"
+                  : "text-ink-900 hover:bg-ink-50"
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
@@ -138,8 +138,8 @@ export default function EdukasiPage() {
                   onClick={() => setCategory(c.code)}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                     category === c.code
-                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                      ? "bg-brand text-white border-brand"
+                      : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
                   }`}
                 >
                   {c.label}
@@ -150,14 +150,14 @@ export default function EdukasiPage() {
         </div>
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center gap-2 text-emerald-800">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1b7a56]" />
+          <div className="py-16 flex flex-col items-center gap-2 text-ink-800">
+            <Loader2 className="h-7 w-7 animate-spin text-brand" />
             <p className="text-sm">Memuat tips edukasi...</p>
           </div>
         ) : tips.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-emerald-100 p-10 text-center space-y-2">
-            <BookOpen className="h-10 w-10 text-emerald-300 mx-auto" />
-            <p className="font-bold text-emerald-950">
+          <div className="bg-white rounded-2xl border border-ink-100 p-10 text-center space-y-2">
+            <BookOpen className="h-10 w-10 text-ink-300 mx-auto" />
+            <p className="font-medium text-ink-950">
               {tab === "bookmarks"
                 ? "Belum ada tips yang kamu simpan"
                 : "Tidak ada tips untuk kategori ini"}
@@ -169,16 +169,16 @@ export default function EdukasiPage() {
               {tips.map((tip) => (
                 <article
                   key={tip.id}
-                  className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs flex flex-col justify-between gap-4"
+                  className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#1b7a56] text-[11px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-ink-50 text-brand text-[11px] font-medium">
                           {CATEGORY_LABELS[tip.category] || tip.category}
                         </span>
                         {tip.relevance >= 2 && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-ink-100 text-ink-900 text-[10px] font-medium">
                             Relevan Untukmu
                           </span>
                         )}
@@ -189,23 +189,23 @@ export default function EdukasiPage() {
                         onClick={() => toggleBookmark(tip)}
                         className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                           tip.bookmarked
-                            ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                            : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                            ? "bg-brand text-white border-brand"
+                            : "bg-white text-ink-700 border-ink-200 hover:bg-ink-50"
                         }`}
                       >
                         <Bookmark className="h-4 w-4" />
                       </button>
                     </div>
 
-                    <h3 className="font-bold text-emerald-950 text-base leading-snug">
+                    <h3 className="font-medium text-ink-950 text-base leading-snug">
                       {tip.title}
                     </h3>
-                    <p className="text-sm text-emerald-900/80 leading-relaxed">
+                    <p className="text-sm text-ink-900/80 leading-relaxed">
                       {tip.body_md}
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-emerald-50 flex items-center gap-1.5 text-xs text-emerald-700">
+                  <div className="pt-2 border-t border-ink-50 flex items-center gap-1.5 text-xs text-ink-700">
                     <Clock className="h-3.5 w-3.5" />
                     <span>Bacaan {tip.read_seconds} detik</span>
                   </div>
@@ -219,7 +219,7 @@ export default function EdukasiPage() {
                   type="button"
                   disabled={loadingMore}
                   onClick={() => fetchTips(nextCursor)}
-                  className="px-5 py-2.5 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-sm font-semibold text-[#1b7a56] inline-flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-white border border-ink-200 hover:bg-ink-50 text-sm font-medium text-brand inline-flex items-center gap-2 cursor-pointer"
                 >
                   {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
                   Muat Lebih Banyak

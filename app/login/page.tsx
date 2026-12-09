@@ -3,19 +3,15 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Leaf,
-  Loader2,
-  Lock,
-  Mail,
-  UserRound,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApp } from "@/components/providers/AppProvider";
+import {
+  AuthError,
+  AuthField,
+  AuthLayout,
+  authInputClass,
+} from "@/components/layout/AuthLayout";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,6 +25,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -90,174 +87,112 @@ export default function LoginPage() {
     }
   }
 
+  const busy = loading || guestLoading;
+
   return (
-    <div className="min-h-screen bg-[#f4faf7] flex flex-col lg:flex-row">
-      {/* Left Brand Panel */}
-      <div className="lg:w-5/12 bg-gradient-to-br from-[#1b7a56] via-[#156949] to-[#0e4e36] text-white p-8 sm:p-12 flex flex-col justify-between">
-        <div>
-          <div className="inline-flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
-              <Leaf className="h-6 w-6 text-emerald-100" />
-            </div>
-            <div>
-              <p className="text-xl font-bold tracking-tight">Asupin</p>
-              <p className="text-xs text-emerald-100/80">
-                Rekomendasi Gizi & Budget Mahasiswa
-              </p>
-            </div>
-          </div>
+    <AuthLayout
+      title="Masuk ke Asupin"
+      subtitle="Lanjutkan pantau gizi dan budget makanmu hari ini."
+    >
+      <AuthError message={errorMsg} />
 
-          <h1 className="mt-10 text-3xl sm:text-4xl font-bold leading-tight tracking-tight">
-            Dengan uang segini dan di sini, sebaiknya makan apa?
-          </h1>
-          <p className="mt-4 text-emerald-100/90 text-sm sm:text-base leading-relaxed">
-            Asupin mencocokkan budget harian, lokasi warung terdekat, dan
-            riwayat kesehatanmu lewat aturan Medical Guard yang terverifikasi.
-          </p>
-        </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthField id="login-email" label="Email" error={fieldErrors.email}>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="nama@kampus.ac.id"
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
+            className={authInputClass}
+          />
+        </AuthField>
 
-        <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
-          <div className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 p-3.5">
-            <ShieldCheck className="h-5 w-5 text-emerald-200 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold">Medical Guard Deterministik</p>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
-                Alergi selalu dikecualikan; peringatan otomatis untuk maag,
-                diabetes, hipertensi, kolesterol, dan asam urat.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 p-3.5">
-            <Wallet className="h-5 w-5 text-emerald-200 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold">Mode Tanggal Tua</p>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
-                Rencana makan 1–14 hari dari warung sekitar dan resep masak kos
-                sesuai sisa uangmu.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 p-3.5">
-            <Sparkles className="h-5 w-5 text-emerald-200 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold">Asisten AI & Tracker</p>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
-                Tanya rekomendasi pakai bahasa santai atau catat makanan cukup
-                dari teks bebas.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Form Panel */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-sm border border-emerald-100 p-7 sm:p-9">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-emerald-950">
-              Masuk ke Akun
-            </h2>
-            <p className="text-sm text-emerald-800/75 mt-1">
-              Lanjutkan pantau gizi dan budget makan harianmu.
-            </p>
-          </div>
-
-          {errorMsg && (
-            <div className="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-              {errorMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-                Email
-              </label>
-              <div className="relative">
-                <Mail className="h-4 w-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="w-full rounded-xl border border-emerald-200 pl-10 pr-4 py-2.5 text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
-                />
-              </div>
-              {fieldErrors.email && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="h-4 w-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
-                  className="w-full rounded-xl border border-emerald-200 pl-10 pr-4 py-2.5 text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
-                />
-              </div>
-              {fieldErrors.password && (
-                <p className="text-xs text-red-600 mt-1">
-                  {fieldErrors.password}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || guestLoading}
-              className="w-full py-3 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  Masuk
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-4">
+        <AuthField id="login-password" label="Password" error={fieldErrors.password}>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimal 8 karakter"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
+              className={`${authInputClass} pr-11`}
+            />
             <button
               type="button"
-              onClick={handleGuest}
-              disabled={loading || guestLoading}
-              className="press w-full py-2.5 px-4 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-[#1b7a56] font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+              aria-pressed={showPassword}
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-ink-500 hover:bg-ink-50 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              {guestLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserRound className="h-4 w-4" />
-              )}
-              Coba sebagai tamu (tanpa daftar)
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
-            <p className="mt-2 text-[11px] leading-relaxed text-emerald-800/70 text-center">
-              Akun tamu berisi profil contoh (maag/GERD + alergi kacang) dan
-              dihapus otomatis dalam 24 jam.
-            </p>
           </div>
+        </AuthField>
 
-          <div className="mt-6 pt-6 border-t border-emerald-100 text-center text-sm text-emerald-900/80">
-            Belum punya akun Asupin?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-[#1b7a56] hover:text-emerald-800 underline underline-offset-2"
-            >
-              Daftar sekarang
-            </Link>
-          </div>
-        </div>
+        <button
+          type="submit"
+          disabled={busy}
+          aria-busy={loading}
+          className="press flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Sedang masuk…
+            </>
+          ) : (
+            <>
+              Masuk
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div className="my-6 flex items-center gap-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-ink-100" />
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">atau</span>
+        <span className="h-px flex-1 bg-ink-100" />
       </div>
-    </div>
+
+      <button
+        type="button"
+        onClick={handleGuest}
+        disabled={busy}
+        aria-busy={guestLoading}
+        aria-describedby="guest-note"
+        className="press flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink-200 bg-surface px-4 py-2.5 text-sm font-medium text-ink-900 transition-colors hover:border-ink-300 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+      >
+        {guestLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <UserRound className="h-4 w-4 text-ink-500" />
+        )}
+        Coba sebagai tamu (tanpa daftar)
+      </button>
+      <p id="guest-note" className="mt-2 text-[13px] leading-relaxed text-ink-500">
+        Akun tamu berisi profil contoh (maag/GERD + alergi kacang) dan dihapus
+        otomatis dalam 24 jam.
+      </p>
+
+      <p className="mt-8 border-t border-ink-100 pt-6 text-sm text-ink-700">
+        Belum punya akun?{" "}
+        <Link
+          href="/register"
+          className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+        >
+          Daftar sekarang
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

@@ -4,6 +4,8 @@ import React, { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  Check,
+  TriangleAlert,
   ExternalLink,
   Footprints,
   Loader2,
@@ -11,8 +13,9 @@ import {
   Plus,
   RefreshCw,
   Shuffle,
-  Utensils,
 } from "lucide-react";
+import { Card, Eyebrow } from "@/components/ds";
+import { Piring } from "@/components/illustrations/Piring";
 import { useApp } from "@/components/providers/AppProvider";
 import {
   DataSourceBadge,
@@ -61,36 +64,52 @@ function buildReasons(
   item: RecommendationItem,
   res: RecommendationResponse,
   locationLabel: string
-): string[] {
-  const reasons: string[] = [];
+): Reason[] {
+  const reasons: Reason[] = [];
+  const ok = (text: string) => reasons.push({ text, caution: false });
   if (!item.is_estimate && item.medical_safe === true) {
-    reasons.push("Lolos Medical Guard untuk kondisi dan alergimu.");
+    ok("Lolos Medical Guard untuk kondisi dan alergimu.");
   } else if (item.is_estimate) {
-    reasons.push(
-      "Ini estimasi dari jenis warung, bukan menu terverifikasi. Cek bahan dan alergi langsung ke penjual."
-    );
+    // a caution, never shown with a check mark
+    reasons.push({
+      text: "Ini estimasi dari jenis warung, bukan menu terverifikasi. Cek bahan dan alergi langsung ke penjual.",
+      caution: true,
+    });
   }
   const budget = res.context?.budget_idr;
   if (budget > 0 && item.budget_left_idr >= 0) {
-    reasons.push(
+    ok(
       `${item.is_estimate ? "Perkiraan " : ""}${formatRupiah(item.price_idr)} dari budget makan ${formatRupiah(budget)}, sisa ${formatRupiah(item.budget_left_idr)}.`
     );
   } else if (item.budget_left_idr >= 0) {
-    reasons.push(`Sisa budget ${formatRupiah(item.budget_left_idr)}.`);
+    ok(`Sisa budget ${formatRupiah(item.budget_left_idr)}.`);
   }
-  reasons.push(
+  ok(
     `${formatDistance(item.distance_m)} dari ${locationLabel}, sekitar ${item.walk_minutes} menit jalan kaki.`
   );
-  if (item.is_open_now) reasons.push("Sedang buka sekarang.");
-  if (item.reason && item.reason.trim()) reasons.push(item.reason.trim());
+  if (item.is_open_now) ok("Sedang buka sekarang.");
+  if (item.reason && item.reason.trim()) ok(item.reason.trim());
   return reasons;
 }
 
+interface Reason {
+  text: string;
+  /** true for warnings (estimates): rendered with an alert icon, not a check. */
+  caution: boolean;
+}
+
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+const BTN_PRIMARY = `press inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-deep cursor-pointer ${FOCUS}`;
+const BTN_SECONDARY = `press inline-flex items-center justify-center gap-1.5 rounded-xl border border-ink-200 bg-surface px-3.5 py-2.5 text-sm font-medium text-ink-900 transition-colors hover:bg-ink-50 cursor-pointer ${FOCUS}`;
+
 export function PickForMe({
   onLogged,
+  footer,
   className = "",
 }: {
   onLogged?: () => void;
+  /** Optional compact row under a hairline at the bottom of the card. */
+  footer?: React.ReactNode;
   className?: string;
 }) {
   const { location } = useApp();
@@ -138,6 +157,7 @@ export function PickForMe({
       ? result.items[index % result.items.length]
       : null;
   const canShuffle = (result?.items.length ?? 0) > 1;
+  const idle = effectiveStatus === "idle";
 
   function openLog(it: RecommendationItem) {
     setLogMenu({
@@ -151,78 +171,73 @@ export function PickForMe({
   }
 
   return (
-    <section
-      aria-labelledby="pick-for-me-title"
-      className={`rounded-3xl border border-emerald-100 bg-white p-5 sm:p-6 shadow-xs ${className}`}
-    >
-      <div className="flex items-start gap-3">
-        <div className="h-10 w-10 shrink-0 rounded-2xl bg-[#e6f5ee] text-[#1b7a56] flex items-center justify-center">
-          <Utensils className="h-5 w-5" />
-        </div>
+    <Card aria-labelledby="pick-for-me-title" className={`@container ${className}`}>
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
+          <Eyebrow>Pilihkan aku</Eyebrow>
           <h2
             id="pick-for-me-title"
-            className="text-lg sm:text-xl font-bold text-emerald-950 tracking-tight"
+            className="mt-1.5 text-lg font-medium tracking-[-0.015em] text-ink-950 @lg:text-xl"
           >
             Bingung mau makan apa?
           </h2>
-          <p className="text-sm text-emerald-800/80 mt-0.5">
-            Satu ketukan, Asupin pilihkan satu menu dekat yang pas budget dan
-            sudah dicek Medical Guard.
+          <p className="mt-1 max-w-md text-[13px] leading-relaxed text-ink-500">
+            Satu ketukan, satu menu dekat yang pas budget dan sudah dicek
+            Medical Guard.
           </p>
+          {idle && (
+            <button
+              type="button"
+              onClick={pick}
+              className={`${BTN_PRIMARY} anim-glow mt-5 px-5 py-3 text-[15px]`}
+            >
+              <Shuffle className="h-4 w-4" aria-hidden="true" />
+              Pilihkan aku
+            </button>
+          )}
         </div>
+        {idle && (
+          <Piring className="-mr-1 -mt-1 w-24 shrink-0 @md:w-36 @xl:w-48" />
+        )}
       </div>
 
-      <div aria-live="polite" role="status" className="mt-4">
-        {effectiveStatus === "idle" && (
-          <button
-            type="button"
-            onClick={pick}
-            className="press anim-glow w-full rounded-2xl bg-[#1b7a56] hover:bg-[#146345] text-white font-bold text-base py-4 px-5 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
-          >
-            <Shuffle className="h-5 w-5" />
-            Pilihkan aku
-          </button>
-        )}
-
+      <div aria-live="polite" role="status">
         {effectiveStatus === "loading" && (
-          <div className="space-y-3" aria-busy="true">
-            <p className="text-sm font-medium text-emerald-800 inline-flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-[#1b7a56]" />
+          <div className="mt-5 space-y-3 border-t border-ink-100 pt-5" aria-busy="true">
+            <p className="inline-flex items-center gap-2 text-sm text-ink-700">
+              <Loader2 className="h-4 w-4 animate-spin text-brand motion-reduce:animate-none" />
               Memilih yang aman untuk kamu...
             </p>
-            <div className="rounded-2xl border border-emerald-100 p-4 space-y-3">
-              <div className="skeleton h-5 w-3/5" />
-              <div className="skeleton h-3.5 w-2/5" />
-              <div className="skeleton h-3.5 w-4/5" />
-              <div className="flex gap-2 pt-1">
-                <div className="skeleton h-10 flex-1" />
-                <div className="skeleton h-10 flex-1" />
-              </div>
+            <div className="skeleton h-5 w-3/5" />
+            <div className="skeleton h-3.5 w-2/5" />
+            <div className="skeleton h-3.5 w-4/5" />
+            <div className="flex gap-2 pt-1">
+              <div className="skeleton h-10 flex-1" />
+              <div className="skeleton h-10 flex-1" />
             </div>
           </div>
         )}
 
         {effectiveStatus === "error" && (
-          <div className="rounded-2xl bg-red-50 border border-red-200 p-4 space-y-3">
+          <div className="mt-5 space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
             <p className="text-sm text-red-700">{errorMsg}</p>
             <button
               type="button"
               onClick={pick}
-              className="press px-3.5 py-2 rounded-xl bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100 inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+              className={`press inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-surface px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer ${FOCUS}`}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Coba lagi
             </button>
           </div>
         )}
 
         {effectiveStatus === "empty" && result && (
-          <div className="anim-rise rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+          <div className="anim-rise mt-5 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="text-sm text-amber-900 space-y-1">
-                <p className="font-bold text-amber-950">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+              <div className="space-y-1 text-sm text-amber-900">
+                <p className="font-medium text-amber-950">
                   Belum ada menu yang cocok sekarang
                 </p>
                 {result.response.fallback === "budget_too_low" &&
@@ -230,9 +245,9 @@ export function PickForMe({
                   <p>
                     Budget makanmu belum cukup untuk menu aman di sekitar sini.
                     Yang termurah mulai dari{" "}
-                    <strong>
+                    <span className="num font-mono font-medium">
                       {formatRupiah(result.response.min_price_nearby_idr)}
-                    </strong>
+                    </span>
                     .
                   </p>
                 ) : result.response.items.length > 0 ? (
@@ -250,19 +265,16 @@ export function PickForMe({
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link
-                href="/lokamakan"
-                className="press px-3.5 py-2 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
-              >
-                <MapPin className="h-3.5 w-3.5" />
+              <Link href="/lokamakan" className={`${BTN_PRIMARY} px-3.5 py-2 text-xs`}>
+                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 Cari warung di Lokamakan
               </Link>
               <button
                 type="button"
                 onClick={pick}
-                className="press px-3.5 py-2 rounded-xl bg-white border border-amber-200 text-amber-900 text-xs font-semibold hover:bg-amber-100 inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+                className={`press inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-surface px-3.5 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 cursor-pointer ${FOCUS}`}
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Coba lagi
               </button>
             </div>
@@ -272,8 +284,33 @@ export function PickForMe({
         {item && result && (
           <article
             key={`${item.menu_id}-${index}`}
-            className="anim-rise rounded-2xl border border-emerald-200 bg-[#f4faf7] p-4 space-y-3"
+            aria-label="Pilihan menu untukmu"
+            className="anim-rise mt-5 space-y-4 border-t border-ink-100 pt-5"
           >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13px] text-ink-500 break-words">
+                  {item.is_estimate
+                    ? item.menu_name.trim().toLowerCase() !==
+                      item.vendor_name.trim().toLowerCase()
+                      ? `Perkiraan porsi: ${item.menu_name}`
+                      : "Menu perkiraan"
+                    : item.vendor_name}
+                </p>
+                <h3 className="mt-0.5 text-lg font-medium leading-snug tracking-[-0.01em] text-ink-950 break-words">
+                  {item.is_estimate ? item.vendor_name : item.menu_name}
+                </h3>
+              </div>
+              <p className="num shrink-0 font-mono text-lg text-ink-950">
+                {item.is_estimate && (
+                  <span className="text-ink-500" title="Harga perkiraan">
+                    ~
+                  </span>
+                )}
+                {formatRupiah(item.price_idr)}
+              </p>
+            </div>
+
             <div className="flex flex-wrap items-center gap-1.5">
               {item.is_estimate ? (
                 <>
@@ -284,55 +321,50 @@ export function PickForMe({
                 <MedicalSafeBadge safe={item.medical_safe} compact />
               )}
               <DataSourceBadge source={item.data_source} compact />
+              <span className="inline-flex items-center gap-1 pl-1 font-mono text-[11px] text-ink-500">
+                <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
+                {formatDistance(item.distance_m)} · {item.walk_minutes} mnt jalan
+              </span>
             </div>
-
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-lg font-bold text-emerald-950 leading-snug break-words">
-                  {item.is_estimate ? item.vendor_name : item.menu_name}
-                </h3>
-                <p className="text-sm text-emerald-800/85 break-words">
-                  {item.is_estimate
-                    ? item.menu_name.trim().toLowerCase() !==
-                      item.vendor_name.trim().toLowerCase()
-                      ? `Perkiraan porsi: ${item.menu_name}`
-                      : "Menu perkiraan"
-                    : item.vendor_name}
-                </p>
-              </div>
-              <p className="text-lg font-bold text-[#1b7a56] shrink-0">
-                {item.is_estimate ? "~" : ""}
-                {formatRupiah(item.price_idr)}
-              </p>
-            </div>
-
-            <p className="text-xs text-emerald-700 inline-flex items-center gap-1.5">
-              <Footprints className="h-3.5 w-3.5 text-[#1b7a56]" />
-              {formatDistance(item.distance_m)} · {item.walk_minutes} menit jalan
-            </p>
 
             <MedicalWarningsList warnings={item.medical_warnings} />
 
-            <div className="rounded-xl bg-white border border-emerald-100 p-3">
-              <p className="text-xs font-bold text-emerald-950 mb-1.5">
-                Kenapa ini?
-              </p>
-              <ul className="space-y-1 text-xs text-emerald-800/90 list-disc pl-4">
+            <div>
+              <Eyebrow>Kenapa ini?</Eyebrow>
+              <ul className="mt-2 space-y-1.5">
                 {buildReasons(item, result.response, location.label).map(
                   (r) => (
-                    <li key={r}>{r}</li>
+                    <li
+                      key={r.text}
+                      className={`flex items-start gap-2 text-[13px] leading-relaxed ${r.caution ? "text-amber-900" : "text-ink-700"}`}
+                    >
+                      {r.caution ? (
+                        <TriangleAlert
+                          className="mt-[3px] h-3.5 w-3.5 shrink-0 text-amber-600"
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Check
+                          className="mt-[3px] h-3.5 w-3.5 shrink-0 text-brand"
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="min-w-0">{r.text}</span>
+                    </li>
                   )
                 )}
               </ul>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => openLog(item)}
-                className="press col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
+                className={`${BTN_PRIMARY} w-full @md:w-auto`}
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 Catat makan ini
               </button>
               <a
@@ -344,18 +376,18 @@ export function PickForMe({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="press py-2.5 px-3 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-900 text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+                className={`${BTN_SECONDARY} flex-1 @md:flex-none`}
               >
-                <ExternalLink className="h-4 w-4" />
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 Buka di Maps
               </a>
               {canShuffle && (
                 <button
                   type="button"
                   onClick={() => setIndex((i) => i + 1)}
-                  className="press py-2.5 px-3 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-900 text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+                  className={`${BTN_SECONDARY} flex-1 @md:flex-none`}
                 >
-                  <Shuffle className="h-4 w-4" />
+                  <Shuffle className="h-4 w-4" aria-hidden="true" />
                   Pilih lain
                 </button>
               )}
@@ -364,11 +396,15 @@ export function PickForMe({
         )}
       </div>
 
+      {footer && (
+        <div className="mt-5 border-t border-ink-100 pt-4">{footer}</div>
+      )}
+
       <LogMenuModal
         menu={logMenu}
         onClose={() => setLogMenu(null)}
         onLogged={onLogged}
       />
-    </section>
+    </Card>
   );
 }

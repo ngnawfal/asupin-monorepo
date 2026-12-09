@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
@@ -18,6 +18,9 @@ export interface LoggableMenu {
 
 const PORTION_PRESETS = [0.5, 1, 1.5, 2];
 
+const FIELD =
+  "w-full rounded-xl border border-ink-200 bg-surface px-3.5 py-2.5 text-sm text-ink-950 placeholder:text-ink-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
 export function LogMenuModal({
   menu,
   onClose,
@@ -33,6 +36,15 @@ export function LogMenuModal({
     menu ? String(menu.price_idr) : ""
   );
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!menu) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu, onClose]);
 
   if (!menu) return null;
 
@@ -86,61 +98,72 @@ export function LogMenuModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
+      <div className="fixed inset-0 bg-ink-950/40" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed inset-0 bg-emerald-950/40 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden">
-        <div className="px-5 py-4 border-b border-emerald-100 flex items-center justify-between bg-emerald-50/50">
-          <div>
-            <h3 className="font-bold text-emerald-950">Catat ke Tracker</h3>
-            <p className="text-xs text-emerald-700/80">
-              Gizi dihitung otomatis oleh server berdasarkan porsi
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="log-menu-title"
+        className="anim-rise relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-100 bg-surface shadow-[0_24px_60px_-24px_rgba(24,23,19,0.35)]"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-ink-100 px-5 py-4">
+          <div className="min-w-0">
+            <h2 id="log-menu-title" className="text-base font-medium tracking-[-0.01em] text-ink-950">
+              Catat ke tracker
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-500">
+              Gizi dihitung otomatis oleh server sesuai porsi.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+            aria-label="Tutup"
+            className="-mr-1.5 rounded-xl p-1.5 text-ink-500 hover:bg-ink-50 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3.5">
-            <p className="font-semibold text-emerald-950">{menu.name}</p>
+        <form onSubmit={handleSubmit} className="space-y-5 p-5">
+          <div className="border-b border-dashed border-ink-200 pb-4">
+            <p className="text-[15px] font-medium text-ink-950">{menu.name}</p>
             {menu.vendor_name && (
-              <p className="text-xs text-emerald-700 mt-0.5">
-                {menu.vendor_name}
-              </p>
+              <p className="mt-0.5 text-[13px] text-ink-500">{menu.vendor_name}</p>
             )}
-            <div className="mt-2.5 flex items-center justify-between text-xs text-emerald-900">
-              <span>Estimasi gizi ({portion}×):</span>
-              <span className="font-semibold text-[#1b7a56]">
-                {estimatedCalories} kkal · {estimatedProtein}g protein
+            <div className="mt-3 flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="text-ink-500">Estimasi gizi ({portion}×)</span>
+              <span className="num font-mono text-ink-900">
+                {estimatedCalories} kkal · {estimatedProtein} g protein
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-              Jumlah Porsi (0.25 – 5)
+            <label
+              htmlFor="log-portion"
+              className="mb-1.5 block text-[13px] font-medium text-ink-900"
+            >
+              Jumlah porsi <span className="font-normal text-ink-500">(0,25–5)</span>
             </label>
-            <div className="flex gap-2 mb-2">
+            <div
+              role="group"
+              aria-label="Pilihan porsi cepat"
+              className="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-ink-50 p-1"
+            >
               {PORTION_PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
+                  aria-pressed={portion === p}
                   onClick={() => {
                     setPortion(p);
                     setPriceStr(String(Math.round(menu.price_idr * p)));
                   }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`press rounded-xl py-1.5 font-mono text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer ${
                     portion === p
-                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                      ? "bg-surface text-ink-950 shadow-[0_1px_2px_rgba(24,23,19,0.08)] ring-1 ring-ink-200"
+                      : "text-ink-600 hover:text-ink-950"
                   }`}
                 >
                   {p}×
@@ -148,50 +171,63 @@ export function LogMenuModal({
               ))}
             </div>
             <input
+              id="log-portion"
               type="number"
               step="0.25"
               min="0.25"
               max="5"
               value={portion}
               onChange={(e) => setPortion(Number(e.target.value) || 1)}
-              className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
+              className={`${FIELD} num font-mono`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-              Harga Dibayar (Rp) — default {formatRupiah(menu.price_idr)}
+            <label
+              htmlFor="log-price"
+              className="mb-1.5 block text-[13px] font-medium text-ink-900"
+            >
+              Harga dibayar{" "}
+              <span className="font-normal text-ink-500">
+                (bawaan {formatRupiah(menu.price_idr)})
+              </span>
             </label>
-            <input
-              type="number"
-              min="0"
-              step="500"
-              value={priceStr}
-              onChange={(e) => setPriceStr(e.target.value)}
-              placeholder={String(menu.price_idr)}
-              className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-500">
+                Rp
+              </span>
+              <input
+                id="log-price"
+                type="number"
+                min="0"
+                step="500"
+                value={priceStr}
+                onChange={(e) => setPriceStr(e.target.value)}
+                placeholder={String(menu.price_idr)}
+                className={`${FIELD} num pl-10 font-mono`}
+              />
+            </div>
           </div>
 
-          <div className="flex gap-2.5 pt-2">
+          <div className="flex gap-2.5 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 px-4 rounded-xl border border-emerald-200 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 cursor-pointer"
+              className="press flex-1 rounded-xl border border-ink-200 px-4 py-2.5 text-sm font-medium text-ink-900 hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="press flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Check className="h-4 w-4" />
               )}
-              Simpan Catatan
+              Simpan catatan
             </button>
           </div>
         </form>

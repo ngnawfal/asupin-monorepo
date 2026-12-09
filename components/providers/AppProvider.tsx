@@ -415,10 +415,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               className={`pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-lg border backdrop-blur-sm transition-all ${
                 t.type === "success"
-                  ? "bg-emerald-700 text-white border-emerald-600"
+                  ? "bg-ink-700 text-white border-ink-600"
                   : t.type === "error"
                     ? "bg-red-600 text-white border-red-500"
-                    : "bg-white text-emerald-950 border-emerald-200"
+                    : "bg-white text-ink-950 border-ink-200"
               }`}
             >
               {t.message}

@@ -77,11 +77,13 @@ export interface RegisterRequest {
   name: string;
   email: string;
   password: string;
-  birth_date: string;
-  height_cm: number;
-  weight_kg: number;
-  gender: Gender;
-  activity_level: ActivityLevel;
+  // Body fields are all-or-nothing: send all five (then medical lists are allowed) or none for an
+  // account-only sign-up, after which the profile is filled via POST /profile/nutri-setup.
+  birth_date?: string;
+  height_cm?: number;
+  weight_kg?: number;
+  gender?: Gender;
+  activity_level?: ActivityLevel;
   medical_conditions?: string[];
   allergies?: string[];
   other_conditions_note?: string;

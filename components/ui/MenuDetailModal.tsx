@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Loader2, Plus, Store, Utensils, X } from "lucide-react";
+import { Info, Plus, Store, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import type { MenuDetail } from "@/lib/types";
+import { Eyebrow } from "@/components/ds";
 import {
   EstimateBadge,
   MedicalDisclaimer,
@@ -54,21 +55,47 @@ export function MenuDetailModal({
     };
   }, [menuId]);
 
+  useEffect(() => {
+    if (!menuId) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuId, onClose]);
+
   if (!menuId) return null;
 
+  const macros = detail
+    ? [
+        { label: "Kalori", value: String(Math.round(detail.nutrition.calories)), unit: "kkal" },
+        { label: "Protein", value: detail.nutrition.protein_g.toFixed(1), unit: "g" },
+        { label: "Karbo", value: detail.nutrition.carbs_g.toFixed(1), unit: "g" },
+        { label: "Lemak", value: detail.nutrition.fat_g.toFixed(1), unit: "g" },
+      ]
+    : [];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
+      <div className="fixed inset-0 bg-ink-950/40" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed inset-0 bg-emerald-950/40 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <div className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-emerald-100">
-        <div className="sticky top-0 px-5 py-4 border-b border-emerald-100 flex items-center justify-between bg-white/95 backdrop-blur z-10">
-          <h3 className="font-bold text-emerald-950">Detail Menu & Komposisi</h3>
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="menu-detail-title"
+        className="anim-rise relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-ink-100 bg-surface shadow-[0_24px_60px_-24px_rgba(24,23,19,0.35)]"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-ink-100 bg-surface px-5 py-4">
+          <h2
+            id="menu-detail-title"
+            className="text-base font-medium tracking-[-0.01em] text-ink-950"
+          >
+            Detail menu
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+            aria-label="Tutup"
+            className="-mr-1.5 rounded-xl p-1.5 text-ink-500 hover:bg-ink-50 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -76,34 +103,40 @@ export function MenuDetailModal({
 
         <div className="p-5">
           {loading && (
-            <div className="py-12 flex flex-col items-center gap-2 text-emerald-800">
-              <Loader2 className="h-6 w-6 animate-spin text-[#1b7a56]" />
-              <p className="text-sm">Memuat komposisi menu...</p>
+            <div className="space-y-3" aria-live="polite">
+              <div className="skeleton h-6 w-2/3" />
+              <div className="skeleton h-4 w-1/3" />
+              <div className="skeleton h-16 w-full" />
+              <p className="text-[13px] text-ink-500">Memuat komposisi menu…</p>
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
               {error}
             </div>
           )}
 
           {detail && !loading && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h4 className="text-lg font-bold text-emerald-950">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xl font-medium tracking-[-0.02em] text-ink-950">
                       {detail.name}
-                    </h4>
-                    <p className="text-xs text-emerald-700 flex items-center gap-1.5 mt-1">
-                      <Store className="h-3.5 w-3.5" />
-                      {detail.vendor_name}
+                    </p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-500">
+                      <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{detail.vendor_name}</span>
                     </p>
                   </div>
-                  <span className="text-lg font-bold text-[#1b7a56] shrink-0">
+                  <p className="num shrink-0 font-mono text-lg text-ink-950">
+                    {detail.is_estimate ? "~" : ""}
                     {formatRupiah(detail.price_idr)}
-                  </span>
+                  </p>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -112,7 +145,7 @@ export function MenuDetailModal({
                   {detail.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium"
+                      className="rounded-full bg-ink-50 px-2.5 py-1 text-xs text-ink-700"
                     >
                       {tag}
                     </span>
@@ -121,74 +154,49 @@ export function MenuDetailModal({
               </div>
 
               {detail.is_estimate && (
-                <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-                  Menu, harga, dan gizi ini merupakan estimasi otomatis untuk
-                  jenis warung terkait. Pastikan kembali bahan dan harga asli di
-                  tempat, terutama jika kamu memiliki alergi.
+                <p className="flex items-start gap-2 rounded-xl bg-ink-50 px-3.5 py-2.5 text-xs leading-relaxed text-ink-700">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-500" aria-hidden="true" />
+                  <span>
+                    Menu, harga, dan gizi ini merupakan estimasi otomatis untuk
+                    jenis warung terkait. Pastikan kembali bahan dan harga asli
+                    di tempat, terutama jika kamu memiliki alergi.
+                  </span>
                 </p>
               )}
 
               <MedicalWarningsList warnings={detail.medical_warnings} />
 
-              {/* Nutrition Grid */}
-              <div className="grid grid-cols-4 gap-2">
-                <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3 text-center">
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    Kalori
-                  </p>
-                  <p className="text-base font-bold text-emerald-950 mt-0.5">
-                    {Math.round(detail.nutrition.calories)}
-                  </p>
-                  <p className="text-[10px] text-emerald-600">kkal</p>
-                </div>
-                <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3 text-center">
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    Protein
-                  </p>
-                  <p className="text-base font-bold text-emerald-950 mt-0.5">
-                    {detail.nutrition.protein_g.toFixed(1)}
-                  </p>
-                  <p className="text-[10px] text-emerald-600">gram</p>
-                </div>
-                <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3 text-center">
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    Karbo
-                  </p>
-                  <p className="text-base font-bold text-emerald-950 mt-0.5">
-                    {detail.nutrition.carbs_g.toFixed(1)}
-                  </p>
-                  <p className="text-[10px] text-emerald-600">gram</p>
-                </div>
-                <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3 text-center">
-                  <p className="text-[11px] text-emerald-700 font-medium">
-                    Lemak
-                  </p>
-                  <p className="text-base font-bold text-emerald-950 mt-0.5">
-                    {detail.nutrition.fat_g.toFixed(1)}
-                  </p>
-                  <p className="text-[10px] text-emerald-600">gram</p>
-                </div>
-              </div>
+              <dl className="grid grid-cols-4 divide-x divide-ink-100 border-y border-ink-100 py-3">
+                {macros.map((m) => (
+                  <div key={m.label} className="px-2 text-center first:pl-0 last:pr-0">
+                    <dt className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-500">
+                      {m.label}
+                    </dt>
+                    <dd className="num mt-1 text-lg font-medium tracking-[-0.02em] text-ink-950">
+                      {m.value}
+                      <span className="ml-0.5 text-[11px] font-normal tracking-normal text-ink-500">
+                        {m.unit}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
 
-              {/* Components */}
               <div>
-                <h5 className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2 flex items-center gap-1.5">
-                  <Utensils className="h-3.5 w-3.5" />
-                  Komposisi Bahan
-                </h5>
+                <Eyebrow className="mb-2">Komposisi bahan</Eyebrow>
                 {detail.components.length === 0 ? (
-                  <p className="text-xs text-emerald-700/70 italic">
+                  <p className="text-[13px] text-ink-500">
                     Belum ada data rincian bahan.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-emerald-100 rounded-xl border border-emerald-100 bg-white">
+                  <ul className="divide-y divide-ink-100 border-y border-ink-100">
                     {detail.components.map((c, idx) => (
                       <li
                         key={`${c.name}-${idx}`}
-                        className="px-3.5 py-2.5 flex items-center justify-between text-sm"
+                        className="flex items-baseline justify-between gap-3 py-2 text-sm"
                       >
-                        <span className="text-emerald-950">{c.name}</span>
-                        <span className="font-medium text-emerald-700">
+                        <span className="text-ink-900">{c.name}</span>
+                        <span className="num shrink-0 font-mono text-[13px] text-ink-500">
                           {c.grams} g
                         </span>
                       </li>
@@ -212,10 +220,10 @@ export function MenuDetailModal({
                     });
                     onClose();
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="press flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
-                  Catat Menu Ini ke Tracker
+                  Catat menu ini ke tracker
                 </button>
               )}
             </div>

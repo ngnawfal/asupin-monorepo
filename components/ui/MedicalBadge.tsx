@@ -3,16 +3,23 @@
 import React from "react";
 import {
   AlertTriangle,
+  Check,
+  CircleHelp,
   Database,
-  HelpCircle,
   Info,
-  ShieldAlert,
-  ShieldCheck,
   Sparkles,
   Star,
+  X,
 } from "lucide-react";
-import { DATA_SOURCE_LABELS } from "@/lib/format";
+import { DATA_SOURCE_LABELS, RULE_KEY_LABELS } from "@/lib/format";
 import type { MedicalWarning } from "@/lib/types";
+
+/** Shared pill geometry: compact for dense cards, regular for detail views. */
+function pill(compact: boolean) {
+  return `inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap ${
+    compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
+  }`;
+}
 
 export function MedicalSafeBadge({
   safe,
@@ -23,40 +30,29 @@ export function MedicalSafeBadge({
 }) {
   if (safe === true) {
     return (
-      <span
-        className={`inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold ${
-          compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
-        }`}
-      >
-        <ShieldCheck className="h-3.5 w-3.5 text-[#1b7a56]" />
-        Aman Medis
+      <span className={`${pill(compact)} bg-brand-soft text-ink-900`}>
+        <Check className="h-3.5 w-3.5 text-brand" strokeWidth={2.25} aria-hidden="true" />
+        Aman medis
       </span>
     );
   }
   if (safe === false) {
     return (
-      <span
-        className={`inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 text-red-700 font-semibold ${
-          compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
-        }`}
-      >
-        <ShieldAlert className="h-3.5 w-3.5 text-red-600" />
-        Tidak Disarankan
+      <span className={`${pill(compact)} bg-sambal-soft text-sambal`}>
+        <X className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+        Tidak disarankan
       </span>
     );
   }
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-medium ${
-        compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
-      }`}
-    >
-      <HelpCircle className="h-3.5 w-3.5 text-slate-500" />
-      Belum Terverifikasi
+    <span className={`${pill(compact)} bg-ink-50 text-ink-700`}>
+      <CircleHelp className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
+      Belum terverifikasi
     </span>
   );
 }
 
+/** Medical Guard notes: one compact line per rule, labelled with the rule it comes from. */
 export function MedicalWarningsList({
   warnings,
 }: {
@@ -64,22 +60,25 @@ export function MedicalWarningsList({
 }) {
   if (!warnings || warnings.length === 0) return null;
   return (
-    <div className="space-y-1.5">
+    <ul className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
       {warnings.map((w, idx) => (
-        <div
+        <li
           key={`${w.rule_key}-${idx}`}
-          className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2 text-xs text-amber-900"
+          className="flex items-start gap-2 text-xs leading-relaxed text-ink-800"
         >
-          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold uppercase tracking-wide text-[10px] text-amber-700 mr-1.5">
-              {w.condition}
+          <AlertTriangle
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
+          <p className="min-w-0">
+            <span className="mr-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-amber-800">
+              {RULE_KEY_LABELS[w.rule_key] || w.condition}
             </span>
-            <span>{w.message}</span>
-          </div>
-        </div>
+            {w.message}
+          </p>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -87,11 +86,9 @@ export function EstimateBadge({ compact = false }: { compact?: boolean }) {
   return (
     <span
       title="Menu, harga, dan gizi merupakan estimasi otomatis berdasarkan jenis warung."
-      className={`inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold ${
-        compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
-      }`}
+      className={`${pill(compact)} bg-ink-50 text-ink-700`}
     >
-      <Sparkles className="h-3 w-3 text-amber-600" />
+      <Sparkles className="h-3 w-3 text-ink-500" aria-hidden="true" />
       Estimasi
     </span>
   );
@@ -107,7 +104,6 @@ export function DataSourceBadge({
   compact?: boolean;
 }) {
   if ((!source || source === "manual") && !hasGrab) return null;
-  const isGrab = source === "grab" || hasGrab;
   const label =
     source === "grab"
       ? "GrabFood"
@@ -118,15 +114,11 @@ export function DataSourceBadge({
           : DATA_SOURCE_LABELS[source!] || source;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border font-medium ${
-        isGrab
-          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-          : "bg-slate-100 border-slate-200 text-slate-700"
-      } ${compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[11px]"}`}
+      className={`inline-flex items-center gap-1 rounded-full border border-ink-100 bg-surface font-medium whitespace-nowrap text-ink-700 ${
+        compact ? "px-2 py-0.5 text-[10.5px]" : "px-2.5 py-0.5 text-[11px]"
+      }`}
     >
-      <Database
-        className={`h-3 w-3 ${isGrab ? "text-[#1b7a56]" : "text-slate-500"}`}
-      />
+      <Database className="h-3 w-3 text-ink-400" aria-hidden="true" />
       {label}
     </span>
   );
@@ -141,11 +133,11 @@ export function PlaceRatingBadge({
 }) {
   if (rating === null || rating === undefined) return null;
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-      <span>{rating.toFixed(1)}</span>
+    <span className="inline-flex items-center gap-1 text-xs text-ink-800">
+      <Star className="h-3.5 w-3.5 fill-kunyit text-kunyit" aria-hidden="true" />
+      <span className="num font-mono">{rating.toFixed(1)}</span>
       {reviewsCount !== null && reviewsCount !== undefined && (
-        <span className="font-normal text-emerald-700/80">
+        <span className="num font-mono text-ink-500">
           ({reviewsCount.toLocaleString("id-ID")})
         </span>
       )}
@@ -156,21 +148,21 @@ export function PlaceRatingBadge({
 export function DataAttribution({ text }: { text?: string | null }) {
   if (!text) return null;
   return (
-    <div className="flex items-start gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2 text-[11px] text-slate-600">
-      <Database className="h-3.5 w-3.5 text-slate-500 shrink-0 mt-0.5" />
-      <p>{text}</p>
-    </div>
+    <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-500">
+      <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
+      <span>{text}</span>
+    </p>
   );
 }
 
 export function MedicalDisclaimer({ text }: { text?: string | null }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl bg-white border border-emerald-100 px-3.5 py-2.5 text-xs text-emerald-800/80">
-      <Info className="h-4 w-4 text-[#1b7a56] shrink-0 mt-0.5" />
-      <p>
+    <p className="flex items-start gap-2 border-t border-ink-100 pt-3 text-xs leading-relaxed text-ink-500">
+      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
+      <span>
         {text ||
           "Informasi gizi dan Medical Guard bukan pengganti saran dokter atau ahli gizi."}
-      </p>
-    </div>
+      </span>
+    </p>
   );
 }

@@ -10,16 +10,20 @@ export const MOOD_LABELS: Record<MoodLevel, string> = {
   5: "Sangat baik",
 };
 
-/** Warna per level: hangat untuk mood rendah, hijau untuk mood baik. `ink` untuk garis wajah (kontras ≥ 4.5 di atas `soft`). */
+/**
+ * Warna per level dari satu keluarga `telang` (biru bunga telang = mood/tenang): makin baik
+ * moodnya, makin jenuh warnanya; ekspresi wajah yang membawa arti. `ink` untuk garis wajah
+ * (kontras ≥ 4.5 di atas `soft` maupun `strong`).
+ */
 export const MOOD_COLORS: Record<
   MoodLevel,
   { soft: string; strong: string; ink: string }
 > = {
-  1: { soft: "#fbe3dc", strong: "#e9a595", ink: "#7a2e1d" },
-  2: { soft: "#fdeed3", strong: "#efc378", ink: "#6b4309" },
-  3: { soft: "#e9eeea", strong: "#b4c3ba", ink: "#33453b" },
-  4: { soft: "#dcf0e5", strong: "#86c7a5", ink: "#14573b" },
-  5: { soft: "#c9ecda", strong: "#3fa57a", ink: "#0f3d2a" },
+  1: { soft: "#eceef2", strong: "#b5bccb", ink: "#1f2c4d" },
+  2: { soft: "#e7ebf3", strong: "#aab8d6", ink: "#1f2c4d" },
+  3: { soft: "#e0e7f4", strong: "#a0b3da", ink: "#1f2c4d" },
+  4: { soft: "#d8e1f2", strong: "#94a9d8", ink: "#1f2c4d" },
+  5: { soft: "#cdd9f0", strong: "#87a0d6", ink: "#1f2c4d" },
 };
 
 interface MoodFaceProps {
@@ -52,7 +56,7 @@ function Features({ level, ink }: { level: MoodLevel; ink: string }) {
           {/* setetes air mata */}
           <path
             d="M33.5 27 Q35.5 30.2 33.5 31.6 Q31.5 30.2 33.5 27 Z"
-            fill="#6fb0d6"
+            fill="#4b6aab"
             stroke="none"
           />
         </g>

@@ -19,7 +19,7 @@ export function CrisisCard({
         <span className="h-9 w-9 shrink-0 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center">
           <HeartHandshake className="h-5 w-5" aria-hidden="true" />
         </span>
-        <p className="text-base font-bold">Kamu tidak sendirian.</p>
+        <p className="text-base font-medium">Kamu tidak sendirian.</p>
       </div>
 
       <p className="mt-3 text-sm leading-relaxed whitespace-pre-line">{reply}</p>
@@ -29,14 +29,14 @@ export function CrisisCard({
           href="https://www.healing119.id"
           target="_blank"
           rel="noopener noreferrer"
-          className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 focus-visible:ring-offset-2"
+          className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 focus-visible:ring-offset-2"
         >
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
           Hubungi Healing119.id
         </a>
         <a
           href="tel:112"
-          className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 focus-visible:ring-offset-2"
+          className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 focus-visible:ring-offset-2"
         >
           <Phone className="h-4 w-4" aria-hidden="true" />
           Telepon 112 (darurat)
@@ -49,7 +49,7 @@ export function CrisisCard({
             <button
               type="button"
               onClick={onBreathe}
-              className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-100/70 hover:bg-amber-100 text-amber-950 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800"
+              className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-100/70 hover:bg-amber-100 text-amber-950 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800"
             >
               <Wind className="h-4 w-4" aria-hidden="true" />
               Ajari napas 1 menit
@@ -59,7 +59,7 @@ export function CrisisCard({
             <button
               type="button"
               onClick={onContinue}
-              className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-100/70 hover:bg-amber-100 text-amber-950 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800"
+              className="press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-100/70 hover:bg-amber-100 text-amber-950 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800"
             >
               <MessageCircleHeart className="h-4 w-4" aria-hidden="true" />
               Aku mau lanjut cerita

@@ -1,23 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarClock,
-  Check,
-  ChefHat,
-  Loader2,
-  Plus,
-  Sparkles,
-  Store,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, ChefHat, Loader2, Plus, Sparkles, Store } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { Card, CardHeader, Receipt, ReceiptLine, ReceiptRule, SlotChip } from "@/components/ds";
 import { MedicalDisclaimer } from "@/components/ui/MedicalBadge";
 import { api, ApiError } from "@/lib/api";
 import { formatDateID, formatRupiah } from "@/lib/format";
 import type { SurvivalMeal, SurvivalPlanResponse } from "@/lib/types";
+
+const FIELD =
+  "w-full rounded-xl border border-ink-200 bg-surface px-3.5 py-2.5 text-sm text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
+const LABEL = "mb-1.5 block text-[13px] font-medium text-ink-900";
 
 export default function TanggalTuaPage() {
   const { location, isAuthenticated, authReady, toast } = useApp();
@@ -116,115 +112,130 @@ export default function TanggalTuaPage() {
 
   return (
     <AppShell
-      title="Mode Tanggal Tua"
-      subtitle="Solver ILP menyusun rencana makan 1–14 hari dari warung sekitar & resep kos tanpa mengorbankan BMR dan Medical Guard."
+      title="Mode tanggal tua"
+      subtitle="Solver ILP menyusun rencana makan 1–14 hari dari warung sekitar dan resep kos tanpa mengorbankan BMR dan Medical Guard."
     >
       <div className="space-y-6">
-        {/* Form Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-            <div>
-              <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-                Sisa Uang Makan (Rp)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-700">
-                  Rp
-                </span>
+        {/* Form */}
+        <Card as="div">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <div>
+                <label htmlFor="tt-budget" className={LABEL}>
+                  Sisa uang makan
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-ink-500">
+                    Rp
+                  </span>
+                  <input
+                    id="tt-budget"
+                    type="number"
+                    required
+                    min={5000}
+                    step={1000}
+                    value={budgetIdr}
+                    onChange={(e) => setBudgetIdr(e.target.value)}
+                    className={`${FIELD} num pl-10 font-mono`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tt-days"
+                  className={`${LABEL} flex items-baseline justify-between gap-2`}
+                >
+                  Jumlah hari
+                  <span className="font-mono text-[11px] font-normal text-ink-500">1–14</span>
+                </label>
                 <input
+                  id="tt-days"
                   type="number"
                   required
-                  min={5000}
-                  step={1000}
-                  value={budgetIdr}
-                  onChange={(e) => setBudgetIdr(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 pl-9 pr-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
+                  min={1}
+                  max={14}
+                  value={daysCount}
+                  onChange={(e) => setDaysCount(e.target.value)}
+                  className={`${FIELD} num font-mono`}
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-                Jumlah Hari (1–14 hari)
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                max={14}
-                value={daysCount}
-                onChange={(e) => setDaysCount(e.target.value)}
-                className="w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
-              />
-            </div>
+              <div>
+                <label htmlFor="tt-radius" className={LABEL}>
+                  Radius warung
+                </label>
+                <select
+                  id="tt-radius"
+                  value={radiusM}
+                  onChange={(e) => setRadiusM(e.target.value)}
+                  className={FIELD}
+                >
+                  <option value="1000">1 km</option>
+                  <option value="2000">2 km (bawaan)</option>
+                  <option value="3000">3 km</option>
+                  <option value="5000">5 km</option>
+                </select>
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-emerald-900 mb-1.5">
-                Radius Warung
-              </label>
-              <select
-                value={radiusM}
-                onChange={(e) => setRadiusM(e.target.value)}
-                className="w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm bg-white text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]"
-              >
-                <option value="1000">1 km</option>
-                <option value="2000">2 km (Default)</option>
-                <option value="3000">3 km</option>
-                <option value="5000">5 km</option>
-              </select>
-            </div>
-
-            <button
-              type="submit"
-              disabled={generating}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {generating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-              Susun Rencana
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              onClick={() => setHasRiceCooker((v) => !v)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                hasRiceCooker
-                  ? "bg-emerald-50 border-[#1b7a56] text-emerald-950"
-                  : "bg-white border-emerald-200 text-emerald-800"
-              }`}
-            >
-              <span
-                className={`h-4 w-4 rounded flex items-center justify-center border ${
-                  hasRiceCooker
-                    ? "bg-[#1b7a56] border-[#1b7a56] text-white"
-                    : "border-emerald-300"
+              <button
+                type="submit"
+                disabled={generating}
+                className={`press flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60 cursor-pointer ${
+                  !plan && !loadingLatest && !generating ? "anim-glow" : ""
                 }`}
               >
-                {hasRiceCooker && <Check className="h-3 w-3" />}
-              </span>
-              Punya Rice Cooker di Kos (aktifkan resep masak hemat)
-            </button>
-          </div>
-        </form>
+                {generating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                Susun rencana
+              </button>
+            </div>
 
-        {/* Error / Infeasible Plan */}
-        {error && (
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 space-y-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-amber-950">
-                  Rencana Belum Bisa Disusun
+            <div className="flex items-start justify-between gap-4 border-t border-ink-100 pt-4">
+              <div className="min-w-0">
+                <p id="tt-rice-label" className="text-[13px] font-medium text-ink-900">
+                  Punya rice cooker di kos
                 </p>
-                <p className="text-sm text-amber-900 mt-0.5">{error}</p>
+                <p id="tt-rice-hint" className="mt-0.5 text-[13px] text-ink-500">
+                  Aktifkan supaya resep masak hemat ikut dihitung.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hasRiceCooker}
+                aria-labelledby="tt-rice-label"
+                aria-describedby="tt-rice-hint"
+                onClick={() => setHasRiceCooker((v) => !v)}
+                className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer ${
+                  hasRiceCooker ? "bg-brand" : "bg-ink-200"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-surface shadow-[0_1px_2px_rgba(24,23,19,0.2)] transition-transform ${
+                    hasRiceCooker ? "translate-x-[22px]" : "translate-x-0.5"
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </form>
+        </Card>
+
+        {/* Error / infeasible plan */}
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <div className="text-[13px] leading-relaxed text-ink-800">
+                <p className="text-sm font-medium text-ink-950">Rencana belum bisa disusun</p>
+                <p className="mt-0.5">{error}</p>
               </div>
             </div>
             {minBudgetNeeded && (
@@ -234,154 +245,143 @@ export default function TanggalTuaPage() {
                   setBudgetIdr(String(minBudgetNeeded));
                   generatePlan(minBudgetNeeded);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#1b7a56] text-white text-xs font-semibold cursor-pointer"
+                className="press shrink-0 rounded-xl border border-ink-200 bg-surface px-3.5 py-2 text-[13px] font-medium text-ink-900 hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
               >
-                Gunakan Budget Minimal ({formatRupiah(minBudgetNeeded)})
+                Pakai budget minimal{" "}
+                <span className="num font-mono">{formatRupiah(minBudgetNeeded)}</span>
               </button>
             )}
           </div>
         )}
 
         {loadingLatest && !plan && (
-          <div className="py-12 flex flex-col items-center gap-2 text-emerald-800">
-            <Loader2 className="h-6 w-6 animate-spin text-[#1b7a56]" />
-            <p className="text-sm">Memuat rencana terakhir...</p>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]" aria-live="polite">
+            <div className="space-y-3">
+              <p className="text-[13px] text-ink-500">Memuat rencana terakhir…</p>
+              <div className="skeleton h-40 w-full" />
+              <div className="skeleton h-40 w-full" />
+            </div>
+            <div className="skeleton h-56 w-full" />
           </div>
         )}
 
-        {/* Plan Result */}
+        {!loadingLatest && !plan && !error && (
+          <p className="text-[13px] text-ink-500">
+            Belum ada rencana. Isi sisa uang dan jumlah hari, lalu tekan Susun rencana.
+          </p>
+        )}
+
+        {/* Plan */}
         {plan && (
-          <div className="space-y-5">
-            {/* Summary Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs">
-                <p className="text-xs text-emerald-700 font-medium flex items-center gap-1">
-                  <Wallet className="h-3.5 w-3.5 text-[#1b7a56]" /> Total Biaya
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <aside className="space-y-4 lg:sticky lg:top-6 lg:order-2">
+              <Receipt title="Nota rencana">
+                <ReceiptLine label="Sisa uang" value={formatRupiah(plan.remaining_budget_idr)} />
+                <ReceiptLine label="Total rencana" value={`-${formatRupiah(plan.total_cost_idr)}`} />
+                <ReceiptRule />
+                <ReceiptLine
+                  label="Sisa setelah rencana"
+                  value={formatRupiah(plan.budget_left_idr)}
+                  strong
+                />
+                <ReceiptLine label="Jumlah hari" value={`${plan.days.length} hari`} />
+                <ReceiptRule />
+                <ReceiptLine
+                  label="Skor gizi min."
+                  value={plan.min_nutrition_score.toFixed(1)}
+                />
+                <p className="pt-1 text-[11px] text-ink-500">
+                  {plan.relaxed ? "Dengan relaksasi batas" : "Target optimal"} · dibuat{" "}
+                  {formatDateID(plan.created_at)} · tersimpan otomatis
                 </p>
-                <p className="text-xl font-bold text-[#1b7a56] mt-1">
-                  {formatRupiah(plan.total_cost_idr)}
-                </p>
-                <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                  dari {formatRupiah(plan.remaining_budget_idr)}
-                </p>
-              </div>
+              </Receipt>
 
-              <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs">
-                <p className="text-xs text-emerald-700 font-medium">
-                  Sisa Uang
-                </p>
-                <p className="text-xl font-bold text-emerald-950 mt-1">
-                  {formatRupiah(plan.budget_left_idr)}
-                </p>
-                <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                  Untuk {plan.days.length} hari
-                </p>
-              </div>
+              {plan.relaxed && plan.notes && plan.notes.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                  <p className="flex items-center gap-2 text-[13px] font-medium text-ink-950">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                    Catatan relaksasi solver
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-800">
+                    {plan.notes.map((n, i) => (
+                      <li key={i}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </aside>
 
-              <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs">
-                <p className="text-xs text-emerald-700 font-medium">
-                  Skor Gizi Minimal
-                </p>
-                <p className="text-xl font-bold text-emerald-950 mt-1">
-                  {plan.min_nutrition_score.toFixed(1)}
-                </p>
-                <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                  {plan.relaxed ? "Dengan relaksasi batas" : "Target optimal"}
-                </p>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs">
-                <p className="text-xs text-emerald-700 font-medium flex items-center gap-1">
-                  <CalendarClock className="h-3.5 w-3.5 text-[#1b7a56]" /> Dibuat
-                </p>
-                <p className="text-sm font-bold text-emerald-950 mt-1.5">
-                  {formatDateID(plan.created_at)}
-                </p>
-                <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                  Tersimpan otomatis
-                </p>
-              </div>
-            </div>
-
-            {plan.relaxed && plan.notes && plan.notes.length > 0 && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1 text-xs text-amber-900">
-                <p className="font-bold">Catatan Relaksasi Solver:</p>
-                {plan.notes.map((n, i) => (
-                  <p key={i}>• {n}</p>
-                ))}
-              </div>
-            )}
-
-            {/* Day-by-Day Cards */}
-            <div className="space-y-4">
-              {plan.days.map((day) => (
-                <div
-                  key={day.day}
-                  className="bg-white rounded-2xl border border-emerald-100 overflow-hidden shadow-xs"
-                >
-                  <div className="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-bold text-emerald-950">
-                      Hari ke-{day.day}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-800">
-                      <span>
-                        <strong>{Math.round(day.total_calories)}</strong> kkal
-                      </span>
-                      <span>
-                        <strong>{day.total_protein_g.toFixed(1)}g</strong>{" "}
-                        protein
-                      </span>
-                      <span className="font-bold text-[#1b7a56]">
-                        {formatRupiah(day.total_cost_idr)}
-                      </span>
+            <Card className="lg:order-1">
+              <CardHeader
+                eyebrow={`${plan.days.length} hari`}
+                title="Rencana per hari"
+                description="Catat tiap menu saat kamu benar-benar memakannya."
+              />
+              <div className="divide-y divide-ink-100 border-t border-ink-100">
+                {plan.days.map((day) => (
+                  <section
+                    key={day.day}
+                    aria-labelledby={`tt-day-${day.day}`}
+                    className="py-4 last:pb-0"
+                  >
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h3
+                        id={`tt-day-${day.day}`}
+                        className="text-[15px] font-medium text-ink-950"
+                      >
+                        Hari ke-{day.day}
+                      </h3>
+                      <p className="num font-mono text-xs text-ink-500">
+                        {Math.round(day.total_calories)} kkal ·{" "}
+                        {day.total_protein_g.toFixed(1)} g protein ·{" "}
+                        <span className="text-ink-950">{formatRupiah(day.total_cost_idr)}</span>
+                      </p>
                     </div>
-                  </div>
 
-                  <div className="divide-y divide-emerald-50">
-                    {day.meals.map((meal, idx) => {
-                      const key = `${day.day}-${meal.slot}-${idx}`;
-                      return (
-                        <div
-                          key={key}
-                          className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#1b7a56] text-white text-[11px] font-bold">
-                                {meal.slot}
-                              </span>
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
-                                {meal.kind === "recipe" ? (
-                                  <>
-                                    <ChefHat className="h-3 w-3" /> Masak Kos
-                                  </>
-                                ) : (
-                                  <>
-                                    <Store className="h-3 w-3" /> Warung
-                                  </>
-                                )}
-                              </span>
+                    <ul className="space-y-1">
+                      {day.meals.map((meal, idx) => {
+                        const key = `${day.day}-${meal.slot}-${idx}`;
+                        return (
+                          <li
+                            key={key}
+                            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto_auto] sm:gap-x-4 sm:px-2 sm:py-2 sm:hover:bg-paper"
+                          >
+                            <div className="order-1">
+                              <SlotChip slot={meal.slot} />
                             </div>
-                            <p className="font-bold text-emerald-950 text-sm">
-                              {meal.title}
-                            </p>
-                            <p className="text-xs text-emerald-700">
-                              {Math.round(meal.nutrition.calories)} kkal · P{" "}
-                              {meal.nutrition.protein_g.toFixed(1)}g · K{" "}
-                              {meal.nutrition.carbs_g.toFixed(1)}g · L{" "}
-                              {meal.nutrition.fat_g.toFixed(1)}g
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-3">
-                            <span className="font-bold text-[#1b7a56] text-sm">
+                            <div className="order-3 min-w-0 sm:order-2">
+                              <p className="text-sm text-ink-950">{meal.title}</p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px] text-ink-500">
+                                <span className="inline-flex items-center gap-1 text-xs">
+                                  {meal.kind === "recipe" ? (
+                                    <>
+                                      <ChefHat className="h-3 w-3" aria-hidden="true" /> Masak kos
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Store className="h-3 w-3" aria-hidden="true" /> Warung
+                                    </>
+                                  )}
+                                </span>
+                                <span className="num whitespace-nowrap font-mono">
+                                  {Math.round(meal.nutrition.calories)} kkal
+                                </span>
+                                <span className="num whitespace-nowrap font-mono">
+                                  P {meal.nutrition.protein_g.toFixed(1)} · K{" "}
+                                  {meal.nutrition.carbs_g.toFixed(1)} · L{" "}
+                                  {meal.nutrition.fat_g.toFixed(1)} g
+                                </span>
+                              </p>
+                            </div>
+                            <span className="num order-2 text-right font-mono text-sm text-ink-950 sm:order-3">
                               {formatRupiah(meal.price_idr)}
                             </span>
                             <button
                               type="button"
                               disabled={loggingKey === key}
                               onClick={() => handleLogSurvivalMeal(meal, key)}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-[#1b7a56] hover:text-white text-[#1b7a56] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                              aria-label={`Catat ${meal.title}`}
+                              className="press order-4 inline-flex items-center gap-1 self-end rounded-xl border border-ink-200 px-3 py-1.5 text-xs font-medium text-ink-900 hover:border-brand hover:bg-brand-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 cursor-pointer sm:self-center"
                             >
                               {loggingKey === key ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -390,16 +390,18 @@ export default function TanggalTuaPage() {
                               )}
                               Catat
                             </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </Card>
 
-            <MedicalDisclaimer text={plan.disclaimer} />
+            <div className="lg:order-3 lg:col-span-2">
+              <MedicalDisclaimer text={plan.disclaimer} />
+            </div>
           </div>
         )}
       </div>

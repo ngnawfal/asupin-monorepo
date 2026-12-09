@@ -128,41 +128,41 @@ export function BreathingExercise({
   const remainingTotal = Math.max(0, durationSec - elapsed);
 
   return (
-    <div className="relative bg-white rounded-2xl border border-emerald-100 shadow-xs p-5 sm:p-6 flex flex-col items-center text-center">
+    <div className="relative bg-white rounded-2xl border border-ink-100 shadow-xs p-5 sm:p-6 flex flex-col items-center text-center">
       {onClose && (
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup latihan napas"
-          className="absolute top-3 right-3 p-2 rounded-lg text-emerald-800 hover:bg-emerald-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+          className="absolute top-3 right-3 p-2 rounded-lg text-ink-800 hover:bg-ink-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <X className="h-5 w-5" />
         </button>
       )}
 
-      <h2 className="text-base font-bold text-emerald-950">
+      <h2 className="text-base font-medium text-ink-950">
         Napas 4-4-6, {durationSec} detik
       </h2>
-      <p className="text-xs text-emerald-800/75 mt-0.5 max-w-xs">
+      <p className="text-xs text-ink-800/75 mt-0.5 max-w-xs">
         Tarik napas 4 detik, tahan 4 detik, hembuskan pelan 6 detik.
       </p>
 
       {reducedMotion ? (
         <div className="w-full max-w-xs mt-6">
-          <div className="rounded-2xl bg-[#e6f5ee] border border-emerald-200 px-4 py-6">
+          <div className="rounded-2xl bg-brand-soft border border-ink-200 px-4 py-6">
             <p
               aria-live="polite"
-              className="text-2xl font-bold text-emerald-950"
+              className="text-2xl font-medium text-ink-950"
             >
               {centerWord}
             </p>
             {(active || status === "paused") && (
-              <p aria-hidden="true" className="mt-1 text-4xl font-bold tabular-nums text-[#1b7a56]">
+              <p aria-hidden="true" className="mt-1 text-4xl font-medium tabular-nums text-brand">
                 {countdown}
               </p>
             )}
             <div
-              className="mt-4 h-3 rounded-full bg-white border border-emerald-200 overflow-hidden"
+              className="mt-4 h-3 rounded-full bg-white border border-ink-200 overflow-hidden"
               role="progressbar"
               aria-label="Kemajuan fase napas"
               aria-valuemin={0}
@@ -172,7 +172,7 @@ export function BreathingExercise({
               }
             >
               <div
-                className="h-full bg-[#1b7a56]"
+                className="h-full bg-brand"
                 style={{
                   width: `${
                     active || status === "paused" ? phaseFill * 100 : 0
@@ -212,7 +212,7 @@ export function BreathingExercise({
           </svg>
           <div
             aria-hidden="true"
-            className="absolute inset-6 rounded-full bg-emerald-100/70"
+            className="absolute inset-6 rounded-full bg-ink-100/70"
             style={{
               transform: `scale(${scale})`,
               transitionProperty: "transform",
@@ -223,7 +223,7 @@ export function BreathingExercise({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-10 rounded-full bg-[#e6f5ee] border-2 border-emerald-300 shadow-inner"
+            className="absolute inset-10 rounded-full bg-brand-soft border-2 border-ink-300 shadow-inner"
             style={{
               transform: `scale(${scale})`,
               transitionProperty: "transform",
@@ -235,14 +235,14 @@ export function BreathingExercise({
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <p
               aria-live="polite"
-              className="text-xl font-bold text-emerald-950"
+              className="text-xl font-medium text-ink-950"
             >
               {centerWord}
             </p>
             {(active || status === "paused") && (
               <p
                 aria-hidden="true"
-                className="text-3xl font-bold tabular-nums text-[#1b7a56] leading-tight"
+                className="text-3xl font-medium tabular-nums text-brand leading-tight"
               >
                 {countdown}
               </p>
@@ -253,12 +253,12 @@ export function BreathingExercise({
 
       {status === "done" ? (
         <div role="status" className="mt-5">
-          <p className="text-sm font-semibold text-emerald-950">
+          <p className="text-sm font-medium text-ink-950">
             Selesai. Rasakan napasmu sebentar.
           </p>
         </div>
       ) : (
-        <p className="mt-4 text-xs text-emerald-800/75 tabular-nums">
+        <p className="mt-4 text-xs text-ink-800/75 tabular-nums">
           {status === "idle"
             ? `Total ${durationSec} detik`
             : `Sisa ${remainingTotal} detik`}
@@ -267,7 +267,7 @@ export function BreathingExercise({
 
       {reducedMotion && status !== "idle" && (
         <div
-          className="w-full max-w-xs mt-2 h-1.5 rounded-full bg-emerald-100 overflow-hidden"
+          className="w-full max-w-xs mt-2 h-1.5 rounded-full bg-ink-100 overflow-hidden"
           role="progressbar"
           aria-label="Kemajuan total latihan"
           aria-valuemin={0}
@@ -275,7 +275,7 @@ export function BreathingExercise({
           aria-valuenow={Math.round(totalProgress * 100)}
         >
           <div
-            className="h-full bg-emerald-700"
+            className="h-full bg-ink-700"
             style={{ width: `${totalProgress * 100}%` }}
           />
         </div>
@@ -286,7 +286,7 @@ export function BreathingExercise({
           <button
             type="button"
             onClick={start}
-            className="press anim-glow inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
+            className="press anim-glow inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <Play className="h-4 w-4" />
             Mulai
@@ -296,7 +296,7 @@ export function BreathingExercise({
           <button
             type="button"
             onClick={() => setStatus("paused")}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
+            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <Pause className="h-4 w-4" />
             Jeda
@@ -306,7 +306,7 @@ export function BreathingExercise({
           <button
             type="button"
             onClick={() => setStatus("running")}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
+            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <Play className="h-4 w-4" />
             Lanjut
@@ -316,7 +316,7 @@ export function BreathingExercise({
           <button
             type="button"
             onClick={stop}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-900 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56]"
+            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-ink-200 bg-white hover:bg-ink-50 text-ink-900 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <Square className="h-4 w-4" />
             Berhenti
@@ -326,7 +326,7 @@ export function BreathingExercise({
           <button
             type="button"
             onClick={start}
-            className="press inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b7a56] focus-visible:ring-offset-2"
+            className="press inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <RotateCcw className="h-4 w-4" />
             Ulangi
@@ -389,7 +389,7 @@ export function BreathingModal({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-emerald-950/50 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-ink-950/50 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={onClose}
       />

@@ -197,57 +197,57 @@ export default function ProfilPage() {
       <div className="space-y-6">
         {/* Calculated Targets Card */}
         {profile && (
-          <div className="bg-gradient-to-br from-[#1b7a56] to-[#135c40] text-white rounded-3xl p-6 shadow-xs">
+          <div className="bg-gradient-to-br from-brand to-[#135c40] text-white rounded-3xl p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <Flame className="h-5 w-5 text-emerald-200" />
+                <h2 className="text-lg font-medium flex items-center gap-2">
+                  <Flame className="h-5 w-5 text-ink-200" />
                   Target Gizi Otomatis (Mifflin-St Jeor)
                 </h2>
-                <p className="text-xs text-emerald-100/85 mt-0.5">
+                <p className="text-xs text-ink-100/85 mt-0.5">
                   Usia {profile.body.age} th ·{" "}
                   {GOAL_LABELS[profile.goal] || profile.goal}
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">
+              <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-medium">
                 {profile.email}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-emerald-100">BMR</p>
-                <p className="text-base font-bold mt-0.5">
+                <p className="text-[11px] text-ink-100">BMR</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.bmr_kcal} kkal
                 </p>
               </div>
               <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-emerald-100">TDEE</p>
-                <p className="text-base font-bold mt-0.5">
+                <p className="text-[11px] text-ink-100">TDEE</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.tdee_kcal} kkal
                 </p>
               </div>
-              <div className="rounded-2xl bg-white text-[#1b7a56] p-3">
-                <p className="text-[11px] font-semibold">Target Harian</p>
-                <p className="text-base font-bold mt-0.5">
+              <div className="rounded-2xl bg-white text-brand p-3">
+                <p className="text-[11px] font-medium">Target Harian</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.target_kcal} kkal
                 </p>
               </div>
               <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-emerald-100">Protein</p>
-                <p className="text-base font-bold mt-0.5">
+                <p className="text-[11px] text-ink-100">Protein</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.target_macros.protein_g} g
                 </p>
               </div>
               <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-emerald-100">Karbo</p>
-                <p className="text-base font-bold mt-0.5">
+                <p className="text-[11px] text-ink-100">Karbo</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.target_macros.carbs_g} g
                 </p>
               </div>
               <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-emerald-100">Lemak</p>
-                <p className="text-base font-bold mt-0.5">
+                <p className="text-[11px] text-ink-100">Lemak</p>
+                <p className="text-base font-medium mt-0.5">
                   {profile.nutrition_targets.target_macros.fat_g} g
                 </p>
               </div>
@@ -259,16 +259,16 @@ export default function ProfilPage() {
           {/* Profile Edit Form */}
           <form
             onSubmit={handleSaveProfile}
-            className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4"
+            className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4"
           >
-            <h3 className="font-bold text-emerald-950 flex items-center gap-2 border-b border-emerald-100 pb-3">
-              <User className="h-4 w-4 text-[#1b7a56]" />
+            <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
+              <User className="h-4 w-4 text-brand" />
               Data Profil & Budget
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Nama
                 </label>
                 <input
@@ -276,12 +276,12 @@ export default function ProfilPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Tinggi (cm)
                 </label>
                 <input
@@ -289,12 +289,12 @@ export default function ProfilPage() {
                   step="0.5"
                   value={heightCm}
                   onChange={(e) => setHeightCm(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Berat (kg)
                 </label>
                 <input
@@ -302,24 +302,24 @@ export default function ProfilPage() {
                   step="0.5"
                   value={weightKg}
                   onChange={(e) => setWeightKg(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Tanggal Lahir
                 </label>
                 <input
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Budget Harian (Rp)
                 </label>
                 <input
@@ -328,18 +328,18 @@ export default function ProfilPage() {
                   min={3000}
                   value={dailyBudget}
                   onChange={(e) => setDailyBudget(e.target.value)}
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Tujuan Gizi
                 </label>
                 <select
                   value={goal}
                   onChange={(e) => setGoal(e.target.value as Goal)}
-                  className="w-full rounded-xl border border-emerald-200 px-3 py-2 text-sm bg-white"
+                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm bg-white"
                 >
                   <option value="cutting">Cutting (−300 kkal)</option>
                   <option value="maintain">Maintain (Tetap)</option>
@@ -348,7 +348,7 @@ export default function ProfilPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Aktivitas
                 </label>
                 <select
@@ -356,7 +356,7 @@ export default function ProfilPage() {
                   onChange={(e) =>
                     setActivityLevel(e.target.value as ActivityLevel)
                   }
-                  className="w-full rounded-xl border border-emerald-200 px-3 py-2 text-sm bg-white"
+                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm bg-white"
                 >
                   <option value="sedentary">Sedentary (1.2)</option>
                   <option value="light">Ringan (1.375)</option>
@@ -367,7 +367,7 @@ export default function ProfilPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                <label className="block text-xs font-medium text-ink-900 mb-1">
                   Catatan Kondisi Lainnya
                 </label>
                 <input
@@ -375,17 +375,17 @@ export default function ProfilPage() {
                   value={otherNote}
                   onChange={(e) => setOtherNote(e.target.value)}
                   placeholder="Disimpan sebagai catatan pribadi"
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
                 />
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-emerald-800 cursor-pointer pt-1">
+            <label className="flex items-start gap-2.5 text-xs text-ink-800 cursor-pointer pt-1">
               <input
                 type="checkbox"
                 checked={consentTraining}
                 onChange={(e) => setConsentTraining(e.target.checked)}
-                className="mt-0.5 accent-[#1b7a56]"
+                className="mt-0.5 accent-brand"
               />
               <span>
                 Izinkan foto food-scan dipakai untuk pelatihan model (opsional;
@@ -396,7 +396,7 @@ export default function ProfilPage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="w-full py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {savingProfile ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -410,14 +410,14 @@ export default function ProfilPage() {
           {/* Medical Guard & Reminders */}
           <div className="space-y-6">
             {/* Medical Guard */}
-            <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4">
-              <h3 className="font-bold text-emerald-950 flex items-center gap-2 border-b border-emerald-100 pb-3">
-                <ShieldCheck className="h-4 w-4 text-[#1b7a56]" />
+            <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
+              <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
+                <ShieldCheck className="h-4 w-4 text-brand" />
                 Medical Guard (Penyakit & Alergi)
               </h3>
 
               <div>
-                <p className="text-xs font-semibold text-emerald-900 mb-2">
+                <p className="text-xs font-medium text-ink-900 mb-2">
                   Riwayat Penyakit
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -438,10 +438,10 @@ export default function ProfilPage() {
                         onClick={() =>
                           setMedicalConditions((p) => toggleList(p, mc.code))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1 cursor-pointer ${
                           active
-                            ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                            : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                            ? "bg-brand text-white border-brand"
+                            : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
                         }`}
                       >
                         {active && <Check className="h-3 w-3" />}
@@ -453,7 +453,7 @@ export default function ProfilPage() {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-emerald-900 mb-2">
+                <p className="text-xs font-medium text-ink-900 mb-2">
                   Alergi (Selalu Dikecualikan)
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -473,10 +473,10 @@ export default function ProfilPage() {
                         onClick={() =>
                           setAllergies((p) => toggleList(p, al.code))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1 cursor-pointer ${
                           active
                             ? "bg-red-600 text-white border-red-600"
-                            : "bg-white text-emerald-900 border-emerald-200 hover:bg-red-50"
+                            : "bg-white text-ink-900 border-ink-200 hover:bg-red-50"
                         }`}
                       >
                         {active && <Check className="h-3 w-3" />}
@@ -488,15 +488,15 @@ export default function ProfilPage() {
               </div>
 
               {profile && profile.medical_guard_rules.length > 0 && (
-                <div className="rounded-xl bg-[#f4faf7] border border-emerald-100 p-3">
-                  <p className="text-[11px] font-bold text-emerald-800 mb-1.5">
+                <div className="rounded-xl bg-paper border border-ink-100 p-3">
+                  <p className="text-[11px] font-medium text-ink-800 mb-1.5">
                     Aturan Aktif Saat Ini:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {profile.medical_guard_rules.map((r) => (
                       <span
                         key={r}
-                        className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[11px] font-medium text-emerald-900"
+                        className="px-2 py-0.5 rounded-full bg-white border border-ink-200 text-[11px] font-medium text-ink-900"
                       >
                         {RULE_KEY_LABELS[r] || r}
                       </span>
@@ -509,7 +509,7 @@ export default function ProfilPage() {
                 type="button"
                 disabled={savingMedical}
                 onClick={handleSaveMedical}
-                className="w-full py-2.5 rounded-xl bg-[#1b7a56] hover:bg-[#146345] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {savingMedical ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -521,9 +521,9 @@ export default function ProfilPage() {
             </div>
 
             {/* Reminders */}
-            <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4">
-              <h3 className="font-bold text-emerald-950 flex items-center gap-2 border-b border-emerald-100 pb-3">
-                <Bell className="h-4 w-4 text-[#1b7a56]" />
+            <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
+              <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
+                <Bell className="h-4 w-4 text-brand" />
                 Pengingat Makan
               </h3>
 
@@ -533,9 +533,9 @@ export default function ProfilPage() {
                 {reminders.map((rem, idx) => (
                   <div
                     key={rem.slot}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[#f4faf7] border border-emerald-100 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-paper border border-ink-100 px-3.5 py-2.5"
                   >
-                    <label className="flex items-center gap-2.5 text-sm font-semibold text-emerald-950 cursor-pointer">
+                    <label className="flex items-center gap-2.5 text-sm font-medium text-ink-950 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={rem.enabled}
@@ -548,7 +548,7 @@ export default function ProfilPage() {
                             )
                           )
                         }
-                        className="accent-[#1b7a56] h-4 w-4"
+                        className="accent-brand h-4 w-4"
                       />
                       <span>Makan {rem.slot}</span>
                     </label>
@@ -564,7 +564,7 @@ export default function ProfilPage() {
                           )
                         )
                       }
-                      className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-950"
+                      className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-950"
                     />
                   </div>
                 ))}
@@ -574,7 +574,7 @@ export default function ProfilPage() {
                 type="button"
                 disabled={savingReminders}
                 onClick={handleSaveReminders}
-                className="w-full py-2.5 rounded-xl border border-[#1b7a56] text-[#1b7a56] hover:bg-emerald-50 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl border border-brand text-brand hover:bg-ink-50 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {savingReminders ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -590,10 +590,10 @@ export default function ProfilPage() {
         {/* Account Actions */}
         <div className="bg-white rounded-2xl border border-red-100 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h3 className="font-bold text-emerald-950 text-sm">
+            <h3 className="font-medium text-ink-950 text-sm">
               Keamanan & Privasi Akun
             </h3>
-            <p className="text-xs text-emerald-800/75 mt-0.5">
+            <p className="text-xs text-ink-800/75 mt-0.5">
               Keluar dari sesi saat ini atau hapus permanen akun beserta seluruh
               catatan makan dan data kesehatanmu.
             </p>
@@ -602,7 +602,7 @@ export default function ProfilPage() {
             <button
               type="button"
               onClick={logout}
-              className="px-4 py-2 rounded-xl border border-emerald-200 hover:bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-ink-200 hover:bg-ink-50 text-ink-900 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               Keluar
@@ -610,7 +610,7 @@ export default function ProfilPage() {
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(true)}
-              className="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
               Hapus Akun
@@ -623,7 +623,7 @@ export default function ProfilPage() {
       {confirmDeleteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-emerald-950/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-ink-950/50 backdrop-blur-[2px]"
             onClick={() => setConfirmDeleteOpen(false)}
           />
           <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-red-200 p-6 space-y-4">
@@ -632,10 +632,10 @@ export default function ProfilPage() {
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-emerald-950">
+                <h3 className="font-medium text-ink-950">
                   Hapus Akun Permanen?
                 </h3>
-                <p className="text-xs text-emerald-800/80 mt-1 leading-relaxed">
+                <p className="text-xs text-ink-800/80 mt-1 leading-relaxed">
                   Seluruh data profil, riwayat medis, catatan makan, rencana
                   Mode Tanggal Tua, dan foto scan akan dihapus permanen dan
                   tidak bisa dibatalkan.
@@ -646,7 +646,7 @@ export default function ProfilPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-emerald-200 text-xs font-semibold text-emerald-900 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-900 cursor-pointer"
               >
                 Batal
               </button>
@@ -654,7 +654,7 @@ export default function ProfilPage() {
                 type="button"
                 disabled={deletingAccount}
                 onClick={handleDeleteAccount}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 {deletingAccount && (
                   <Loader2 className="h-4 w-4 animate-spin" />
