@@ -8,6 +8,10 @@ import type {
   ApiErrorResponse,
   ApiSuccessResponse,
   AuthResponse,
+  MoodCheckin,
+  MoodCheckinsResponse,
+  TestPushResponse,
+  VapidKeyResponse,
   AuthUser,
   DashboardSummary,
   EducationTip,
@@ -564,4 +568,29 @@ export const api = {
 
   grabShortcuts: (lat: number, lng: number) =>
     request<GrabShortcutsData>("/grab/shortcuts", { query: { lat, lng } }),
+
+  // Akses tamu (akun sementara 24 jam dengan profil contoh: maag/GERD + alergi kacang)
+  guestLogin: () =>
+    request<AuthResponse>("/auth/guest", { method: "POST", auth: false }),
+
+  // Digital wellbeing
+  createMood: (payload: { mood: number; stress?: number; note?: string }) =>
+    request<MoodCheckin>("/wellbeing/mood", { method: "POST", body: payload }),
+
+  getMoods: (days = 14) =>
+    request<MoodCheckinsResponse>("/wellbeing/mood", { query: { days } }),
+
+  deleteMood: (id: string) =>
+    request<void>(`/wellbeing/mood/${id}`, { method: "DELETE" }),
+
+  // Web Push (pengingat makan)
+  getVapidKey: () => request<VapidKeyResponse>("/push/vapid-key"),
+
+  pushSubscribe: (subscription: PushSubscriptionJSON) =>
+    request<void>("/push/subscribe", { method: "POST", body: subscription }),
+
+  pushUnsubscribe: (endpoint: string) =>
+    request<void>("/push/subscribe", { method: "DELETE", body: { endpoint } }),
+
+  pushTest: () => request<TestPushResponse>("/push/test", { method: "POST" }),
 };

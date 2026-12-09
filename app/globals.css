@@ -42,3 +42,94 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #84bfa1;
 }
+
+/* ---- Motion (short, purposeful; every effect has a reduced-motion fallback below) ---------- */
+
+@keyframes asupin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes asupin-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes asupin-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes asupin-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(27, 122, 86, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(27, 122, 86, 0);
+  }
+}
+
+/* Entrance: add `anim-rise` and optionally style={{ "--d": "80ms" }} for stagger. */
+.anim-rise {
+  animation: asupin-rise 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Feedback when a choice is selected. */
+.anim-pop {
+  animation: asupin-pop 0.32s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+/* Soft pulse that draws the eye to the one primary action on a screen. */
+.anim-glow {
+  animation: asupin-glow 2.4s ease-in-out infinite;
+}
+
+/* Loading placeholder: use instead of a lone spinner so the layout does not jump. */
+.skeleton {
+  background: linear-gradient(90deg, #e3f1ea 25%, #f1f9f5 50%, #e3f1ea 75%);
+  background-size: 200% 100%;
+  animation: asupin-shimmer 1.4s linear infinite;
+  border-radius: 0.75rem;
+}
+
+.press {
+  transition: transform 0.15s cubic-bezier(0.19, 1, 0.22, 1);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise,
+  .anim-pop,
+  .anim-glow,
+  .skeleton {
+    animation: none;
+  }
+  .press:active {
+    transform: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

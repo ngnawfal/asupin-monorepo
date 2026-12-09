@@ -425,6 +425,8 @@ export interface AiChatResponse {
   empty_reason: ChatEmptyReason | null;
   candidates_count: number;
   has_location: boolean;
+  /** true: pesan menunjukkan tanda krisis. Balasan tetap dari server (tanpa AI); tampilkan CrisisCard. */
+  crisis?: boolean;
   disclaimer: string;
 }
 
@@ -505,6 +507,56 @@ export interface WeeklyReportResponse {
   consistency_score: number;
   logged_days: number;
   advice: string[];
+  wellbeing: Wellbeing;
+}
+
+// ---- Digital wellbeing ----------------------------------------------------------------------
+
+export type WellbeingLevel = "seimbang" | "cukup" | "perlu_perhatian";
+
+export interface Wellbeing {
+  /** 0-100; null bila minggu ini belum ada catatan makan atau mood. */
+  score: number | null;
+  level: WellbeingLevel | null;
+  components: {
+    regularity: number;
+    nutrition: number;
+    budget: number;
+    /** null tanpa check-in mood. */
+    mood: number | null;
+  };
+  mood_logged_days: number;
+  avg_mood: number | null;
+  avg_stress: number | null;
+  /** Maks 3 pengamatan, berupa kecenderungan, bukan sebab. */
+  insights: string[];
+}
+
+export interface MoodCheckin {
+  id: string;
+  date: string;
+  /** 1 (sangat buruk) - 5 (sangat baik) */
+  mood: number;
+  /** 1 (tenang) - 5 (sangat stres) */
+  stress: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface MoodCheckinsResponse {
+  checkins: MoodCheckin[];
+  avg_mood: number | null;
+  checked_in_today: boolean;
+}
+
+// ---- Web Push --------------------------------------------------------------------------------
+
+export interface VapidKeyResponse {
+  public_key: string;
+}
+
+export interface TestPushResponse {
+  sent: number;
 }
 
 // ---- GrabFood (katalog live dari Grab, bukan data gizi terverifikasi) -------------------------
