@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BellRing, Loader2, Send, Smartphone } from "lucide-react";
+import { AlertCircle, BellRing, Check, Info, Loader2, Send, Smartphone } from "lucide-react";
+import { Button } from "@/components/ds";
 import { api, ApiError } from "@/lib/api";
 
 type Support = "checking" | "unsupported" | "supported";
@@ -203,20 +204,18 @@ export function PushToggle({ className = "" }: { className?: string }) {
           : null;
 
   return (
-    <div
-      className={`rounded-xl border border-ink-100 bg-paper p-3.5 space-y-2.5 ${className}`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 shrink-0 rounded-xl bg-white border border-ink-100 text-brand flex items-center justify-center">
-            <BellRing className="h-4 w-4" />
-          </div>
-          <span
-            id="push-toggle-label"
-            className="text-sm font-medium text-ink-950"
-          >
+    <div className={`rounded-2xl bg-ink-50 p-4 ${className}`}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand shadow-[0_4px_12px_-6px_rgba(15,42,29,0.3)]">
+          <BellRing className="h-[18px] w-[18px]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p id="push-toggle-label" className="text-sm font-semibold text-ink-950">
             Notifikasi pengingat makan
-          </span>
+          </p>
+          <p className="text-[12px] text-ink-500">
+            {enabled ? "Aktif di perangkat ini" : "Kirim pengingat ke perangkat ini"}
+          </p>
         </div>
         <button
           type="button"
@@ -225,19 +224,17 @@ export function PushToggle({ className = "" }: { className?: string }) {
           aria-labelledby="push-toggle-label"
           disabled={switchDisabled}
           onClick={enabled ? disable : enable}
-          className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
-            enabled
-              ? "bg-brand border-brand"
-              : "bg-ink-100 border-ink-200"
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink-50 ${
+            enabled ? "bg-brand" : "bg-ink-200"
           }`}
         >
           <span
-            className={`absolute top-0.5 left-0.5 h-5.5 w-5.5 rounded-full bg-white shadow-sm flex items-center justify-center transition-transform motion-reduce:transition-none ${
+            className={`absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${
               enabled ? "translate-x-5" : "translate-x-0"
             }`}
           >
             {busy && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-brand" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-brand motion-reduce:animate-none" aria-hidden="true" />
             )}
           </span>
           <span className="sr-only">{enabled ? "Aktif" : "Mati"}</span>
@@ -245,47 +242,41 @@ export function PushToggle({ className = "" }: { className?: string }) {
       </div>
 
       {statusText && (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+        <p className="mt-3 flex items-start gap-2 rounded-2xl bg-coral-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-800">
+          <AlertCircle className="mt-px h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
           {statusText}
         </p>
       )}
 
       {enabled && !serverOff && (
-        <button
-          type="button"
-          onClick={sendTest}
-          disabled={testing}
-          className="press px-3.5 py-2 rounded-xl bg-white border border-ink-200 hover:bg-ink-50 text-xs font-medium text-ink-900 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
+        <Button variant="secondary" size="sm" onClick={sendTest} disabled={testing} className="mt-3">
           {testing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           Kirim tes
-        </button>
+        </Button>
       )}
 
       <div aria-live="polite" role="status">
         {notice && (
-          <p
-            className={`text-xs ${
-              notice.tone === "error"
-                ? "text-red-700"
-                : notice.tone === "success"
-                  ? "text-ink-800 font-medium"
-                  : "text-ink-800/80"
-            }`}
-          >
-            {notice.text}
+          <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-ink-700">
+            {notice.tone === "error" ? (
+              <AlertCircle className="mt-px h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+            ) : notice.tone === "success" ? (
+              <Check className="mt-px h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+            ) : (
+              <Info className="mt-px h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+            )}
+            <span className={notice.tone === "success" ? "font-medium text-ink-900" : ""}>{notice.text}</span>
           </p>
         )}
       </div>
 
-      <p className="text-[11px] text-ink-800/70 flex items-start gap-1.5">
-        <Smartphone className="h-3.5 w-3.5 shrink-0 mt-px" />
-        Di iPhone/iPad, pasang Asupin ke layar utama dulu agar notifikasi bisa
-        masuk.
+      <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-500">
+        <Smartphone className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Di iPhone/iPad, pasang Asupin ke layar utama dulu agar notifikasi bisa masuk.
       </p>
     </div>
   );

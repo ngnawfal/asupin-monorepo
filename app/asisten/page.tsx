@@ -4,22 +4,26 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  Bot,
   Brain,
   Camera,
   Check,
   ExternalLink,
   FileText,
+  Info,
   Loader2,
+  MessageCircle,
   Plus,
+  ScanLine,
   Send,
   Sparkles,
   Trash2,
   Upload,
+  Wind,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { Button, Card, CardHeader, IconButton, Segmented, buttonClass } from "@/components/ds";
 import {
   DataSourceBadge,
   EstimateBadge,
@@ -57,6 +61,54 @@ interface ChatTurn {
   role: "user" | "assistant";
   text: string;
   response?: AiChatResponse;
+  /** ISO time the message was sent (history has it; new turns use the client clock). */
+  at?: string;
+}
+
+type AsistenTab = "chat" | "text" | "scan";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+
+/** Pill chip for quick prompts and suggested replies. */
+const REPLY_CHIP = `press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface px-4 py-2 text-left text-[13px] font-medium text-ink-800 ring-1 ring-ink-200 transition-colors hover:bg-mint-soft hover:ring-brand cursor-pointer ${FOCUS}`;
+
+/** Pill number field (prices, grams). */
+const NUM_INPUT =
+  "num h-10 rounded-full bg-white px-3.5 text-[13px] font-medium text-ink-950 ring-1 ring-ink-200 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand";
+
+const AVATAR = (
+  <span
+    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest text-lime"
+    aria-hidden="true"
+  >
+    <Sparkles className="h-4 w-4" />
+  </span>
+);
+
+function formatTime(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+
+function memoryFacts(memory: AiUserMemoryResponse) {
+  const facts: { label: string; value: string; wide?: boolean }[] = [];
+  if (memory.summary) facts.push({ label: "Ringkasan", value: memory.summary, wide: true });
+  if (memory.preferred_name) facts.push({ label: "Panggilan", value: memory.preferred_name });
+  if (memory.communication_tone) facts.push({ label: "Gaya bicara", value: memory.communication_tone });
+  if (memory.personality_notes)
+    facts.push({ label: "Karakter", value: memory.personality_notes, wide: true });
+  if (memory.emotional_context)
+    facts.push({ label: "Suasana hati terbaru", value: memory.emotional_context, wide: true });
+  if (memory.food_preferences.length > 0)
+    facts.push({ label: "Disukai", value: memory.food_preferences.join(", ") });
+  if (memory.food_dislikes.length > 0)
+    facts.push({ label: "Dihindari", value: memory.food_dislikes.join(", ") });
+  if (memory.lifestyle_notes.length > 0)
+    facts.push({ label: "Kebiasaan & rutinitas", value: memory.lifestyle_notes.join(" · "), wide: true });
+  return facts;
 }
 
 const BREATHE_REPLY = "ajari napas 1 menit";
@@ -74,6 +126,8 @@ function stripAppendedLinks(text: string, hasCards: boolean): string {
   return text;
 }
 
+const BOLD_REGEX = /\*\*(.+?)\*\*/g;
+
 function renderChatText(text: string, isUser: boolean) {
   const parts = text.split(URL_REGEX);
   return parts.map((part, idx) => {
@@ -86,7 +140,7 @@ function renderChatText(text: string, isUser: boolean) {
           rel="noopener noreferrer"
           className={`underline break-all font-medium ${
             isUser
-              ? "text-ink-100 hover:text-white"
+              ? "text-white decoration-white/60 hover:decoration-white"
               : "text-brand hover:text-brand-deep"
           }`}
         >
@@ -94,7 +148,20 @@ function renderChatText(text: string, isUser: boolean) {
         </a>
       );
     }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
+    // The model sometimes answers with **bold** markdown; show it as emphasis, not asterisks.
+    return (
+      <React.Fragment key={idx}>
+        {part.split(BOLD_REGEX).map((chunk, j) =>
+          j % 2 === 1 ? (
+            <strong key={j} className="font-semibold">
+              {chunk}
+            </strong>
+          ) : (
+            chunk
+          )
+        )}
+      </React.Fragment>
+    );
   });
 }
 
@@ -133,7 +200,7 @@ function AsistenContent() {
     | null;
 
   const { isAuthenticated, authReady, getFreshLocation, toast } = useApp();
-  const [tab, setTab] = useState<"chat" | "text" | "scan">(
+  const [tab, setTab] = useState<AsistenTab>(
     initialTab === "text" || initialTab === "scan" ? initialTab : "chat"
   );
 
@@ -186,6 +253,7 @@ function AsistenContent() {
               role: m.role,
               text: m.text,
               response: m.response ?? undefined,
+              at: m.created_at,
             }))
           );
         }
@@ -273,7 +341,10 @@ function AsistenContent() {
     if (!msg) return;
     setChatInput("");
     setChatError(null);
-    setChatTurns((prev) => [...prev, { role: "user", text: msg }]);
+    setChatTurns((prev) => [
+      ...prev,
+      { role: "user", text: msg, at: new Date().toISOString() },
+    ]);
     setChatLoading(true);
     try {
       const activeLoc = await getFreshLocation();
@@ -285,7 +356,12 @@ function AsistenContent() {
       });
       setChatTurns((prev) => [
         ...prev,
-        { role: "assistant", text: res.reply, response: res },
+        {
+          role: "assistant",
+          text: res.reply,
+          response: res,
+          at: new Date().toISOString(),
+        },
       ]);
       // Refresh learned AI memory in background so the panel reflects new insights immediately.
       api
@@ -420,845 +496,867 @@ function AsistenContent() {
     }
   }
 
+  const facts = memory ? memoryFacts(memory) : [];
+  const memoryEmpty =
+    !memory ||
+    (memory.turn_count === 0 &&
+      !memory.summary &&
+      !memory.personality_notes &&
+      memory.food_preferences.length === 0);
+
   return (
     <AppShell
       title="Asisten AI Asupin"
-      subtitle="Teman ngobrol, tempat curhat, konsultan gizi harian, dan pencari makan terdekat yang makin mengenalmu."
+      subtitle="Teman ngobrol, konsultasi gizi, dan pencari makan terdekat."
     >
       <div className="space-y-5">
-        {/* Tabs */}
-        <div className="bg-white rounded-2xl border border-ink-100 p-2 inline-flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setTab("chat")}
-            className={`px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              tab === "chat"
-                ? "bg-brand text-white"
-                : "text-ink-900 hover:bg-ink-50"
-            }`}
-          >
-            <Bot className="h-4 w-4" />
-            Chat & Konsultasi
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("text")}
-            className={`px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              tab === "text"
-                ? "bg-brand text-white"
-                : "text-ink-900 hover:bg-ink-50"
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            Catat dari Teks
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("scan")}
-            className={`px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              tab === "scan"
-                ? "bg-brand text-white"
-                : "text-ink-900 hover:bg-ink-50"
-            }`}
-          >
-            <Camera className="h-4 w-4" />
-            Quick Food Scan
-          </button>
-        </div>
+        <Segmented<AsistenTab>
+          label="Mode asisten"
+          value={tab}
+          onChange={setTab}
+          options={[
+            {
+              value: "chat",
+              label: (
+                <>
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span className="sm:hidden">Chat</span>
+                  <span className="hidden sm:inline">Chat & konsultasi</span>
+                </>
+              ),
+            },
+            {
+              value: "text",
+              label: (
+                <>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <span className="sm:hidden">Teks</span>
+                  <span className="hidden sm:inline">Catat dari teks</span>
+                </>
+              ),
+            },
+            {
+              value: "scan",
+              label: (
+                <>
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  <span className="sm:hidden">Scan</span>
+                  <span className="hidden sm:inline">Quick Food Scan</span>
+                </>
+              ),
+            },
+          ]}
+        />
 
         {/* TAB 1: CHAT */}
         {tab === "chat" && (
-          <div className="bg-white rounded-2xl border border-ink-100 shadow-xs overflow-hidden flex flex-col">
-            <div className="p-4 sm:p-5 border-b border-ink-100 bg-ink-50/40 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-ink-900">
-                <Sparkles className="h-4 w-4 text-brand shrink-0" />
-                <span>
-                  Bisa buat curhat, konsultasi gizi/pola makan, atau cari tempat
-                  makan terdekat (maks 30/jam).
-                </span>
+          <section
+            aria-label="Chat dengan Asisten Asupin"
+            className="anim-rise flex flex-col overflow-hidden rounded-3xl bg-surface card-raise"
+          >
+            {/* Chat header */}
+            <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 px-4 py-3.5 sm:px-6 sm:py-4">
+              <span
+                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-lime"
+                aria-hidden="true"
+              >
+                <Sparkles className="h-5 w-5" />
+                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-lime ring-2 ring-white" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] font-semibold text-ink-950">Asisten Asupin</h2>
+                <p className="hidden text-[12px] leading-snug text-ink-500 sm:block">
+                  Bisa buat curhat, konsultasi gizi/pola makan, atau cari tempat makan terdekat (maks 30/jam).
+                </p>
+                <p className="text-[12px] leading-snug text-ink-500 sm:hidden">
+                  Curhat, gizi, atau cari makan · maks 30/jam
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
                 <button
                   type="button"
+                  aria-expanded={showMemory}
+                  aria-controls="chat-memory"
                   onClick={() => setShowMemory((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors cursor-pointer sm:px-4 ${FOCUS} ${
                     showMemory
-                      ? "border-brand bg-ink-100 text-ink-950"
-                      : "border-ink-200 bg-white hover:bg-ink-50 text-ink-800"
+                      ? "bg-forest text-white"
+                      : "bg-ink-50 text-ink-800 hover:bg-ink-100"
                   }`}
                 >
-                  <Brain className="h-3.5 w-3.5 text-brand" />
-                  {memory && memory.turn_count > 0
-                    ? `Mengenalmu · ${memory.turn_count} obrolan`
-                    : "Memori AI"}
+                  <Brain className={`h-4 w-4 ${showMemory ? "text-lime" : "text-brand"}`} aria-hidden="true" />
+                  {memory && memory.turn_count > 0 ? (
+                    <>
+                      <span className="sm:hidden">Memori · {memory.turn_count}</span>
+                      <span className="hidden sm:inline">Mengenalmu · {memory.turn_count} obrolan</span>
+                    </>
+                  ) : (
+                    "Memori AI"
+                  )}
                 </button>
-                <span className="font-medium text-ink-800">
-                  Budget (Rp):
-                </span>
-                <input
-                  type="number"
-                  min={3000}
-                  step={1000}
-                  value={chatBudget}
-                  onChange={(e) => setChatBudget(e.target.value)}
-                  className="w-28 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-950"
-                />
+                <label className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-ink-50 pl-4 pr-1 text-[12px] font-medium text-ink-600">
+                  Budget<span className="-ml-1 hidden sm:inline"> Rp</span>
+                  <input
+                    type="number"
+                    min={3000}
+                    step={1000}
+                    value={chatBudget}
+                    onChange={(e) => setChatBudget(e.target.value)}
+                    aria-label="Budget sekali makan (Rp)"
+                    className="num h-8 w-[80px] rounded-full bg-white px-3 text-[13px] font-medium text-ink-950 ring-1 ring-ink-100 focus:outline-none focus:ring-2 focus:ring-brand sm:w-[88px]"
+                  />
+                </label>
                 {chatTurns.length > 0 && (
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Reset chat (hapus riwayat)"
                     disabled={clearingHistory}
                     onClick={handleClearHistory}
-                    className="px-2.5 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="ml-auto hover:text-coral disabled:opacity-50 sm:ml-0"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Reset Chat
-                  </button>
+                    {clearingHistory ? (
+                      <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </IconButton>
                 )}
               </div>
             </div>
 
             {showMemory && (
-              <div className="px-4 sm:px-5 py-3.5 border-b border-ink-100 bg-white text-xs space-y-2.5">
+              <div id="chat-memory" className="border-b border-ink-100 bg-mint-soft px-4 py-4 sm:px-6">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-medium text-ink-950">
-                    <Brain className="h-4 w-4 text-brand" />
-                    <span>Yang Asupin AI pelajari tentangmu</span>
-                  </div>
-                  <div className="flex items-center gap-2">
+                  <p className="flex items-center gap-2 text-[13px] font-semibold text-ink-950">
+                    <Brain className="h-4 w-4 text-brand" aria-hidden="true" />
+                    Yang Asupin AI pelajari tentangmu
+                  </p>
+                  <div className="flex items-center gap-1.5">
                     {memory && memory.turn_count > 0 && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         disabled={clearingMemory}
                         onClick={handleClearMemory}
-                        className="px-2 py-1 rounded-md border border-red-200 text-red-700 hover:bg-red-50 font-medium cursor-pointer disabled:opacity-50"
+                        className="whitespace-nowrap hover:text-coral"
                       >
-                        {clearingMemory ? "Mereset..." : "Reset Memori"}
-                      </button>
+                        {clearingMemory ? "Mereset..." : "Reset memori"}
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setShowMemory(false)}
-                      className="p-1 rounded-md text-ink-700 hover:bg-ink-50 cursor-pointer"
-                      aria-label="Tutup panel memori"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+                    <IconButton label="Tutup panel memori" onClick={() => setShowMemory(false)}>
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </IconButton>
                   </div>
                 </div>
-                {!memory ||
-                (memory.turn_count === 0 &&
-                  !memory.summary &&
-                  !memory.personality_notes &&
-                  memory.food_preferences.length === 0) ? (
-                  <p className="text-ink-800/80">
+                {memoryEmpty ? (
+                  <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-ink-600">
                     Belum ada catatan karakter. Makin sering kamu ngobrol atau
                     curhat, Asupin AI akan otomatis mengingat gaya bicaramu,
                     selera makan, kebiasaan, dan hal-hal penting tentangmu.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-ink-900">
-                    {memory.summary && (
-                      <div className="sm:col-span-2 rounded-xl bg-ink-50/70 border border-ink-100 px-3 py-2">
-                        <span className="font-medium text-ink-950">
-                          Ringkasan:{" "}
-                        </span>
-                        {memory.summary}
+                  <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {facts.map((f) => (
+                      <div
+                        key={f.label}
+                        className={`rounded-2xl bg-white px-3.5 py-2.5 ${f.wide ? "sm:col-span-2" : ""}`}
+                      >
+                        <dt className="text-[11px] font-medium text-ink-500">{f.label}</dt>
+                        <dd className="mt-0.5 text-[13px] leading-relaxed text-ink-800">{f.value}</dd>
                       </div>
-                    )}
-                    {memory.preferred_name && (
-                      <div>
-                        <span className="font-medium text-ink-800">
-                          Panggilan:{" "}
-                        </span>
-                        {memory.preferred_name}
-                      </div>
-                    )}
-                    {memory.communication_tone && (
-                      <div>
-                        <span className="font-medium text-ink-800">
-                          Gaya bicara:{" "}
-                        </span>
-                        {memory.communication_tone}
-                      </div>
-                    )}
-                    {memory.personality_notes && (
-                      <div className="sm:col-span-2">
-                        <span className="font-medium text-ink-800">
-                          Karakter:{" "}
-                        </span>
-                        {memory.personality_notes}
-                      </div>
-                    )}
-                    {memory.emotional_context && (
-                      <div className="sm:col-span-2">
-                        <span className="font-medium text-ink-800">
-                          Suasana hati terbaru:{" "}
-                        </span>
-                        {memory.emotional_context}
-                      </div>
-                    )}
-                    {memory.food_preferences.length > 0 && (
-                      <div>
-                        <span className="font-medium text-ink-800">
-                          Disukai:{" "}
-                        </span>
-                        {memory.food_preferences.join(", ")}
-                      </div>
-                    )}
-                    {memory.food_dislikes.length > 0 && (
-                      <div>
-                        <span className="font-medium text-ink-800">
-                          Dihindari:{" "}
-                        </span>
-                        {memory.food_dislikes.join(", ")}
-                      </div>
-                    )}
-                    {memory.lifestyle_notes.length > 0 && (
-                      <div className="sm:col-span-2">
-                        <span className="font-medium text-ink-800">
-                          Kebiasaan & rutinitas:{" "}
-                        </span>
-                        {memory.lifestyle_notes.join(" · ")}
-                      </div>
-                    )}
-                  </div>
+                    ))}
+                  </dl>
                 )}
               </div>
             )}
 
+            {/* Messages */}
             <div
               ref={chatScrollRef}
-              className="p-5 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 bg-[#f9fdfb]"
+              role="log"
+              aria-label="Percakapan"
+              className="max-h-[min(620px,62dvh)] min-h-[360px] overflow-y-auto px-4 py-5 sm:px-6"
             >
               {historyLoading && chatTurns.length === 0 ? (
-                <div className="py-12 flex flex-col items-center gap-2 text-ink-800">
-                  <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                  <p className="text-xs">Memuat riwayat chat...</p>
+                <div className="space-y-4" aria-label="Memuat riwayat chat">
+                  <div className="flex gap-2.5">
+                    <div className="skeleton h-8 w-8 shrink-0 rounded-full!" />
+                    <div className="skeleton h-16 w-2/3 rounded-3xl!" />
+                  </div>
+                  <div className="flex justify-end">
+                    <div className="skeleton h-11 w-1/2 rounded-3xl!" />
+                  </div>
+                  <div className="flex gap-2.5">
+                    <div className="skeleton h-8 w-8 shrink-0 rounded-full!" />
+                    <div className="skeleton h-24 w-3/4 rounded-3xl!" />
+                  </div>
+                  <p className="sr-only">Memuat riwayat chat...</p>
                 </div>
               ) : chatTurns.length === 0 ? (
-                <div className="py-10 text-center space-y-4">
-                  <div className="h-12 w-12 rounded-2xl bg-ink-100 text-brand flex items-center justify-center mx-auto">
-                    <Bot className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-ink-950">
-                      Halo! Mau curhat, konsultasi, atau cari makan?
-                    </p>
-                    <p className="text-xs text-ink-700 mt-1 max-w-md mx-auto">
-                      Cerita apa aja — mulai dari hari yang capek, pola makan &
-                      asupan hari ini, sampai cari tempat makan dekat sini.
-                      Makin sering ngobrol, Asupin makin kenal karaktermu.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
+                <div className="flex flex-col items-center py-6 text-center">
+                  <span
+                    className="flex h-14 w-14 items-center justify-center rounded-full bg-forest text-lime shadow-float"
+                    aria-hidden="true"
+                  >
+                    <Sparkles className="h-6 w-6" />
+                  </span>
+                  <p className="mt-4 text-[20px] font-light tracking-[-0.02em] text-ink-950 sm:text-[24px]">
+                    Halo! Mau curhat, konsultasi, atau cari makan?
+                  </p>
+                  <p className="mt-1.5 max-w-md text-sm leading-relaxed text-ink-600">
+                    Cerita apa aja — mulai dari hari yang capek, pola makan &
+                    asupan hari ini, sampai cari tempat makan dekat sini.
+                    Makin sering ngobrol, Asupin makin kenal karaktermu.
+                  </p>
+                  <div className="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
                     {QUICK_PROMPTS.map((qp) => (
-                      <button
-                        key={qp}
-                        type="button"
-                        onClick={() => sendChat(qp)}
-                        className="px-3.5 py-2 rounded-full bg-white border border-ink-200 hover:border-brand hover:bg-ink-50 text-xs text-ink-900 font-medium transition-colors cursor-pointer"
-                      >
-                        “{qp}”
+                      <button key={qp} type="button" onClick={() => sendChat(qp)} className={REPLY_CHIP}>
+                        {qp}
                       </button>
                     ))}
                   </div>
                 </div>
               ) : (
-                chatTurns.map((turn, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex flex-col ${
-                      turn.role === "user" ? "items-end" : "items-start"
-                    } space-y-2`}
-                  >
-                    {turn.role === "assistant" && turn.response?.crisis ? (
-                      <CrisisCard
-                        reply={turn.text}
-                        onBreathe={() => setBreatheOpen(true)}
-                        onContinue={
-                          idx === chatTurns.length - 1 && !chatLoading
-                            ? () => sendChat(CONTINUE_REPLY)
-                            : undefined
-                        }
-                      />
-                    ) : (
-                    <>
-                    <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-line ${
-                        turn.role === "user"
-                          ? "bg-brand text-white rounded-br-sm"
-                          : "bg-white border border-ink-100 text-ink-950 rounded-bl-sm shadow-xs"
-                      }`}
-                    >
-                      {renderChatText(
-                        stripAppendedLinks(
-                          turn.text,
-                          Boolean(
-                            turn.response && turn.response.items.length > 0
-                          )
-                        ),
-                        turn.role === "user"
-                      )}
-                      {turn.response && (() => {
-                        const badge = getChatBadgeLabel(turn.response);
-                        if (!badge) return null;
-                        const toneClass =
-                          badge.tone === "emerald"
-                            ? "bg-ink-50 text-ink-700"
-                            : badge.tone === "amber"
-                              ? "bg-amber-50 text-amber-800 border border-amber-200/80"
-                              : "bg-slate-100 text-slate-700";
-                        return (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
-                            <span
-                              className={`px-2 py-0.5 rounded-full font-medium ${toneClass}`}
-                            >
-                              {badge.label}
-                            </span>
-                            {turn.response.has_location &&
-                              turn.response.candidates_count > 0 && (
-                                <span className="text-ink-700/75">
-                                  {turn.response.candidates_count} kandidat dicek
-                                </span>
-                              )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {turn.response && turn.response.items.length > 0 && (
-                      <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {turn.response.items.map((item) => {
-                          const hasGrab = Boolean(item.grab_merchant_id);
-                          const sameName =
-                            item.menu_name.trim().toLowerCase() ===
-                            item.vendor_name.trim().toLowerCase();
-                          const restaurantFirst =
-                            (!hasGrab && item.is_estimate) || sameName;
-                          const catLabel =
-                            item.category ||
-                            VENDOR_TYPE_LABELS[item.vendor_type] ||
-                            item.vendor_type;
-                          return (
+                <div className="space-y-5">
+                  {chatTurns.map((turn, idx) => {
+                    const isUser = turn.role === "user";
+                    const time = formatTime(turn.at);
+                    const isCrisis = !isUser && Boolean(turn.response?.crisis);
+                    const badge = turn.response ? getChatBadgeLabel(turn.response) : null;
+                    return (
+                      <div key={idx} className={`flex gap-2.5 ${isUser ? "justify-end" : ""}`}>
+                        {!isUser && AVATAR}
+                        <div
+                          className={`flex min-w-0 flex-col gap-1.5 ${
+                            isUser ? "max-w-[85%] items-end sm:max-w-[70%]" : "flex-1 items-start"
+                          }`}
+                        >
+                          {isCrisis ? (
+                            <CrisisCard
+                              reply={turn.text}
+                              onBreathe={() => setBreatheOpen(true)}
+                              onContinue={
+                                idx === chatTurns.length - 1 && !chatLoading
+                                  ? () => sendChat(CONTINUE_REPLY)
+                                  : undefined
+                              }
+                            />
+                          ) : (
                             <div
-                              key={item.menu_id}
-                              className="bg-white rounded-2xl border border-ink-100 p-3.5 space-y-2.5 shadow-xs flex flex-col justify-between"
+                              className={`whitespace-pre-line break-words px-4 py-3 text-sm leading-relaxed ${
+                                isUser
+                                  ? "rounded-3xl rounded-tr-lg bg-forest text-white"
+                                  : "max-w-full rounded-3xl rounded-tl-lg bg-ink-50 text-ink-900 sm:max-w-[85%]"
+                              }`}
                             >
-                              <div className="space-y-2">
-                                <PlaceCoverCard
-                                  src={item.photo_url}
-                                  name={item.vendor_name}
-                                  category={catLabel}
-                                  rating={item.rating}
-                                  reviewsCount={item.reviews_count}
-                                  isOpen={item.is_open_now}
-                                  distanceLabel={formatDistance(item.distance_m)}
-                                  lat={item.lat}
-                                  lng={item.lng}
-                                  heightClass="h-32"
-                                />
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-sm text-ink-950 leading-snug">
-                                      {restaurantFirst
-                                        ? item.vendor_name
-                                        : item.menu_name}
-                                    </p>
-                                    <p className="text-xs text-ink-700 mt-0.5">
-                                      {restaurantFirst
-                                        ? `${catLabel} · ${formatDistance(item.distance_m)}`
-                                        : `${item.vendor_name} · ${catLabel} · ${formatDistance(item.distance_m)}`}
-                                    </p>
-                                    {item.is_estimate && !hasGrab && !sameName && (
-                                      <p className="text-[11px] text-ink-800/70 mt-0.5">
-                                        Perkiraan porsi: {item.menu_name}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <div className="text-right shrink-0">
-                                    <span className="font-medium text-sm text-brand">
-                                      {item.is_estimate && !hasGrab ? "~" : ""}
-                                      {formatRupiah(item.price_idr)}
-                                    </span>
-                                    {item.price_range && (
-                                      <p className="text-[10px] text-ink-700/80">
-                                        {item.price_range}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1">
-                                  <MedicalSafeBadge
-                                    safe={item.medical_safe}
-                                    compact
-                                  />
-                                  {item.is_estimate && !hasGrab && (
-                                    <EstimateBadge compact />
-                                  )}
-                                  <DataSourceBadge
-                                    source={item.data_source}
-                                    hasGrab={hasGrab}
-                                    compact
-                                  />
-                                  <span className="px-2 py-0.5 rounded-full bg-ink-50 text-ink-800 text-[11px]">
-                                    {Math.round(item.nutrition.calories)} kkal ·{" "}
-                                    {item.nutrition.protein_g.toFixed(1)}g P
+                              {renderChatText(
+                                stripAppendedLinks(
+                                  turn.text,
+                                  Boolean(turn.response && turn.response.items.length > 0)
+                                ),
+                                isUser
+                              )}
+                              {turn.response && badge && (
+                                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                                  <span
+                                    className={`inline-flex h-6 items-center rounded-full px-2.5 font-medium ${
+                                      badge.tone === "emerald"
+                                        ? "bg-white text-brand-deep ring-1 ring-ink-100"
+                                        : badge.tone === "amber"
+                                          ? "bg-coral-soft text-ink-800"
+                                          : "bg-ink-100 text-ink-700"
+                                    }`}
+                                  >
+                                    {badge.label}
                                   </span>
-                                </div>
-
-                                {item.reason && (
-                                  <p className="text-xs text-ink-900/80">
-                                    {item.reason}
-                                  </p>
-                                )}
-
-                                <MedicalWarningsList
-                                  warnings={item.medical_warnings}
-                                />
-                              </div>
-
-                              <div className="flex items-center gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setLogMenu({
-                                      menu_id: item.menu_id,
-                                      name: item.menu_name,
-                                      vendor_name: item.vendor_name,
-                                      price_idr: item.price_idr,
-                                      nutrition: item.nutrition,
-                                    })
-                                  }
-                                  className="flex-1 py-1.5 px-3 rounded-lg bg-brand text-white text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                  Catat
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openVendorMenu(item.vendor_id)}
-                                  className="px-2.5 py-1.5 rounded-lg border border-ink-200 text-ink-800 hover:bg-ink-50 text-xs font-medium cursor-pointer"
-                                >
-                                  Menu
-                                </button>
-                                <a
-                                  href={getMapsUrl(
-                                    item.lat,
-                                    item.lng,
-                                    item.vendor_name,
-                                    item.maps_url
+                                  {turn.response.has_location && turn.response.candidates_count > 0 && (
+                                    <span className="num text-ink-500">
+                                      {turn.response.candidates_count} kandidat dicek
+                                    </span>
                                   )}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Buka di Google Maps"
-                                  className="px-2.5 py-1.5 rounded-lg border border-ink-200 text-ink-800 hover:bg-ink-50 text-xs font-medium inline-flex items-center gap-1"
-                                >
-                                  Maps
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                </a>
-                              </div>
+                                </div>
+                              )}
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    </>
-                    )}
+                          )}
 
-                    {/* Context-aware interactive quick-reply buttons on the latest assistant message */}
-                    {turn.role === "assistant" &&
-                      idx === chatTurns.length - 1 &&
-                      !chatLoading &&
-                      turn.response?.suggested_replies &&
-                      !turn.response.crisis &&
-                      turn.response.suggested_replies.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1 max-w-2xl">
-                          {turn.response.suggested_replies.map((label) => (
-                            <button
-                              key={label}
-                              type="button"
-                              onClick={() => handleSuggestedReply(label)}
-                              className="px-3 py-1.5 rounded-full bg-white border border-ink-200 hover:border-brand hover:bg-ink-50 text-xs text-ink-900 font-medium transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                            >
-                              <Sparkles className="h-3 w-3 text-brand" />
-                              {label}
-                            </button>
-                          ))}
+                          {time && (
+                            <p className="num px-1 text-[11px] text-ink-500">
+                              {isUser ? "Kamu" : "Asupin"} · {time}
+                            </p>
+                          )}
+
+                          {!isCrisis && turn.response && turn.response.items.length > 0 && (
+                            <div className="mt-1 grid w-full max-w-5xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                              {turn.response.items.map((item) => {
+                                const hasGrab = Boolean(item.grab_merchant_id);
+                                const sameName =
+                                  item.menu_name.trim().toLowerCase() ===
+                                  item.vendor_name.trim().toLowerCase();
+                                const restaurantFirst = (!hasGrab && item.is_estimate) || sameName;
+                                const catLabel =
+                                  item.category || VENDOR_TYPE_LABELS[item.vendor_type] || item.vendor_type;
+                                return (
+                                  <div
+                                    key={item.menu_id}
+                                    className="flex flex-col gap-3 rounded-3xl bg-surface p-3 shadow-card ring-1 ring-ink-100"
+                                  >
+                                    <PlaceCoverCard
+                                      src={item.photo_url}
+                                      name={item.vendor_name}
+                                      category={catLabel}
+                                      rating={item.rating}
+                                      reviewsCount={item.reviews_count}
+                                      isOpen={item.is_open_now}
+                                      distanceLabel={formatDistance(item.distance_m)}
+                                      lat={item.lat}
+                                      lng={item.lng}
+                                      heightClass="h-28"
+                                    />
+                                    <div className="flex-1 space-y-2 px-1">
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                          <p className="text-sm font-semibold leading-snug text-ink-950">
+                                            {restaurantFirst ? item.vendor_name : item.menu_name}
+                                          </p>
+                                          <p className="mt-0.5 text-[12px] text-ink-500">
+                                            {restaurantFirst
+                                              ? `${catLabel} · ${formatDistance(item.distance_m)}`
+                                              : `${item.vendor_name} · ${catLabel} · ${formatDistance(item.distance_m)}`}
+                                          </p>
+                                          {item.is_estimate && !hasGrab && !sameName && (
+                                            <p className="mt-0.5 text-[12px] text-ink-500">
+                                              Perkiraan porsi: {item.menu_name}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <div className="shrink-0 text-right">
+                                          <span className="num text-sm font-medium text-brand">
+                                            {item.is_estimate && !hasGrab ? "~" : ""}
+                                            {formatRupiah(item.price_idr)}
+                                          </span>
+                                          {item.price_range && (
+                                            <p className="text-[11px] text-ink-500">{item.price_range}</p>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="flex flex-wrap gap-1">
+                                        <MedicalSafeBadge safe={item.medical_safe} compact />
+                                        {item.is_estimate && !hasGrab && <EstimateBadge compact />}
+                                        <DataSourceBadge source={item.data_source} hasGrab={hasGrab} compact />
+                                        <span className="num inline-flex h-6 items-center rounded-full bg-ink-50 px-2.5 text-[11px] font-medium text-ink-700">
+                                          {Math.round(item.nutrition.calories)} kkal ·{" "}
+                                          {item.nutrition.protein_g.toFixed(1)}g P
+                                        </span>
+                                      </div>
+
+                                      {item.reason && (
+                                        <p className="text-[13px] leading-relaxed text-ink-600">{item.reason}</p>
+                                      )}
+
+                                      <MedicalWarningsList warnings={item.medical_warnings} />
+                                    </div>
+
+                                    <div className="flex items-center gap-2 px-1 pb-1">
+                                      <Button
+                                        size="sm"
+                                        className="flex-1"
+                                        onClick={() =>
+                                          setLogMenu({
+                                            menu_id: item.menu_id,
+                                            name: item.menu_name,
+                                            vendor_name: item.vendor_name,
+                                            price_idr: item.price_idr,
+                                            nutrition: item.nutrition,
+                                          })
+                                        }
+                                      >
+                                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Catat
+                                      </Button>
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => openVendorMenu(item.vendor_id)}
+                                      >
+                                        Menu
+                                      </Button>
+                                      <a
+                                        href={getMapsUrl(item.lat, item.lng, item.vendor_name, item.maps_url)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Buka di Google Maps"
+                                        className={buttonClass("secondary", "sm")}
+                                      >
+                                        Maps
+                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                      </a>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Context-aware quick replies on the latest assistant message */}
+                          {!isUser &&
+                            idx === chatTurns.length - 1 &&
+                            !chatLoading &&
+                            turn.response?.suggested_replies &&
+                            !turn.response.crisis &&
+                            turn.response.suggested_replies.length > 0 && (
+                              <div className="flex max-w-2xl flex-wrap gap-2 pt-1">
+                                {turn.response.suggested_replies.map((label) => (
+                                  <button
+                                    key={label}
+                                    type="button"
+                                    onClick={() => handleSuggestedReply(label)}
+                                    className={REPLY_CHIP}
+                                  >
+                                    <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                         </div>
-                      )}
-                  </div>
-                ))
+                      </div>
+                    );
+                  })}
+                </div>
               )}
 
               {chatLoading && (
-                <div className="inline-flex items-center gap-2 rounded-2xl bg-white border border-ink-100 px-4 py-3 text-xs text-ink-800">
-                  <Loader2 className="h-4 w-4 animate-spin text-brand" />
-                  Asisten sedang mengetik...
+                <div className="mt-5 flex gap-2.5" role="status">
+                  {AVATAR}
+                  <div className="inline-flex items-center gap-2.5 rounded-3xl rounded-tl-lg bg-ink-50 px-4 py-3">
+                    <span className="flex items-center gap-1" aria-hidden="true">
+                      {[0, 150, 300].map((d) => (
+                        <span
+                          key={d}
+                          className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-400 motion-reduce:animate-none"
+                          style={{ animationDelay: `${d}ms` }}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-[12px] text-ink-500">Asisten sedang mengetik...</span>
+                  </div>
                 </div>
               )}
 
               {chatError && (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
                   <span>{chatError}</span>
                 </div>
               )}
             </div>
 
+            {/* Composer */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 sendChat();
               }}
-              className="p-3.5 border-t border-ink-100 bg-white flex items-end gap-2"
+              className="border-t border-ink-100 px-3 py-3 sm:px-6 sm:py-4"
             >
-              <textarea
-                rows={1}
-                maxLength={1500}
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    if (!chatLoading && chatInput.trim()) {
-                      sendChat();
+              <div className="flex items-center gap-1 rounded-full bg-ink-50 p-1.5 ring-1 ring-transparent transition-[background-color,box-shadow] focus-within:bg-white focus-within:ring-2 focus-within:ring-brand">
+                <button
+                  type="button"
+                  onClick={() => setBreatheOpen(true)}
+                  aria-label="Latihan napas 1 menit"
+                  title="Latihan napas 1 menit"
+                  className={`press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-600 transition-colors hover:bg-white hover:text-ink-900 cursor-pointer ${FOCUS}`}
+                >
+                  <Wind className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("scan")}
+                  aria-label="Scan foto makanan"
+                  title="Scan foto makanan"
+                  className={`press hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-600 transition-colors hover:bg-white hover:text-ink-900 cursor-pointer sm:flex ${FOCUS}`}
+                >
+                  <ScanLine className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+                <textarea
+                  rows={1}
+                  maxLength={1500}
+                  value={chatInput}
+                  aria-label="Pesan untuk Asisten Asupin"
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      if (!chatLoading && chatInput.trim()) {
+                        sendChat();
+                      }
                     }
-                  }
-                }}
-                placeholder="Curhat, konsultasi gizi, atau cari makan terdekat... (Enter untuk kirim)"
-                className="flex-1 resize-none rounded-xl border border-ink-200 px-4 py-2.5 text-sm text-ink-950 focus:outline-none focus:ring-2 focus:ring-brand max-h-32"
-              />
-              <button
-                type="submit"
-                disabled={chatLoading || !chatInput.trim()}
-                className="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-                Kirim
-              </button>
+                  }}
+                  placeholder="Curhat, konsultasi gizi, atau cari makan terdekat..."
+                  className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-ink-950 placeholder:text-ink-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={chatLoading || !chatInput.trim()}
+                  aria-label="Kirim pesan"
+                  title="Kirim"
+                  className={`press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-[0_8px_20px_-10px_rgba(15,42,29,0.6)] transition-colors hover:bg-forest-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`}
+                >
+                  {chatLoading ? (
+                    <Loader2 className="h-[18px] w-[18px] animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Send className="h-[18px] w-[18px]" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <p className="mt-2 hidden px-4 text-[11px] text-ink-500 sm:block">
+                Enter untuk kirim · Shift+Enter untuk baris baru
+              </p>
             </form>
-          </div>
+          </section>
         )}
 
         {/* TAB 2: FOOD TEXT */}
         {tab === "text" && (
-          <div className="space-y-4">
-            <form
-              onSubmit={handleAnalyzeText}
-              className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-3.5"
-            >
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1.5">
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <Card as="div" className="anim-rise">
+              <form onSubmit={handleAnalyzeText}>
+                <CardHeader
+                  title="Catat dari teks"
+                  description="Asupin menghitung gizinya dan mengecek kecocokan dengan kondisimu."
+                  action={
+                    <span
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand"
+                      aria-hidden="true"
+                    >
+                      <FileText className="h-[18px] w-[18px]" />
+                    </span>
+                  }
+                />
+                <label htmlFor="food-text" className="mb-1.5 block pl-1 text-[12px] font-medium text-ink-600">
                   Tulis makanan yang baru kamu makan
                 </label>
                 <textarea
-                  rows={3}
+                  id="food-text"
+                  rows={4}
                   required
                   value={foodText}
                   onChange={(e) => setFoodText(e.target.value)}
                   placeholder='Contoh: "1 piring nasi goreng pakai telur ceplok, sambal, dan es teh manis"'
-                  className="w-full rounded-xl border border-ink-200 px-4 py-3 text-sm text-ink-950 focus:outline-none focus:ring-2 focus:ring-brand"
+                  className="w-full resize-none rounded-2xl bg-ink-50 px-4 py-3 text-sm leading-relaxed text-ink-950 ring-1 ring-transparent transition placeholder:text-ink-500 hover:ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                 />
-              </div>
-              <button
-                type="submit"
-                disabled={textLoading || !foodText.trim()}
-                className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {textLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                Urai Gizi & Cek Medis
-              </button>
-            </form>
-
-            {textError && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">
-                {textError}
-              </div>
-            )}
-
-            {textResult && (
-              <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
-                  {textResult.notice}
+                <div className="mt-4 flex justify-end">
+                  <Button type="submit" disabled={textLoading || !foodText.trim()} className="w-full sm:w-auto">
+                    {textLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Urai Gizi & Cek Medis
+                  </Button>
                 </div>
+              </form>
+            </Card>
 
-                <div className="space-y-2.5">
-                  {textResult.items.map((it, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl bg-paper border border-ink-100 p-3.5 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium text-sm text-ink-950">
-                            {it.name}{" "}
-                            <span className="font-normal text-ink-700">
-                              ({it.grams} g)
+            <div className="space-y-5">
+              {textError && (
+                <div className="flex items-start gap-2.5 rounded-3xl bg-coral-soft px-5 py-4 text-sm leading-relaxed text-ink-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+                  <span>{textError}</span>
+                </div>
+              )}
+
+              {textResult ? (
+                <Card className="anim-rise">
+                  <CardHeader title="Hasil uraian" description="Cek dulu porsinya sebelum disimpan." />
+                  <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-950 ring-1 ring-amber-200/80">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    {textResult.notice}
+                  </p>
+
+                  <ul className="mt-4 space-y-2.5">
+                    {textResult.items.map((it, idx) => (
+                      <li key={idx} className="space-y-2 rounded-2xl bg-ink-50 p-3.5">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-ink-950">
+                              {it.name}{" "}
+                              <span className="num font-normal text-ink-500">({it.grams} g)</span>
+                            </p>
+                            <p className="num mt-0.5 text-[12px] text-ink-600">
+                              {Math.round(it.nutrition.calories)} kkal · P{" "}
+                              {it.nutrition.protein_g.toFixed(1)}g · K{" "}
+                              {it.nutrition.carbs_g.toFixed(1)}g · L{" "}
+                              {it.nutrition.fat_g.toFixed(1)}g
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium ${
+                                it.source === "database"
+                                  ? "bg-brand-soft text-brand-deep"
+                                  : "bg-lime-soft text-ink-800 ring-1 ring-lime-deep/40"
+                              }`}
+                            >
+                              {it.source === "database" ? "Database TKPI" : "Estimasi AI"}
                             </span>
-                          </p>
-                          <p className="text-xs text-ink-800/80">
-                            {Math.round(it.nutrition.calories)} kkal · P{" "}
-                            {it.nutrition.protein_g.toFixed(1)}g · K{" "}
-                            {it.nutrition.carbs_g.toFixed(1)}g · L{" "}
-                            {it.nutrition.fat_g.toFixed(1)}g
-                          </p>
+                            <MedicalSafeBadge safe={it.medical_safe} compact />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                              it.source === "database"
-                                ? "bg-ink-100 text-ink-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {it.source === "database"
-                              ? "Database TKPI"
-                              : "Estimasi AI"}
-                          </span>
-                          <MedicalSafeBadge safe={it.medical_safe} compact />
-                        </div>
-                      </div>
-                      <MedicalWarningsList warnings={it.medical_warnings} />
-                    </div>
-                  ))}
-                </div>
+                        <MedicalWarningsList warnings={it.medical_warnings} />
+                      </li>
+                    ))}
+                  </ul>
 
-                <div className="rounded-xl bg-ink-50 border border-ink-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-ink-800">
-                      Total Estimasi Gizi
+                  <div className="tint-mint mt-4 rounded-2xl p-4">
+                    <p className="text-[12px] font-medium text-ink-600">Total estimasi gizi</p>
+                    <p className="num mt-0.5 flex items-baseline gap-1.5 text-[32px] font-medium leading-tight tracking-[-0.03em] text-ink-950">
+                      {Math.round(textResult.total_nutrition.calories)}
+                      <span className="text-[13px] font-normal tracking-normal text-ink-500">kkal</span>
                     </p>
-                    <p className="text-sm font-medium text-ink-950 mt-0.5">
-                      {Math.round(textResult.total_nutrition.calories)} kkal · P{" "}
-                      {textResult.total_nutrition.protein_g.toFixed(1)}g · K{" "}
+                    <p className="num mt-1 text-[12px] text-ink-600">
+                      P {textResult.total_nutrition.protein_g.toFixed(1)}g · K{" "}
                       {textResult.total_nutrition.carbs_g.toFixed(1)}g · L{" "}
                       {textResult.total_nutrition.fat_g.toFixed(1)}g
                     </p>
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <label className="flex items-center gap-2 text-[12px] font-medium text-ink-600">
+                        Harga Rp
+                        <input
+                          type="number"
+                          min={0}
+                          step={500}
+                          value={textPrice}
+                          onChange={(e) => setTextPrice(e.target.value)}
+                          placeholder="Harga (Rp)"
+                          className={`${NUM_INPUT} w-32 flex-1 sm:flex-none`}
+                        />
+                      </label>
+                      <Button
+                        disabled={savingTextLog}
+                        onClick={handleConfirmFoodText}
+                        className="sm:ml-auto"
+                      >
+                        {savingTextLog ? (
+                          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                        ) : (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        Konfirmasi & Catat
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step={500}
-                      value={textPrice}
-                      onChange={(e) => setTextPrice(e.target.value)}
-                      placeholder="Harga (Rp)"
-                      className="w-28 rounded-xl border border-ink-200 bg-white px-3 py-2 text-xs font-medium"
-                    />
-                    <button
-                      type="button"
-                      disabled={savingTextLog}
-                      onClick={handleConfirmFoodText}
-                      className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-deep text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                    >
-                      {savingTextLog ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                      Konfirmasi & Catat
-                    </button>
+                  <div className="mt-4">
+                    <MedicalDisclaimer text={textResult.disclaimer} />
                   </div>
-                </div>
-
-                <MedicalDisclaimer text={textResult.disclaimer} />
-              </div>
-            )}
+                </Card>
+              ) : (
+                !textError && (
+                  <div className="hatch hidden flex-col items-center justify-center rounded-3xl px-6 py-14 text-center xl:flex">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-500 shadow-card">
+                      <Sparkles className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p className="mt-3 max-w-xs text-sm text-ink-600">
+                      Hasil uraian gizi dan cek medis akan muncul di sini.
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
           </div>
         )}
 
         {/* TAB 3: QUICK FOOD SCAN */}
         {tab === "scan" && (
-          <div className="space-y-4">
-            <form
-              onSubmit={handleUploadScan}
-              className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4"
-            >
-              <div>
-                <h3 className="font-medium text-ink-950 text-sm">
-                  Upload Foto Makanan (JPEG/PNG/WebP, maks 5 MB)
-                </h3>
-                <p className="text-xs text-ink-700 mt-0.5">
-                  Metadata EXIF/GPS otomatis dihapus server demi privasi. Porsi
-                  2D adalah estimasi dan wajib dikonfirmasi sebelum disimpan.
-                </p>
-              </div>
-
-              <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-200 bg-paper hover:border-brand p-8 cursor-pointer transition-colors">
-                <Upload className="h-8 w-8 text-brand mb-2" />
-                <span className="text-sm font-medium text-ink-950">
-                  {scanFile ? scanFile.name : "Pilih foto makanan dari galeri"}
-                </span>
-                <span className="text-xs text-ink-700 mt-1">
-                  Maksimal 5 MB · Format JPG, PNG, atau WebP
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => setScanFile(e.target.files?.[0] || null)}
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <Card as="div" className="anim-rise">
+              <form onSubmit={handleUploadScan}>
+                <CardHeader
+                  title="Upload Foto Makanan (JPEG/PNG/WebP, maks 5 MB)"
+                  description="Metadata EXIF/GPS otomatis dihapus server demi privasi. Porsi 2D adalah estimasi dan wajib dikonfirmasi sebelum disimpan."
                 />
-              </label>
 
-              <button
-                type="submit"
-                disabled={!scanFile || scanLoading}
-                className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {scanLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Camera className="h-4 w-4" />
-                )}
-                Pindai Foto
-              </button>
-            </form>
+                <label className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-200 bg-ink-50 px-6 py-10 text-center transition-colors hover:border-brand hover:bg-mint-soft focus-within:border-brand focus-within:bg-mint-soft">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand shadow-card transition-transform group-hover:-translate-y-0.5 motion-reduce:group-hover:translate-y-0">
+                    <Upload className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                  <span className="mt-3 break-all text-sm font-semibold text-ink-950">
+                    {scanFile ? scanFile.name : "Pilih foto makanan dari galeri"}
+                  </span>
+                  <span className="mt-1 text-[12px] text-ink-500">
+                    Maksimal 5 MB · Format JPG, PNG, atau WebP
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => setScanFile(e.target.files?.[0] || null)}
+                  />
+                </label>
 
-            {scanError && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900 flex items-start gap-2.5">
-                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{scanError}</span>
-              </div>
-            )}
-
-            {scanResult && (() => {
-              const keptItems = scanResult.items.filter(
-                (it) => !removedScanIds.includes(it.item_id)
-              );
-              const totalKcal = keptItems.reduce((sum, it) => {
-                const grams = scanGrams[it.item_id] ?? it.estimated_grams;
-                const scale =
-                  it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
-                return sum + it.nutrition.calories * scale;
-              }, 0);
-              const totalProtein = keptItems.reduce((sum, it) => {
-                const grams = scanGrams[it.item_id] ?? it.estimated_grams;
-                const scale =
-                  it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
-                return sum + it.nutrition.protein_g * scale;
-              }, 0);
-              return (
-              <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                  {scanResult.limitations}
+                <div className="mt-4 flex justify-end">
+                  <Button type="submit" disabled={!scanFile || scanLoading} className="w-full sm:w-auto">
+                    {scanLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Pindai Foto
+                  </Button>
                 </div>
+              </form>
+            </Card>
 
-                {keptItems.length === 0 ? (
-                  <div className="rounded-xl bg-paper border border-ink-100 p-5 text-center space-y-2">
-                    <p className="text-sm font-medium text-ink-950">
-                      Tidak ada item makanan terpilih
-                    </p>
-                    <p className="text-xs text-ink-700">
-                      Coba foto lebih jelas atau gunakan tab Catat dari Teks.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {keptItems.map((it) => {
-                      const grams = scanGrams[it.item_id] ?? it.estimated_grams;
-                      const scale =
-                        it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
-                      return (
-                        <div
-                          key={it.item_id}
-                          className="rounded-xl bg-paper border border-ink-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                        >
-                          <div>
-                            <p className="font-medium text-sm text-ink-950">
-                              {it.name}{" "}
-                              <span className="text-xs font-normal text-ink-700">
-                                (porsi {it.portion} · yakin{" "}
-                                {Math.round(it.confidence * 100)}%)
-                              </span>
-                            </p>
-                            <p className="text-xs text-ink-800/80 mt-0.5">
-                              {Math.round(it.nutrition.calories * scale)} kkal · P{" "}
-                              {(it.nutrition.protein_g * scale).toFixed(1)}g
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <label className="text-xs text-ink-800">
-                              Gram:
-                            </label>
+            <div className="space-y-5">
+              {scanError && (
+                <div className="flex items-start gap-2.5 rounded-3xl bg-coral-soft px-5 py-4 text-sm leading-relaxed text-ink-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+                  <span>{scanError}</span>
+                </div>
+              )}
+
+              {scanResult ? (
+                (() => {
+                  const keptItems = scanResult.items.filter(
+                    (it) => !removedScanIds.includes(it.item_id)
+                  );
+                  const totalKcal = keptItems.reduce((sum, it) => {
+                    const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                    const scale = it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                    return sum + it.nutrition.calories * scale;
+                  }, 0);
+                  const totalProtein = keptItems.reduce((sum, it) => {
+                    const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                    const scale = it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                    return sum + it.nutrition.protein_g * scale;
+                  }, 0);
+                  return (
+                    <Card className="anim-rise">
+                      <CardHeader title="Hasil scan" description="Sesuaikan gram tiap item, lalu simpan." />
+                      <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-950 ring-1 ring-amber-200/80">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                        {scanResult.limitations}
+                      </p>
+
+                      {keptItems.length === 0 ? (
+                        <div className="hatch mt-4 rounded-2xl px-5 py-8 text-center">
+                          <p className="text-sm font-semibold text-ink-950">Tidak ada item makanan terpilih</p>
+                          <p className="mt-1 text-[13px] text-ink-600">
+                            Coba foto lebih jelas atau gunakan tab Catat dari Teks.
+                          </p>
+                        </div>
+                      ) : (
+                        <ul className="mt-4 space-y-2.5">
+                          {keptItems.map((it) => {
+                            const grams = scanGrams[it.item_id] ?? it.estimated_grams;
+                            const scale = it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
+                            return (
+                              <li
+                                key={it.item_id}
+                                className="flex flex-col gap-3 rounded-2xl bg-ink-50 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-ink-950">
+                                    {it.name}{" "}
+                                    <span className="num text-[12px] font-normal text-ink-500">
+                                      (porsi {it.portion} · yakin {Math.round(it.confidence * 100)}%)
+                                    </span>
+                                  </p>
+                                  <p className="num mt-0.5 text-[12px] text-ink-600">
+                                    {Math.round(it.nutrition.calories * scale)} kkal · P{" "}
+                                    {(it.nutrition.protein_g * scale).toFixed(1)}g
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <label className="flex items-center gap-2 text-[12px] font-medium text-ink-600">
+                                    Gram
+                                    <input
+                                      type="number"
+                                      min={5}
+                                      max={2000}
+                                      step={5}
+                                      value={grams}
+                                      onChange={(e) =>
+                                        setScanGrams((prev) => ({
+                                          ...prev,
+                                          [it.item_id]: Number(e.target.value) || 0,
+                                        }))
+                                      }
+                                      className={`${NUM_INPUT} w-24`}
+                                    />
+                                  </label>
+                                  <IconButton
+                                    label="Hapus item ini"
+                                    onClick={() => setRemovedScanIds((prev) => [...prev, it.item_id])}
+                                    className="hover:bg-coral-soft hover:text-coral"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  </IconButton>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+
+                      <div className="tint-mint mt-4 rounded-2xl p-4">
+                        <p className="text-[12px] font-medium text-ink-600">Total</p>
+                        <p className="num mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[32px] font-medium leading-tight tracking-[-0.03em] text-ink-950">
+                          <span>
+                            {Math.round(totalKcal)}
+                            <span className="ml-1.5 text-[13px] font-normal tracking-normal text-ink-500">kkal</span>
+                          </span>
+                          <span className="text-[15px] tracking-normal text-ink-700">
+                            P {totalProtein.toFixed(1)}g
+                          </span>
+                        </p>
+                        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                          <label className="flex items-center gap-2 text-[12px] font-medium text-ink-600">
+                            Harga Rp
                             <input
                               type="number"
-                              min={5}
-                              max={2000}
-                              step={5}
-                              value={grams}
-                              onChange={(e) =>
-                                setScanGrams((prev) => ({
-                                  ...prev,
-                                  [it.item_id]: Number(e.target.value) || 0,
-                                }))
-                              }
-                              className="w-20 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-medium"
+                              min={0}
+                              step={500}
+                              value={scanPrice}
+                              onChange={(e) => setScanPrice(e.target.value)}
+                              className={`${NUM_INPUT} w-32 flex-1 sm:flex-none`}
                             />
-                            <button
-                              type="button"
-                              title="Hapus item ini"
-                              onClick={() =>
-                                setRemovedScanIds((prev) => [
-                                  ...prev,
-                                  it.item_id,
-                                ])
-                              }
-                              className="p-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                          </label>
+                          <Button
+                            disabled={confirmingScan || keptItems.length === 0}
+                            onClick={handleConfirmScan}
+                            className="sm:ml-auto"
+                          >
+                            {confirmingScan ? (
+                              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                            ) : (
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            )}
+                            Konfirmasi & Simpan ke Tracker
+                          </Button>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
+                      </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-ink-100">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-xs font-medium text-ink-900">
-                      Total: {Math.round(totalKcal)} kkal · P{" "}
-                      {totalProtein.toFixed(1)}g
+                      <div className="mt-4">
+                        <MedicalDisclaimer text={scanResult.disclaimer} />
+                      </div>
+                    </Card>
+                  );
+                })()
+              ) : (
+                !scanError && (
+                  <div className="hatch hidden flex-col items-center justify-center rounded-3xl px-6 py-14 text-center xl:flex">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink-500 shadow-card">
+                      <ScanLine className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs font-medium text-ink-900">
-                        Harga (Rp):
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={500}
-                        value={scanPrice}
-                        onChange={(e) => setScanPrice(e.target.value)}
-                        className="w-32 rounded-xl border border-ink-200 px-3 py-2 text-xs font-medium"
-                      />
-                    </div>
+                    <p className="mt-3 max-w-xs text-sm text-ink-600">
+                      Hasil scan muncul di sini. Kamu bisa ubah gram tiap item sebelum menyimpan.
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={confirmingScan || keptItems.length === 0}
-                    onClick={handleConfirmScan}
-                    className="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                  >
-                    {confirmingScan ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Check className="h-4 w-4" />
-                    )}
-                    Konfirmasi & Simpan ke Tracker
-                  </button>
-                </div>
-
-                <MedicalDisclaimer text={scanResult.disclaimer} />
-              </div>
-              );
-            })()}
+                )
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -1267,31 +1365,35 @@ function AsistenContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
           <div
             className="fixed inset-0 bg-ink-950/40 backdrop-blur-[2px]"
+            aria-hidden="true"
             onClick={() => setVendorModalOpen(false)}
           />
-          <div className="relative w-full max-w-xl max-h-[85vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-ink-100">
-            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-ink-100 flex items-center justify-between">
-              <h2 className="font-medium text-ink-950 text-sm truncate pr-3">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeVendorDetail?.name || "Menu Tempat Makan"}
+            className="anim-rise relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface shadow-float"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-ink-100 bg-white/95 px-5 py-3.5 backdrop-blur">
+              <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
                 {activeVendorDetail?.name || "Menu Tempat Makan"}
               </h2>
-              <button
-                type="button"
-                onClick={() => setVendorModalOpen(false)}
-                className="p-1.5 rounded-lg text-ink-800 hover:bg-ink-50 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <IconButton label="Tutup" onClick={() => setVendorModalOpen(false)}>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
             </div>
-            <div className="p-5 space-y-3">
+            <div className="space-y-3 p-5">
               {vendorDetailLoading ? (
-                <div className="py-10 flex flex-col items-center gap-2 text-ink-800">
-                  <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                  <p className="text-xs">Memuat menu lengkap...</p>
+                <div className="space-y-2.5" aria-label="Memuat menu lengkap">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="skeleton h-[72px] rounded-2xl!" />
+                  ))}
+                  <p className="sr-only">Memuat menu lengkap...</p>
                 </div>
               ) : activeVendorDetail?.grab_menu &&
                 activeVendorDetail.grab_menu.categories.length > 0 ? (
-                <div className="space-y-3">
-                  <p className="text-xs text-ink-700 font-medium">
+                <div className="space-y-2.5">
+                  <p className="text-[12px] font-medium text-ink-500">
                     Menu & harga asli GrabFood ({activeVendorDetail.grab_menu.item_count} item)
                   </p>
                   {activeVendorDetail.grab_menu.categories
@@ -1301,38 +1403,34 @@ function AsistenContent() {
                     .map((dish) => (
                       <div
                         key={dish.id}
-                        className="rounded-2xl border border-ink-100 p-3 flex gap-3 items-start bg-white"
+                        className="flex items-start gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink-100"
                       >
                         {dish.photo_url && (
                           <PlaceImage
                             src={dish.photo_url}
                             alt={dish.name}
-                            className="h-16 w-16 rounded-xl object-cover shrink-0 border border-ink-100"
+                            className="h-16 w-16 shrink-0 rounded-2xl object-cover"
                           />
                         )}
-                        <div className="flex-1 min-w-0 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium text-xs text-ink-950 leading-snug">
-                              {dish.name}
-                            </p>
-                            <span className="font-medium text-xs text-brand shrink-0">
+                            <p className="text-[13px] font-semibold leading-snug text-ink-950">{dish.name}</p>
+                            <span className="num shrink-0 text-[13px] font-medium text-brand">
                               {dish.discounted_price_display || dish.price_display}
                             </span>
                           </div>
                           {dish.description && (
-                            <p className="text-[11px] text-ink-800/75 line-clamp-2">
-                              {dish.description}
-                            </p>
+                            <p className="line-clamp-2 text-[12px] text-ink-500">{dish.description}</p>
                           )}
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            className="mt-1"
                             onClick={() => {
                               setVendorModalOpen(false);
                               setLogMenu({
                                 name: dish.name,
                                 vendor_name: activeVendorDetail.name,
-                                price_idr:
-                                  dish.discounted_price_idr ?? dish.price_idr,
+                                price_idr: dish.discounted_price_idr ?? dish.price_idr,
                                 nutrition: {
                                   calories: 450,
                                   protein_g: 20,
@@ -1341,11 +1439,10 @@ function AsistenContent() {
                                 },
                               });
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-brand text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             Catat
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -1355,23 +1452,21 @@ function AsistenContent() {
                   {activeVendorDetail.menus.map((m) => (
                     <div
                       key={m.menu_id}
-                      className="rounded-2xl border border-ink-100 p-3 flex items-center justify-between gap-3"
+                      className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink-100"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-xs text-ink-950">
-                          {m.name}
-                        </p>
-                        <p className="text-[11px] text-ink-700">
+                        <p className="text-[13px] font-semibold text-ink-950">{m.name}</p>
+                        <p className="num text-[12px] text-ink-500">
                           {Math.round(m.nutrition.calories)} kkal · P{" "}
                           {m.nutrition.protein_g.toFixed(1)}g
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-medium text-xs text-brand">
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="num text-[13px] font-medium text-brand">
                           {formatRupiah(m.price_idr)}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
                           onClick={() => {
                             setVendorModalOpen(false);
                             setLogMenu({
@@ -1382,10 +1477,10 @@ function AsistenContent() {
                               nutrition: m.nutrition,
                             });
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-brand text-white text-[11px] font-medium cursor-pointer"
                         >
-                          + Catat
-                        </button>
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Catat
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -1407,8 +1502,8 @@ export default function AsistenPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-paper">
-          <Loader2 className="h-6 w-6 animate-spin text-brand" />
+        <div className="flex min-h-screen items-center justify-center bg-canvas">
+          <Loader2 className="h-6 w-6 animate-spin text-brand motion-reduce:animate-none" />
         </div>
       }
     >

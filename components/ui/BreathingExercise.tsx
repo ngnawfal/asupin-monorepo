@@ -15,11 +15,33 @@ const PHASES: ReadonlyArray<{ id: Phase; label: string; seconds: number }> = [
 ];
 const CYCLE_SECONDS = PHASES.reduce((sum, p) => sum + p.seconds, 0);
 
-const RING_RADIUS = 46;
+const RING_RADIUS = 47;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 1;
+
+/** Glass rings from the outside in; outer rings trail the core a little so the breath feels soft. */
+const RINGS: ReadonlyArray<{ inset: string; className: string; style?: React.CSSProperties; lagMs: number }> = [
+  { inset: "inset-[7%]", className: "border border-white/10 bg-white/[0.04]", lagMs: 240 },
+  { inset: "inset-[16%]", className: "border border-white/15 bg-white/[0.06]", lagMs: 120 },
+  {
+    inset: "inset-[25%]",
+    className:
+      "border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_20px_60px_-20px_rgba(212,243,106,0.45)] backdrop-blur-md",
+    style: {
+      background:
+        "radial-gradient(circle at 35% 28%, rgba(212,243,106,0.42), rgba(42,157,146,0.22) 55%, rgba(255,255,255,0.06) 100%)",
+    },
+    lagMs: 0,
+  },
+];
+
+const FOCUS_DARK =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime focus-visible:ring-offset-2 focus-visible:ring-offset-forest";
+const PILL = `press inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-[background-color,filter] cursor-pointer ${FOCUS_DARK}`;
+const PILL_LIME = `${PILL} bg-lime text-forest hover:brightness-95`;
+const PILL_GLASS = `${PILL} glass text-white hover:bg-white/20`;
 
 function getPhaseAt(elapsedSec: number) {
   const pos = elapsedSec % CYCLE_SECONDS;
@@ -49,6 +71,7 @@ function usePrefersReducedMotion(): boolean {
   );
 }
 
+/** Guided 4-4-6 breathing on a forest surface: glass rings breathe, a lime ring tracks the minute. */
 export function BreathingExercise({
   onClose,
   autoStart = false,
@@ -96,9 +119,10 @@ export function BreathingExercise({
 
   const { phase, inPhase } = getPhaseAt(elapsed);
   const active = status === "running";
+  const inSession = active || status === "paused";
   const countdown = phase.seconds - inPhase;
 
-  // The circle rests small, grows on inhale, stays big on hold, shrinks on exhale.
+  // The rings rest small, grow on inhale, stay big on hold, shrink on exhale.
   const scale = active
     ? phase.id === "exhale"
       ? MIN_SCALE
@@ -128,207 +152,175 @@ export function BreathingExercise({
   const remainingTotal = Math.max(0, durationSec - elapsed);
 
   return (
-    <div className="relative bg-white rounded-2xl border border-ink-100 shadow-xs p-5 sm:p-6 flex flex-col items-center text-center">
+    <div className="surface-forest relative flex flex-col items-center overflow-hidden rounded-3xl px-5 pb-7 pt-8 text-center shadow-float sm:px-10 sm:pb-10 sm:pt-10">
       {onClose && (
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup latihan napas"
-          className="absolute top-3 right-3 p-2 rounded-lg text-ink-800 hover:bg-ink-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          title="Tutup latihan napas"
+          className={`press glass absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20 cursor-pointer ${FOCUS_DARK}`}
         >
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
       )}
 
-      <h2 className="text-base font-medium text-ink-950">
+      <span className="glass inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white/85">
+        Latihan napas
+      </span>
+      <h2 className="mt-3 text-[20px] font-semibold tracking-[-0.01em] text-white sm:text-[22px]">
         Napas 4-4-6, {durationSec} detik
       </h2>
-      <p className="text-xs text-ink-800/75 mt-0.5 max-w-xs">
+      <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-white/70">
         Tarik napas 4 detik, tahan 4 detik, hembuskan pelan 6 detik.
       </p>
 
       {reducedMotion ? (
-        <div className="w-full max-w-xs mt-6">
-          <div className="rounded-2xl bg-brand-soft border border-ink-200 px-4 py-6">
-            <p
-              aria-live="polite"
-              className="text-2xl font-medium text-ink-950"
-            >
+        <div className="mt-7 w-full max-w-xs">
+          <div className="glass rounded-2xl px-5 py-7">
+            <p aria-live="polite" className="text-[30px] font-light tracking-[-0.02em] text-white">
               {centerWord}
             </p>
-            {(active || status === "paused") && (
-              <p aria-hidden="true" className="mt-1 text-4xl font-medium tabular-nums text-brand">
+            {inSession && (
+              <p aria-hidden="true" className="num mt-1 text-[32px] font-medium text-lime">
                 {countdown}
               </p>
             )}
             <div
-              className="mt-4 h-3 rounded-full bg-white border border-ink-200 overflow-hidden"
+              className="mt-5 h-2 overflow-hidden rounded-full bg-white/15"
               role="progressbar"
               aria-label="Kemajuan fase napas"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={
-                active || status === "paused" ? Math.round(phaseFill * 100) : 0
-              }
+              aria-valuenow={inSession ? Math.round(phaseFill * 100) : 0}
             >
               <div
-                className="h-full bg-brand"
-                style={{
-                  width: `${
-                    active || status === "paused" ? phaseFill * 100 : 0
-                  }%`,
-                }}
+                className="h-full rounded-full bg-lime"
+                style={{ width: `${inSession ? phaseFill * 100 : 0}%` }}
               />
             </div>
           </div>
         </div>
       ) : (
-        <div className="relative mt-6 h-64 w-64 max-w-full aspect-square">
-          <svg
-            viewBox="0 0 100 100"
-            className="absolute inset-0 h-full w-full -rotate-90"
-            aria-hidden="true"
-          >
+        <div className="relative mt-7 aspect-square w-full max-w-[280px] sm:max-w-[320px]">
+          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+            <circle cx="50" cy="50" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" />
             <circle
               cx="50"
               cy="50"
               r={RING_RADIUS}
               fill="none"
-              stroke="#d1ebdd"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx="50"
-              cy="50"
-              r={RING_RADIUS}
-              fill="none"
-              stroke="#1b7a56"
-              strokeWidth="2.5"
+              stroke="var(--lime)"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={RING_CIRCUMFERENCE * (1 - totalProgress)}
               style={{ transition: "stroke-dashoffset 1s linear" }}
             />
           </svg>
-          <div
-            aria-hidden="true"
-            className="absolute inset-6 rounded-full bg-ink-100/70"
-            style={{
-              transform: `scale(${scale})`,
-              transitionProperty: "transform",
-              transitionDuration: `${scaleDurationMs}ms`,
-              transitionTimingFunction: "ease-in-out",
-              willChange: "transform",
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-10 rounded-full bg-brand-soft border-2 border-ink-300 shadow-inner"
-            style={{
-              transform: `scale(${scale})`,
-              transitionProperty: "transform",
-              transitionDuration: `${scaleDurationMs}ms`,
-              transitionTimingFunction: "ease-in-out",
-              willChange: "transform",
-            }}
-          />
+          {RINGS.map((ring) => (
+            <div
+              key={ring.inset}
+              aria-hidden="true"
+              className={`absolute ${ring.inset} rounded-full ${ring.className}`}
+              style={{
+                ...ring.style,
+                transform: `scale(${scale})`,
+                transitionProperty: "transform",
+                transitionDuration: `${scaleDurationMs}ms`,
+                transitionDelay: active ? `${ring.lagMs}ms` : "0ms",
+                transitionTimingFunction: "cubic-bezier(0.45, 0, 0.55, 1)",
+                willChange: "transform",
+              }}
+            />
+          ))}
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <p
               aria-live="polite"
-              className="text-xl font-medium text-ink-950"
+              className="text-[28px] font-light leading-tight tracking-[-0.02em] text-white sm:text-[32px]"
             >
               {centerWord}
             </p>
-            {(active || status === "paused") && (
-              <p
-                aria-hidden="true"
-                className="text-3xl font-medium tabular-nums text-brand leading-tight"
-              >
-                {countdown}
+            {inSession && (
+              <p aria-hidden="true" className="num mt-1 text-[15px] font-medium text-lime">
+                {countdown} detik
               </p>
             )}
           </div>
         </div>
       )}
 
+      <ol className="mt-6 flex flex-wrap items-center justify-center gap-1.5" aria-label="Urutan napas">
+        {PHASES.map((p) => {
+          const current = inSession && p.id === phase.id;
+          return (
+            <li
+              key={p.id}
+              aria-current={current ? "step" : undefined}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${
+                current ? "bg-lime text-forest" : "glass text-white/80"
+              }`}
+            >
+              {p.label}
+              <span className={`num hidden sm:inline ${current ? "text-forest/70" : "text-white/55"}`}>
+                {p.seconds} dtk
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
       {status === "done" ? (
-        <div role="status" className="mt-5">
-          <p className="text-sm font-medium text-ink-950">
-            Selesai. Rasakan napasmu sebentar.
-          </p>
+        <div role="status" className="mt-4">
+          <p className="text-sm font-medium text-white">Selesai. Rasakan napasmu sebentar.</p>
         </div>
       ) : (
-        <p className="mt-4 text-xs text-ink-800/75 tabular-nums">
-          {status === "idle"
-            ? `Total ${durationSec} detik`
-            : `Sisa ${remainingTotal} detik`}
+        <p className="num mt-4 text-[13px] text-white/65">
+          {status === "idle" ? `Total ${durationSec} detik` : `Sisa ${remainingTotal} detik`}
         </p>
       )}
 
       {reducedMotion && status !== "idle" && (
         <div
-          className="w-full max-w-xs mt-2 h-1.5 rounded-full bg-ink-100 overflow-hidden"
+          className="mt-2 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/15"
           role="progressbar"
           aria-label="Kemajuan total latihan"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(totalProgress * 100)}
         >
-          <div
-            className="h-full bg-ink-700"
-            style={{ width: `${totalProgress * 100}%` }}
-          />
+          <div className="h-full rounded-full bg-lime" style={{ width: `${totalProgress * 100}%` }} />
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
         {status === "idle" && (
-          <button
-            type="button"
-            onClick={start}
-            className="press anim-glow inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            <Play className="h-4 w-4" />
+          <button type="button" onClick={start} className={`${PILL_LIME} anim-glow min-w-36`}>
+            <Play className="h-4 w-4" aria-hidden="true" />
             Mulai
           </button>
         )}
         {status === "running" && (
-          <button
-            type="button"
-            onClick={() => setStatus("paused")}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            <Pause className="h-4 w-4" />
+          <button type="button" onClick={() => setStatus("paused")} className={`${PILL_LIME} min-w-32`}>
+            <Pause className="h-4 w-4" aria-hidden="true" />
             Jeda
           </button>
         )}
         {status === "paused" && (
-          <button
-            type="button"
-            onClick={() => setStatus("running")}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            <Play className="h-4 w-4" />
+          <button type="button" onClick={() => setStatus("running")} className={`${PILL_LIME} min-w-32`}>
+            <Play className="h-4 w-4" aria-hidden="true" />
             Lanjut
           </button>
         )}
-        {(status === "running" || status === "paused") && (
-          <button
-            type="button"
-            onClick={stop}
-            className="press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-ink-200 bg-white hover:bg-ink-50 text-ink-900 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <Square className="h-4 w-4" />
+        {inSession && (
+          <button type="button" onClick={stop} className={PILL_GLASS}>
+            <Square className="h-4 w-4" aria-hidden="true" />
             Berhenti
           </button>
         )}
         {status === "done" && (
-          <button
-            type="button"
-            onClick={start}
-            className="press inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            <RotateCcw className="h-4 w-4" />
+          <button type="button" onClick={start} className={`${PILL_LIME} min-w-36`}>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Ulangi
           </button>
         )}
@@ -398,7 +390,7 @@ export function BreathingModal({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Latihan napas 1 menit"
-        className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl"
+        className="anim-rise relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl"
       >
         <BreathingExercise autoStart onClose={onClose} />
       </div>

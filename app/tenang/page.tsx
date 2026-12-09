@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronRight, ExternalLink, MessageCircleHeart } from "lucide-react";
+import { ArrowUpRight, ExternalLink, LifeBuoy, MessageCircleHeart } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { BreathingExercise } from "@/components/ui/BreathingExercise";
 
@@ -10,51 +10,60 @@ export default function TenangPage() {
   return (
     <AppShell
       title="Mode Tenang"
-      subtitle="Satu menit untuk napas pelan. Cocok kalau lagi tegang, cemas, atau susah fokus."
+      subtitle="Satu menit napas pelan saat tegang, cemas, atau susah fokus."
     >
-      <div className="max-w-xl mx-auto space-y-4">
+      <div className="mx-auto max-w-3xl space-y-5">
         <div className="anim-rise">
           <BreathingExercise autoStart={false} />
         </div>
 
-        <Link
-          href="/asisten"
-          className="anim-rise press group flex items-center gap-3 bg-white rounded-2xl border border-ink-100 shadow-xs p-5 hover:border-brand transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          style={{ "--d": "80ms" } as React.CSSProperties}
-        >
-          <span className="h-10 w-10 shrink-0 rounded-xl bg-brand-soft text-brand flex items-center justify-center">
-            <MessageCircleHeart className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm font-medium text-ink-950">
-              Butuh teman cerita?
-            </span>
-            <span className="block text-xs text-ink-800/75 mt-0.5">
-              Curhat ke Asisten Asupin. Tidak ada yang dihakimi.
-            </span>
-          </span>
-          <ChevronRight
-            className="h-4 w-4 text-ink-700/60 group-hover:text-brand"
-            aria-hidden="true"
-          />
-        </Link>
-
-        <div
-          className="anim-rise rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-          style={{ "--d": "160ms" } as React.CSSProperties}
-        >
-          <p className="font-medium">
-            Ini latihan relaksasi umum, bukan pengganti bantuan profesional.
-          </p>
-          <a
-            href="https://www.healing119.id"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1.5 font-medium text-amber-900 underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 rounded"
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Link
+            href="/asisten"
+            className="anim-rise press group flex items-start gap-3.5 rounded-3xl bg-surface p-5 card-raise transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:p-6"
+            style={{ "--d": "80ms" } as React.CSSProperties}
           >
-            Cari dukungan di Healing119.id
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-soft text-teal">
+              <MessageCircleHeart className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+                Butuh teman cerita?
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed text-ink-600">
+                Curhat ke Asisten Asupin. Tidak ada yang dihakimi.
+              </span>
+            </span>
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-50 text-ink-700 transition-colors group-hover:bg-forest group-hover:text-white"
+              aria-hidden="true"
+            >
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
+          </Link>
+
+          <section
+            className="anim-rise flex items-start gap-3.5 rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200/80 sm:p-6"
+            style={{ "--d": "160ms" } as React.CSSProperties}
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-amber-700">
+              <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium leading-relaxed text-amber-950">
+                Ini latihan relaksasi umum, bukan pengganti bantuan profesional.
+              </p>
+              <a
+                href="https://www.healing119.id"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-amber-950 ring-1 ring-amber-300 transition-colors hover:bg-amber-100/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              >
+                Cari dukungan di Healing119.id
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </section>
         </div>
       </div>
     </AppShell>

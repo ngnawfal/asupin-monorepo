@@ -1,9 +1,21 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bookmark, BookOpen, Clock, Loader2 } from "lucide-react";
+import {
+  Bookmark,
+  BookOpen,
+  Clock,
+  Dumbbell,
+  HeartPulse,
+  Loader2,
+  Sparkles,
+  Store,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { Button, IconButton, Segmented } from "@/components/ds";
 import { api, ApiError } from "@/lib/api";
 import { CATEGORY_LABELS } from "@/lib/format";
 import type { EducationTip } from "@/lib/types";
@@ -16,10 +28,21 @@ const CATEGORIES = [
   { code: "protein_hemat", label: "Protein Hemat" },
 ];
 
+/** Same icon and tint for the same category everywhere on the page. */
+const CATEGORY_LOOK: Record<string, { icon: LucideIcon; tint: string }> = {
+  warteg_hacks: { icon: Store, tint: "tint-lime" },
+  maag_gerd: { icon: HeartPulse, tint: "tint-teal" },
+  diet_hemat: { icon: Wallet, tint: "tint-mint" },
+  protein_hemat: { icon: Dumbbell, tint: "tint-sky" },
+};
+const DEFAULT_LOOK = { icon: BookOpen, tint: "tint-mint" };
+
+type View = "all" | "bookmarks";
+
 export default function EdukasiPage() {
   const { isAuthenticated, authReady, toast } = useApp();
 
-  const [tab, setTab] = useState<"all" | "bookmarks">("all");
+  const [tab, setTab] = useState<View>("all");
   const [category, setCategory] = useState("");
   const [tips, setTips] = useState<EducationTip[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -97,133 +120,181 @@ export default function EdukasiPage() {
   }
 
   return (
-    <AppShell
-      title="Edukasi Gizi"
-      subtitle="Tips singkat yang dipersonalisasi sesuai kondisi medis dan tujuan gizimu."
-    >
+    <AppShell title="Edukasi Gizi" subtitle="Tips gizi singkat sesuai kondisimu.">
       <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="bg-white rounded-2xl border border-ink-100 p-1.5 inline-flex gap-1 self-start">
-            <button
-              type="button"
-              onClick={() => setTab("all")}
-              className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
-                tab === "all"
-                  ? "bg-brand text-white"
-                  : "text-ink-900 hover:bg-ink-50"
-              }`}
-            >
-              Untukmu
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("bookmarks")}
-              className={`px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                tab === "bookmarks"
-                  ? "bg-brand text-white"
-                  : "text-ink-900 hover:bg-ink-50"
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Tersimpan
-            </button>
-          </div>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <Segmented<View>
+            label="Tampilan tips"
+            value={tab}
+            onChange={setTab}
+            className="self-start"
+            options={[
+              {
+                value: "all",
+                label: (
+                  <>
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    Untukmu
+                  </>
+                ),
+              },
+              {
+                value: "bookmarks",
+                label: (
+                  <>
+                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                    Tersimpan
+                  </>
+                ),
+              },
+            ]}
+          />
 
           {tab === "all" && (
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c.code}
-                  type="button"
-                  onClick={() => setCategory(c.code)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                    category === c.code
-                      ? "bg-brand text-white border-brand"
-                      : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Kategori tips">
+              {CATEGORIES.map((c) => {
+                const active = category === c.code;
+                return (
+                  <button
+                    key={c.code}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategory(c.code)}
+                    className={`press inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+                      active
+                        ? "bg-forest text-white"
+                        : "bg-surface text-ink-700 ring-1 ring-ink-100 hover:bg-ink-50 hover:text-ink-900"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center gap-2 text-ink-800">
-            <Loader2 className="h-7 w-7 animate-spin text-brand" />
-            <p className="text-sm">Memuat tips edukasi...</p>
+          <div
+            className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+            aria-busy="true"
+            aria-label="Memuat tips edukasi"
+          >
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-3xl bg-surface p-5 card-raise sm:p-6">
+                <div className="flex items-center gap-3">
+                  <div className="skeleton h-11 w-11 rounded-full!" />
+                  <div className="skeleton h-4 w-28" />
+                </div>
+                <div className="skeleton mt-5 h-5 w-3/4" />
+                <div className="skeleton mt-3 h-3.5 w-full" />
+                <div className="skeleton mt-2 h-3.5 w-5/6" />
+                <div className="skeleton mt-6 h-7 w-32 rounded-full!" />
+              </div>
+            ))}
           </div>
         ) : tips.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-ink-100 p-10 text-center space-y-2">
-            <BookOpen className="h-10 w-10 text-ink-300 mx-auto" />
-            <p className="font-medium text-ink-950">
+          <div className="flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center card-raise">
+            <span className="hatch flex h-16 w-16 items-center justify-center rounded-full text-ink-500">
+              {tab === "bookmarks" ? (
+                <Bookmark className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <BookOpen className="h-6 w-6" aria-hidden="true" />
+              )}
+            </span>
+            <p className="mt-4 text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
               {tab === "bookmarks"
                 ? "Belum ada tips yang kamu simpan"
                 : "Tidak ada tips untuk kategori ini"}
             </p>
+            <p className="mt-1 max-w-sm text-sm text-ink-600">
+              {tab === "bookmarks"
+                ? "Tekan ikon simpan di kartu tips supaya gampang dibaca lagi nanti."
+                : "Coba lihat semua kategori dulu."}
+            </p>
+            <Button
+              className="mt-5"
+              onClick={() => (tab === "bookmarks" ? setTab("all") : setCategory(""))}
+            >
+              {tab === "bookmarks" ? "Lihat tips untukmu" : "Lihat semua tips"}
+            </Button>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {tips.map((tip) => (
-                <article
-                  key={tip.id}
-                  className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-ink-50 text-brand text-[11px] font-medium">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {tips.map((tip, i) => {
+                const look = CATEGORY_LOOK[tip.category] ?? DEFAULT_LOOK;
+                const Icon = look.icon;
+                return (
+                  <article
+                    key={tip.id}
+                    className="anim-rise flex flex-col rounded-3xl bg-surface p-5 card-raise sm:p-6"
+                    style={{ "--d": `${Math.min(i, 6) * 50}ms` } as React.CSSProperties}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-forest ${look.tint}`}
+                        aria-hidden="true"
+                      >
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <p className="truncate text-[12px] font-medium text-ink-600">
                           {CATEGORY_LABELS[tip.category] || tip.category}
-                        </span>
+                        </p>
                         {tip.relevance >= 2 && (
-                          <span className="px-2 py-0.5 rounded-full bg-ink-100 text-ink-900 text-[10px] font-medium">
-                            Relevan Untukmu
+                          <span className="mt-1 inline-flex h-6 items-center gap-1 rounded-full bg-lime px-2.5 text-[11px] font-semibold text-forest">
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                            Relevan untukmu
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
+                      <IconButton
+                        label={tip.bookmarked ? "Hapus dari tersimpan" : "Simpan tips"}
+                        active={tip.bookmarked}
+                        aria-pressed={tip.bookmarked}
                         disabled={togglingId === tip.id}
                         onClick={() => toggleBookmark(tip)}
-                        className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-                          tip.bookmarked
-                            ? "bg-brand text-white border-brand"
-                            : "bg-white text-ink-700 border-ink-200 hover:bg-ink-50"
-                        }`}
+                        className="disabled:opacity-60"
                       >
-                        <Bookmark className="h-4 w-4" />
-                      </button>
+                        {togglingId === tip.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                        ) : (
+                          <Bookmark
+                            className="h-4 w-4"
+                            fill={tip.bookmarked ? "currentColor" : "none"}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </IconButton>
                     </div>
 
-                    <h3 className="font-medium text-ink-950 text-base leading-snug">
+                    <h3 className="mt-4 text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink-950">
                       {tip.title}
                     </h3>
-                    <p className="text-sm text-ink-900/80 leading-relaxed">
+                    <p className="mt-2 flex-1 whitespace-pre-line text-sm leading-relaxed text-ink-600">
                       {tip.body_md}
                     </p>
-                  </div>
 
-                  <div className="pt-2 border-t border-ink-50 flex items-center gap-1.5 text-xs text-ink-700">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>Bacaan {tip.read_seconds} detik</span>
-                  </div>
-                </article>
-              ))}
+                    <div className="mt-5">
+                      <span className="num inline-flex h-7 items-center gap-1.5 rounded-full bg-ink-50 px-3 text-[12px] font-medium text-ink-600">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Bacaan {tip.read_seconds} detik
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
             {nextCursor && (
-              <div className="flex justify-center pt-2">
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={() => fetchTips(nextCursor)}
-                  className="px-5 py-2.5 rounded-xl bg-white border border-ink-200 hover:bg-ink-50 text-sm font-medium text-brand inline-flex items-center gap-2 cursor-pointer"
-                >
-                  {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Muat Lebih Banyak
-                </button>
+              <div className="flex justify-center pt-1">
+                <Button variant="secondary" disabled={loadingMore} onClick={() => fetchTips(nextCursor)}>
+                  {loadingMore && (
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  )}
+                  Muat lebih banyak
+                </Button>
               </div>
             )}
           </>

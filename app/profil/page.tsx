@@ -4,21 +4,28 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  Bell,
+  Beef,
   Check,
+  ChevronDown,
+  Coffee,
+  Droplet,
   Flame,
   Loader2,
   LogOut,
+  Moon,
   Save,
   ShieldCheck,
+  Sun,
   Trash2,
-  User,
+  Wheat,
+  type LucideIcon,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
 import { PushToggle } from "@/components/ui/PushToggle";
+import { Button, Card, CardHeader, Eyebrow, StatCard, TONE, SLOT_TONE } from "@/components/ds";
 import { api, ApiError, clearAuthSession } from "@/lib/api";
-import { GOAL_LABELS, RULE_KEY_LABELS } from "@/lib/format";
+import { GOAL_LABELS, RULE_KEY_LABELS, displayEmail } from "@/lib/format";
 import type {
   ActivityLevel,
   Goal,
@@ -32,6 +39,93 @@ const DEFAULT_REMINDERS: ReminderDto[] = [
   { slot: "Siang", local_time: "12:30", enabled: true },
   { slot: "Malam", local_time: "19:00", enabled: false },
 ];
+
+const SLOT_ICON: Record<string, LucideIcon> = { Pagi: Coffee, Siang: Sun, Malam: Moon };
+
+const INPUT =
+  "h-11 w-full rounded-full bg-ink-50 px-4 text-sm text-ink-950 ring-1 ring-transparent transition-[background-color,box-shadow] placeholder:text-ink-500 hover:ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand";
+
+const CHIP =
+  "press inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
+function Field({
+  id,
+  label,
+  className = "",
+  children,
+}: {
+  id: string;
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block pl-1 text-[12px] font-medium text-ink-600">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function SelectPill({
+  id,
+  value,
+  onChange,
+  children,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${INPUT} cursor-pointer appearance-none pr-10`}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500"
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
+
+function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+        checked ? "bg-brand" : "bg-ink-200"
+      }`}
+    >
+      <span
+        className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${
+          checked ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </button>
+  );
+}
 
 export default function ProfilPage() {
   const router = useRouter();
@@ -103,10 +197,25 @@ export default function ProfilPage() {
     setAllergies(profile.allergies);
   }, [profile]);
 
+  useEffect(() => {
+    if (!confirmDeleteOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setConfirmDeleteOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [confirmDeleteOpen]);
+
   function toggleList(list: string[], code: string) {
     return list.includes(code)
       ? list.filter((c) => c !== code)
       : [...list, code];
+  }
+
+  function updateReminder(idx: number, patch: Partial<ReminderDto>) {
+    setReminders((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+    );
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -189,314 +298,334 @@ export default function ProfilPage() {
     }
   }
 
+  const conditionOptions = medicalOptions?.medical_conditions || [
+    { code: "gerd", label: "Maag / GERD" },
+    { code: "diabetes", label: "Diabetes" },
+    { code: "hypertension", label: "Darah Tinggi" },
+    { code: "high_cholesterol", label: "Kolesterol Tinggi" },
+    { code: "gout", label: "Asam Urat" },
+  ];
+  const allergyOptions = medicalOptions?.allergies || [
+    { code: "peanut", label: "Kacang" },
+    { code: "seafood", label: "Seafood" },
+    { code: "egg", label: "Telur" },
+    { code: "milk", label: "Susu" },
+  ];
+
   return (
     <AppShell
       title="Profil & Medical Guard"
-      subtitle="Atur data tubuh, budget harian, riwayat kesehatan, dan pengingat makanmu."
+      subtitle="Atur data tubuh, kondisi kesehatan, budget, dan pengingat."
     >
-      <div className="space-y-6">
-        {/* Calculated Targets Card */}
-        {profile && (
-          <div className="bg-gradient-to-br from-brand to-[#135c40] text-white rounded-3xl p-6 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-lg font-medium flex items-center gap-2">
-                  <Flame className="h-5 w-5 text-ink-200" />
-                  Target Gizi Otomatis (Mifflin-St Jeor)
-                </h2>
-                <p className="text-xs text-ink-100/85 mt-0.5">
-                  Usia {profile.body.age} th ·{" "}
-                  {GOAL_LABELS[profile.goal] || profile.goal}
-                </p>
+      <div className="space-y-5">
+        {/* Profile hero */}
+        {profile ? (
+          <Card tone="forest" className="anim-rise relative overflow-hidden">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                <span
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lime text-[26px] font-semibold text-forest shadow-[0_0_0_6px_rgba(255,255,255,0.08)]"
+                  aria-hidden="true"
+                >
+                  {(profile.name.trim()[0] || "A").toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[22px] font-semibold tracking-[-0.02em] text-white">
+                    {profile.name}
+                  </p>
+                  <p className="truncate text-[13px] text-white/70">{displayEmail(profile.email)}</p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {[
+                      `${profile.body.age} tahun`,
+                      `${profile.body.height_cm} cm`,
+                      `${profile.body.weight_kg} kg`,
+                    ].map((chip) => (
+                      <span
+                        key={chip}
+                        className="glass num inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                    <span className="inline-flex h-7 items-center rounded-full bg-lime px-3 text-[12px] font-semibold text-forest">
+                      {GOAL_LABELS[profile.goal] || profile.goal}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-medium">
-                {profile.email}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-ink-100">BMR</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.bmr_kcal} kkal
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-ink-100">TDEE</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.tdee_kcal} kkal
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white text-brand p-3">
-                <p className="text-[11px] font-medium">Target Harian</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.target_kcal} kkal
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-ink-100">Protein</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.target_macros.protein_g} g
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-ink-100">Karbo</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.target_macros.carbs_g} g
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/12 p-3">
-                <p className="text-[11px] text-ink-100">Lemak</p>
-                <p className="text-base font-medium mt-0.5">
-                  {profile.nutrition_targets.target_macros.fat_g} g
+              <div className="grid grid-cols-2 gap-2.5 lg:w-[300px]">
+                {[
+                  { label: "BMR", value: profile.nutrition_targets.bmr_kcal },
+                  { label: "TDEE", value: profile.nutrition_targets.tdee_kcal },
+                ].map((m) => (
+                  <div key={m.label} className="glass rounded-2xl px-4 py-3">
+                    <p className="text-[12px] font-medium text-white/70">{m.label}</p>
+                    <p className="num mt-0.5 text-[24px] font-medium leading-tight tracking-[-0.03em] text-white">
+                      {m.value}
+                      <span className="ml-1 text-[12px] font-normal tracking-normal text-white/60">kkal</span>
+                    </p>
+                  </div>
+                ))}
+                <p className="col-span-2 text-[12px] text-white/60">
+                  Dihitung otomatis dengan rumus Mifflin-St Jeor.
                 </p>
               </div>
             </div>
+          </Card>
+        ) : (
+          <div className="skeleton h-[180px] rounded-3xl!" aria-hidden="true" />
+        )}
+
+        {/* Daily targets */}
+        {profile && (
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            <StatCard
+              icon={Flame}
+              tint="lime"
+              label="Target harian"
+              value={profile.nutrition_targets.target_kcal}
+              context="kkal per hari"
+              className="anim-rise"
+            />
+            <StatCard
+              icon={Beef}
+              tint="teal"
+              label="Protein"
+              value={profile.nutrition_targets.target_macros.protein_g}
+              unit="g"
+              context="Per hari"
+              className="anim-rise"
+              style={{ "--d": "60ms" } as React.CSSProperties}
+            />
+            <StatCard
+              icon={Wheat}
+              tint="mint"
+              label="Karbo"
+              value={profile.nutrition_targets.target_macros.carbs_g}
+              unit="g"
+              context="Per hari"
+              className="anim-rise"
+              style={{ "--d": "120ms" } as React.CSSProperties}
+            />
+            <StatCard
+              icon={Droplet}
+              tint="sky"
+              label="Lemak"
+              value={profile.nutrition_targets.target_macros.fat_g}
+              unit="g"
+              context="Per hari"
+              className="anim-rise"
+              style={{ "--d": "180ms" } as React.CSSProperties}
+            />
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Profile Edit Form */}
-          <form
-            onSubmit={handleSaveProfile}
-            className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4"
-          >
-            <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
-              <User className="h-4 w-4 text-brand" />
-              Data Profil & Budget
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Nama
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Tinggi (cm)
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Berat (kg)
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Tanggal Lahir
-                </label>
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Budget Harian (Rp)
-                </label>
-                <input
-                  type="number"
-                  step="1000"
-                  min={3000}
-                  value={dailyBudget}
-                  onChange={(e) => setDailyBudget(e.target.value)}
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Tujuan Gizi
-                </label>
-                <select
-                  value={goal}
-                  onChange={(e) => setGoal(e.target.value as Goal)}
-                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm bg-white"
-                >
-                  <option value="cutting">Cutting (−300 kkal)</option>
-                  <option value="maintain">Maintain (Tetap)</option>
-                  <option value="bulking">Bulking (+300 kkal)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Aktivitas
-                </label>
-                <select
-                  value={activityLevel}
-                  onChange={(e) =>
-                    setActivityLevel(e.target.value as ActivityLevel)
-                  }
-                  className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm bg-white"
-                >
-                  <option value="sedentary">Sedentary (1.2)</option>
-                  <option value="light">Ringan (1.375)</option>
-                  <option value="moderate">Sedang (1.55)</option>
-                  <option value="active">Tinggi (1.725)</option>
-                  <option value="very_active">Sangat Aktif (1.9)</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-ink-900 mb-1">
-                  Catatan Kondisi Lainnya
-                </label>
-                <input
-                  type="text"
-                  value={otherNote}
-                  onChange={(e) => setOtherNote(e.target.value)}
-                  placeholder="Disimpan sebagai catatan pribadi"
-                  className="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <label className="flex items-start gap-2.5 text-xs text-ink-800 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={consentTraining}
-                onChange={(e) => setConsentTraining(e.target.checked)}
-                className="mt-0.5 accent-brand"
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          {/* Profile form */}
+          <Card as="div">
+            <form onSubmit={handleSaveProfile}>
+              <CardHeader
+                title="Data tubuh & budget"
+                description="Dipakai untuk menghitung target gizi dan memilih menu sesuai dompetmu."
               />
-              <span>
-                Izinkan foto food-scan dipakai untuk pelatihan model (opsional;
-                tanpa centang foto dihapus setelah 90 hari).
-              </span>
-            </label>
 
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {savingProfile ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              Simpan Perubahan Profil
-            </button>
-          </form>
-
-          {/* Medical Guard & Reminders */}
-          <div className="space-y-6">
-            {/* Medical Guard */}
-            <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
-              <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
-                <ShieldCheck className="h-4 w-4 text-brand" />
-                Medical Guard (Penyakit & Alergi)
-              </h3>
-
-              <div>
-                <p className="text-xs font-medium text-ink-900 mb-2">
-                  Riwayat Penyakit
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    medicalOptions?.medical_conditions || [
-                      { code: "gerd", label: "Maag / GERD" },
-                      { code: "diabetes", label: "Diabetes" },
-                      { code: "hypertension", label: "Darah Tinggi" },
-                      { code: "high_cholesterol", label: "Kolesterol Tinggi" },
-                      { code: "gout", label: "Asam Urat" },
-                    ]
-                  ).map((mc) => {
-                    const active = medicalConditions.includes(mc.code);
-                    return (
-                      <button
-                        key={mc.code}
-                        type="button"
-                        onClick={() =>
-                          setMedicalConditions((p) => toggleList(p, mc.code))
-                        }
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1 cursor-pointer ${
-                          active
-                            ? "bg-brand text-white border-brand"
-                            : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
-                        }`}
-                      >
-                        {active && <Check className="h-3 w-3" />}
-                        {mc.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <Eyebrow className="mb-3">Data diri</Eyebrow>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field id="pf-name" label="Nama">
+                  <input
+                    id="pf-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id="pf-birth" label="Tanggal lahir">
+                  <input
+                    id="pf-birth"
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id="pf-height" label="Tinggi (cm)">
+                  <input
+                    id="pf-height"
+                    type="number"
+                    step="0.5"
+                    value={heightCm}
+                    onChange={(e) => setHeightCm(e.target.value)}
+                    className={`${INPUT} num`}
+                  />
+                </Field>
+                <Field id="pf-weight" label="Berat (kg)">
+                  <input
+                    id="pf-weight"
+                    type="number"
+                    step="0.5"
+                    value={weightKg}
+                    onChange={(e) => setWeightKg(e.target.value)}
+                    className={`${INPUT} num`}
+                  />
+                </Field>
               </div>
 
-              <div>
-                <p className="text-xs font-medium text-ink-900 mb-2">
-                  Alergi (Selalu Dikecualikan)
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    medicalOptions?.allergies || [
-                      { code: "peanut", label: "Kacang" },
-                      { code: "seafood", label: "Seafood" },
-                      { code: "egg", label: "Telur" },
-                      { code: "milk", label: "Susu" },
-                    ]
-                  ).map((al) => {
-                    const active = allergies.includes(al.code);
-                    return (
-                      <button
-                        key={al.code}
-                        type="button"
-                        onClick={() =>
-                          setAllergies((p) => toggleList(p, al.code))
-                        }
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1 cursor-pointer ${
-                          active
-                            ? "bg-red-600 text-white border-red-600"
-                            : "bg-white text-ink-900 border-ink-200 hover:bg-red-50"
-                        }`}
-                      >
-                        {active && <Check className="h-3 w-3" />}
-                        {al.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="my-5 border-t border-ink-100" />
+
+              <Eyebrow className="mb-3">Tujuan & budget</Eyebrow>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field id="pf-goal" label="Tujuan gizi">
+                  <SelectPill id="pf-goal" value={goal} onChange={(v) => setGoal(v as Goal)}>
+                    <option value="cutting">Cutting (−300 kkal)</option>
+                    <option value="maintain">Maintain (Tetap)</option>
+                    <option value="bulking">Bulking (+300 kkal)</option>
+                  </SelectPill>
+                </Field>
+                <Field id="pf-activity" label="Aktivitas">
+                  <SelectPill
+                    id="pf-activity"
+                    value={activityLevel}
+                    onChange={(v) => setActivityLevel(v as ActivityLevel)}
+                  >
+                    <option value="sedentary">Sedentary (1.2)</option>
+                    <option value="light">Ringan (1.375)</option>
+                    <option value="moderate">Sedang (1.55)</option>
+                    <option value="active">Tinggi (1.725)</option>
+                    <option value="very_active">Sangat Aktif (1.9)</option>
+                  </SelectPill>
+                </Field>
+                <Field id="pf-budget" label="Budget harian" className="sm:col-span-2">
+                  <div className="relative">
+                    <span
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-ink-500"
+                      aria-hidden="true"
+                    >
+                      Rp
+                    </span>
+                    <input
+                      id="pf-budget"
+                      type="number"
+                      step="1000"
+                      min={3000}
+                      value={dailyBudget}
+                      onChange={(e) => setDailyBudget(e.target.value)}
+                      className={`${INPUT} num pl-11`}
+                    />
+                  </div>
+                </Field>
+                <Field id="pf-note" label="Catatan kondisi lainnya" className="sm:col-span-2">
+                  <input
+                    id="pf-note"
+                    type="text"
+                    value={otherNote}
+                    onChange={(e) => setOtherNote(e.target.value)}
+                    placeholder="Disimpan sebagai catatan pribadi"
+                    className={INPUT}
+                  />
+                </Field>
+              </div>
+
+              <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-ink-50 p-3.5 text-[13px] leading-relaxed text-ink-700">
+                <input
+                  type="checkbox"
+                  checked={consentTraining}
+                  onChange={(e) => setConsentTraining(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand"
+                />
+                <span>
+                  Izinkan foto food-scan dipakai untuk pelatihan model (opsional;
+                  tanpa centang foto dihapus setelah 90 hari).
+                </span>
+              </label>
+
+              <div className="mt-5 flex justify-end">
+                <Button type="submit" disabled={savingProfile} className="w-full sm:w-auto">
+                  {savingProfile ? (
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Simpan perubahan profil
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          <div className="space-y-5">
+            {/* Medical Guard */}
+            <Card>
+              <CardHeader
+                title="Medical Guard"
+                description="Pilih kondisi dan alergimu. Menu yang tidak cocok akan ditandai."
+                action={
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand"
+                    aria-hidden="true"
+                  >
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                }
+              />
+
+              <p className="mb-2 text-[12px] font-medium text-ink-600">Riwayat penyakit</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Riwayat penyakit">
+                {conditionOptions.map((mc) => {
+                  const active = medicalConditions.includes(mc.code);
+                  return (
+                    <button
+                      key={mc.code}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMedicalConditions((p) => toggleList(p, mc.code))}
+                      className={`${CHIP} ${
+                        active
+                          ? "bg-forest text-white"
+                          : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+                      }`}
+                    >
+                      {active && <Check className="h-3.5 w-3.5 text-lime" aria-hidden="true" />}
+                      {mc.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mb-2 mt-5 text-[12px] font-medium text-ink-600">
+                Alergi (selalu dikecualikan)
+              </p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Alergi">
+                {allergyOptions.map((al) => {
+                  const active = allergies.includes(al.code);
+                  return (
+                    <button
+                      key={al.code}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAllergies((p) => toggleList(p, al.code))}
+                      className={`${CHIP} ${
+                        active
+                          ? "bg-coral-soft text-ink-950 ring-1 ring-coral"
+                          : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+                      }`}
+                    >
+                      {active && <Check className="h-3.5 w-3.5 text-coral" aria-hidden="true" />}
+                      {al.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {profile && profile.medical_guard_rules.length > 0 && (
-                <div className="rounded-xl bg-paper border border-ink-100 p-3">
-                  <p className="text-[11px] font-medium text-ink-800 mb-1.5">
-                    Aturan Aktif Saat Ini:
-                  </p>
+                <div className="mt-5 rounded-2xl bg-ink-50 p-3.5">
+                  <p className="mb-2 text-[12px] font-medium text-ink-600">Aturan aktif saat ini</p>
                   <div className="flex flex-wrap gap-1.5">
                     {profile.medical_guard_rules.map((r) => (
                       <span
                         key={r}
-                        className="px-2 py-0.5 rounded-full bg-white border border-ink-200 text-[11px] font-medium text-ink-900"
+                        className="inline-flex h-7 items-center rounded-full bg-white px-3 text-[12px] font-medium text-ink-800 ring-1 ring-ink-100"
                       >
                         {RULE_KEY_LABELS[r] || r}
                       </span>
@@ -505,162 +634,144 @@ export default function ProfilPage() {
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={savingMedical}
-                onClick={handleSaveMedical}
-                className="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {savingMedical ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ShieldCheck className="h-4 w-4" />
-                )}
-                Simpan Medical Guard
-              </button>
-            </div>
+              <div className="mt-5 flex justify-end">
+                <Button disabled={savingMedical} onClick={handleSaveMedical} className="w-full sm:w-auto">
+                  {savingMedical ? (
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Simpan Medical Guard
+                </Button>
+              </div>
+            </Card>
 
             {/* Reminders */}
-            <div className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs space-y-4">
-              <h3 className="font-medium text-ink-950 flex items-center gap-2 border-b border-ink-100 pb-3">
-                <Bell className="h-4 w-4 text-brand" />
-                Pengingat Makan
-              </h3>
+            <Card id="pengingat" className="scroll-mt-24">
+              <CardHeader
+                title="Pengingat makan"
+                description="Atur jam pengingat untuk tiap waktu makan."
+              />
 
               <PushToggle />
 
-              <div className="space-y-2.5">
-                {reminders.map((rem, idx) => (
-                  <div
-                    key={rem.slot}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-paper border border-ink-100 px-3.5 py-2.5"
-                  >
-                    <label className="flex items-center gap-2.5 text-sm font-medium text-ink-950 cursor-pointer">
+              <ul className="mt-3 divide-y divide-ink-100">
+                {reminders.map((rem, idx) => {
+                  const t = TONE[SLOT_TONE[rem.slot] ?? "ink"];
+                  const Icon = SLOT_ICON[rem.slot] ?? Sun;
+                  return (
+                    <li key={rem.slot} className="flex items-center gap-3 py-3">
+                      <span
+                        className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-full sm:flex ${t.soft} text-forest`}
+                        aria-hidden="true"
+                      >
+                        <Icon className="h-[18px] w-[18px]" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ink-950">Makan {rem.slot}</p>
+                        <p className="text-[12px] text-ink-500">{rem.enabled ? "Aktif" : "Mati"}</p>
+                      </div>
                       <input
-                        type="checkbox"
-                        checked={rem.enabled}
-                        onChange={(e) =>
-                          setReminders((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? { ...item, enabled: e.target.checked }
-                                : item
-                            )
-                          )
-                        }
-                        className="accent-brand h-4 w-4"
+                        type="time"
+                        aria-label={`Jam pengingat makan ${rem.slot}`}
+                        value={rem.local_time}
+                        onChange={(e) => updateReminder(idx, { local_time: e.target.value })}
+                        className="num h-10 rounded-full bg-ink-50 px-3.5 text-[13px] font-medium text-ink-950 ring-1 ring-transparent transition hover:ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                       />
-                      <span>Makan {rem.slot}</span>
-                    </label>
-                    <input
-                      type="time"
-                      value={rem.local_time}
-                      onChange={(e) =>
-                        setReminders((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, local_time: e.target.value }
-                              : item
-                          )
-                        )
-                      }
-                      className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-950"
-                    />
-                  </div>
-                ))}
-              </div>
+                      <Switch
+                        checked={rem.enabled}
+                        onChange={(v) => updateReminder(idx, { enabled: v })}
+                        label={`Pengingat makan ${rem.slot}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
 
-              <button
-                type="button"
-                disabled={savingReminders}
-                onClick={handleSaveReminders}
-                className="w-full py-2.5 rounded-xl border border-brand text-brand hover:bg-ink-50 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {savingReminders ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                Simpan Pengingat
-              </button>
-            </div>
+              <div className="mt-3 flex justify-end">
+                <Button disabled={savingReminders} onClick={handleSaveReminders} className="w-full sm:w-auto">
+                  {savingReminders ? (
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Simpan pengingat
+                </Button>
+              </div>
+            </Card>
           </div>
         </div>
 
-        {/* Account Actions */}
-        <div className="bg-white rounded-2xl border border-red-100 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h3 className="font-medium text-ink-950 text-sm">
-              Keamanan & Privasi Akun
-            </h3>
-            <p className="text-xs text-ink-800/75 mt-0.5">
+        {/* Account */}
+        <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+              Keamanan & privasi akun
+            </h2>
+            <p className="mt-0.5 max-w-xl text-[13px] leading-relaxed text-ink-500">
               Keluar dari sesi saat ini atau hapus permanen akun beserta seluruh
               catatan makan dan data kesehatanmu.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={logout}
-              className="px-4 py-2 rounded-xl border border-ink-200 hover:bg-ink-50 text-ink-900 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
+          <div className="flex shrink-0 flex-wrap gap-2.5">
+            <Button variant="secondary" onClick={logout} className="flex-1 sm:flex-none">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
               Keluar
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmDeleteOpen(true)}
-              className="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-              Hapus Akun
-            </button>
+            </Button>
+            <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)} className="flex-1 sm:flex-none">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Hapus akun
+            </Button>
           </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Delete Account Modal */}
+      {/* Delete account confirmation */}
       {confirmDeleteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-ink-950/50 backdrop-blur-[2px]"
+            aria-hidden="true"
             onClick={() => setConfirmDeleteOpen(false)}
           />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-red-200 p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-medium text-ink-950">
-                  Hapus Akun Permanen?
-                </h3>
-                <p className="text-xs text-ink-800/80 mt-1 leading-relaxed">
-                  Seluruh data profil, riwayat medis, catatan makan, rencana
-                  Mode Tanggal Tua, dan foto scan akan dihapus permanen dan
-                  tidak bisa dibatalkan.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-title"
+            aria-describedby="delete-desc"
+            className="anim-rise relative w-full max-w-md rounded-3xl bg-surface p-6 shadow-float"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-coral-soft text-coral">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 id="delete-title" className="mt-4 text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+              Hapus Akun Permanen?
+            </h3>
+            <p id="delete-desc" className="mt-1.5 text-sm leading-relaxed text-ink-600">
+              Seluruh data profil, riwayat medis, catatan makan, rencana
+              Mode Tanggal Tua, dan foto scan akan dihapus permanen dan
+              tidak bisa dibatalkan.
+            </p>
+            <div className="mt-6 flex gap-2.5">
+              <Button
+                variant="secondary"
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-900 cursor-pointer"
+                className="flex-1"
+                autoFocus
               >
                 Batal
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="danger"
                 disabled={deletingAccount}
                 onClick={handleDeleteAccount}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="flex-1"
               >
                 {deletingAccount && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 )}
                 Ya, Hapus Permanen
-              </button>
+              </Button>
             </div>
           </div>
         </div>
