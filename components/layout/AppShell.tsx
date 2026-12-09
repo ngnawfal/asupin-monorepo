@@ -1,20 +1,22 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowUpRight,
+  Bell,
   BookOpen,
   Bot,
   CalendarClock,
   ChevronRight,
   Compass,
+  Ellipsis,
+  HelpCircle,
   Home,
-  Leaf,
   LogOut,
   MapPin,
-  Menu,
-  Navigation,
+  NotebookPen,
   PieChart,
   Search,
   User,
@@ -23,12 +25,14 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { LogoMark } from "@/components/ds/LogoMark";
 import { useApp } from "@/components/providers/AppProvider";
 import { LocationModal } from "@/components/ui/LocationModal";
-import { Rantang } from "@/components/illustrations/Rantang";
-import { formatRupiah } from "@/lib/format";
+import { startTour } from "@/components/guide/FirstRun";
+import { IconButton } from "@/components/ds";
+import { formatRupiah, displayEmail } from "@/lib/format";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
+type NavItem = { href: string; label: string; icon: LucideIcon; tour?: string };
 
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
@@ -43,14 +47,14 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Pantau",
     items: [
-      { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed },
+      { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed, tour: "nav-tracker" },
       { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
     ],
   },
   {
     label: "Teman",
     items: [
-      { href: "/asisten", label: "Asisten AI", icon: Bot },
+      { href: "/asisten", label: "Asisten AI", icon: Bot, tour: "nav-asisten" },
       { href: "/tenang", label: "Mode Tenang", icon: Wind },
       { href: "/edukasi", label: "Edukasi Gizi", icon: BookOpen },
     ],
@@ -64,27 +68,53 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 const MOBILE_TABS: NavItem[] = [
   { href: "/", label: "Beranda", icon: Home },
   { href: "/rekomendasi", label: "Cari", icon: Search },
-  { href: "/lokamakan", label: "Warung", icon: Compass },
-  { href: "/tracker", label: "Catatan", icon: UtensilsCrossed },
-  { href: "/asisten", label: "Asisten", icon: Bot },
+  { href: "/tracker", label: "Catat", icon: NotebookPen, tour: "nav-tracker" },
+  { href: "/asisten", label: "Asisten", icon: Bot, tour: "nav-asisten" },
 ];
 
+/** Focus ring for controls sitting on white (sidebar, sheets, popovers). */
 const FOCUS =
-  "outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
+  "outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+/** Focus ring for controls sitting on the canvas (top bars). */
+const FOCUS_CANVAS =
+  "outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+
+/** Round 40 px link styled like `IconButton`. */
+const ICON_LINK = `press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 hover:text-ink-950 ${FOCUS_CANVAS}`;
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function LogoMark({ size = "md" }: { size?: "sm" | "md" }) {
-  const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
-  const icon = size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]";
+/** Wide desktop (Tailwind `xl`): page actions sit inside the top bar instead of their own row. */
+const WIDE_QUERY = "(min-width: 1280px)";
+
+function subscribeWide(onChange: () => void) {
+  const mql = window.matchMedia(WIDE_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function useIsWide() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  );
+}
+
+function ShellLogo({ size = "md" }: { size?: "sm" | "md" }) {
+  return <LogoMark size={size === "sm" ? 36 : 40} />;
+}
+
+function Avatar({ initial, size = "md" }: { initial: string; size?: "sm" | "md" }) {
   return (
     <span
-      className={`${box} shrink-0 rounded-xl bg-brand text-white flex items-center justify-center`}
+      aria-hidden="true"
+      className={`${size === "sm" ? "h-9 w-9 text-[13px]" : "h-10 w-10 text-sm"} shrink-0 rounded-full bg-mint text-forest font-semibold flex items-center justify-center ring-2 ring-surface`}
     >
-      <Leaf className={icon} strokeWidth={1.75} />
+      {initial}
     </span>
   );
 }
@@ -99,10 +129,10 @@ function GroupedNav({
   roomy?: boolean;
 }) {
   return (
-    <div className="space-y-5">
+    <div className={roomy ? "space-y-5" : "space-y-3"}>
       {NAV_GROUPS.map((group) => (
         <div key={group.label}>
-          <p className="px-3 mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">
+          <p className="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             {group.label}
           </p>
           <ul className="space-y-0.5">
@@ -114,33 +144,30 @@ function GroupedNav({
                   <Link
                     href={item.href}
                     onClick={onNavigate}
+                    data-tour={roomy ? undefined : item.tour}
                     aria-current={active ? "page" : undefined}
-                    className={`relative flex items-center gap-3 rounded-xl px-3 ${
-                      roomy ? "py-2.5" : "py-2"
-                    } text-sm transition-colors ${FOCUS} ${
+                    className={`press flex h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors ${FOCUS} ${
                       active
-                        ? "bg-brand-soft text-ink-950 font-medium"
-                        : "text-ink-700 hover:bg-ink-50 hover:text-ink-950"
+                        ? "bg-forest text-white shadow-[0_8px_20px_-12px_rgba(15,42,29,0.7)]"
+                        : "text-ink-600 hover:bg-ink-50 hover:text-ink-950"
                     }`}
                   >
-                    {active && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 inset-y-2 w-[3px] rounded-full bg-brand"
-                      />
-                    )}
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? "text-brand" : "text-ink-500"
-                      }`}
+                      aria-hidden="true"
+                      className={`h-[18px] w-[18px] shrink-0 ${active ? "text-white" : "text-ink-500"}`}
                       strokeWidth={1.75}
                     />
                     <span className="flex-1 truncate">{item.label}</span>
-                    {roomy && (
-                      <ChevronRight
-                        className="h-4 w-4 text-ink-400"
-                        strokeWidth={1.75}
-                      />
+                    {active ? (
+                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-lime" />
+                    ) : (
+                      roomy && (
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-ink-400"
+                          strokeWidth={1.75}
+                        />
+                      )
                     )}
                   </Link>
                 </li>
@@ -149,6 +176,43 @@ function GroupedNav({
           </ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Location pill: pin disc, truncated label, "Ubah" opens the location modal. */
+function LocationPill({
+  label,
+  locating,
+  onChange,
+}: {
+  label: string;
+  locating: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div
+      data-tour="location"
+      className="flex h-12 items-center gap-2.5 rounded-full bg-canvas pl-1.5 pr-1.5 ring-1 ring-ink-100"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+        <MapPin aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] leading-tight text-ink-500">Lokasimu</span>
+        <span className="block truncate text-[13px] font-medium leading-tight text-ink-950" title={label}>
+          {locating ? "Mencari lokasi…" : label}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onChange}
+        disabled={locating}
+        aria-label={`Ubah lokasi (sekarang: ${label})`}
+        className={`press h-9 shrink-0 rounded-full bg-surface px-3 text-[12px] font-semibold text-brand ring-1 ring-ink-100 transition-colors hover:bg-ink-50 cursor-pointer disabled:cursor-wait disabled:text-ink-400 ${FOCUS}`}
+      >
+        Ubah
+      </button>
     </div>
   );
 }
@@ -166,18 +230,16 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const {
-    user,
-    profile,
-    authReady,
-    isAuthenticated,
-    location,
-    locating,
-    logout,
-  } = useApp();
+  const { user, profile, authReady, isAuthenticated, location, locating, logout } = useApp();
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement>(null);
+  const isWide = useIsWide();
+  const inlineAction = isWide && Boolean(action);
 
   useEffect(() => {
     if (authReady && !isAuthenticated) {
@@ -185,23 +247,47 @@ export function AppShell({
     }
   }, [authReady, isAuthenticated, router]);
 
+  // Mobile "Lainnya" sheet: Escape closes, page behind does not scroll, focus moves into the sheet.
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!sheetOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
+      if (e.key === "Escape") setSheetOpen(false);
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    sheetCloseRef.current?.focus();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drawerOpen]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [sheetOpen]);
+
+  // Desktop user popover: outside click and Escape close it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   if (!authReady || !isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
+      <div className="min-h-dvh flex items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-3">
-          <span className="animate-pulse">
-            <LogoMark />
+          <span className="animate-pulse motion-reduce:animate-none">
+            <ShellLogo />
           </span>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             Memuat Asupin
           </p>
         </div>
@@ -211,167 +297,232 @@ export function AppShell({
 
   const displayName = profile?.name || user?.name || "Pengguna";
   const initial = displayName.charAt(0).toUpperCase();
+  const budgetLine = profile ? `${formatRupiah(profile.daily_budget_idr)}/hari` : displayEmail(user?.email);
+  const moreActive = !MOBILE_TABS.some((tab) => isActive(pathname, tab.href));
+
+  const openGuide = () => {
+    setMenuOpen(false);
+    setSheetOpen(false);
+    router.push("/");
+    startTour();
+  };
+
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    router.push(q ? `/lokamakan?q=${encodeURIComponent(q)}` : "/lokamakan");
+  };
 
   return (
-    <div className="min-h-screen flex bg-paper text-ink-950">
+    <div className="flex min-h-dvh bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 z-30 bg-paper border-r border-ink-100">
-        {/* Brand */}
+      <aside className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col bg-surface rounded-l-[32px] border-r border-ink-100">
         <Link
           href="/"
-          className={`mx-3 mt-4 mb-3 flex items-center gap-3 rounded-xl px-2 py-1.5 ${FOCUS}`}
+          className={`mx-4 mt-4 mb-3 flex items-center gap-3 self-start rounded-full pr-3 ${FOCUS}`}
         >
-          <LogoMark />
-          <span className="min-w-0">
-            <span className="block text-[17px] font-medium tracking-[-0.02em] text-ink-950 leading-tight">
-              Asupin
-            </span>
-            <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500">
-              Sehat &amp; hemat
-            </span>
-          </span>
+          <ShellLogo />
+          <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
         </Link>
 
-        {/* Location */}
-        <div className="mx-5 py-2.5 border-y border-ink-100 flex items-center gap-2 text-[13px]">
-          <MapPin
-            className="h-3.5 w-3.5 shrink-0 text-ink-500"
-            strokeWidth={1.75}
+        <div className="mx-4 mb-2">
+          <LocationPill
+            label={location.label}
+            locating={locating}
+            onChange={() => setLocationModalOpen(true)}
           />
-          <span className="flex-1 truncate text-ink-700" title={location.label}>
-            {location.label}
-          </span>
-          <button
-            type="button"
-            onClick={() => setLocationModalOpen(true)}
-            disabled={locating}
-            className={`shrink-0 rounded-md font-mono text-[11px] uppercase tracking-[0.08em] text-brand hover:text-brand-deep disabled:text-ink-400 cursor-pointer disabled:cursor-wait ${FOCUS}`}
-          >
-            {locating ? "Mencari…" : "Ubah"}
-          </button>
         </div>
 
-        {/* Navigation */}
-        <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-4">
+        <nav
+          aria-label="Menu utama"
+          data-tour="nav"
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-1.5"
+        >
           <GroupedNav pathname={pathname} />
         </nav>
 
-        {/* Rantang card */}
-        <div className="mx-3 mb-3 rounded-2xl border border-ink-100 bg-surface p-3 flex items-center gap-3 [@media(max-height:760px)]:hidden">
-          <Rantang className="h-16 w-14 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-[13px] leading-snug text-ink-950">
-              Akhir bulan menipis?
-            </p>
-            <Link
-              href="/tanggal-tua"
-              className={`mt-1 inline-flex items-center gap-0.5 rounded-md text-[13px] text-brand underline decoration-brand/40 underline-offset-[3px] hover:decoration-brand ${FOCUS}`}
-            >
-              Buka Mode Tanggal Tua
-            </Link>
-          </div>
-        </div>
+        {/* Mode Tanggal Tua promo (hidden on short screens so the nav keeps its room) */}
+        <Link
+          href="/tanggal-tua"
+          className={`group surface-forest relative mx-4 mt-2 flex items-center gap-2.5 overflow-hidden rounded-2xl p-3.5 shadow-card transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0 [@media(max-height:879px)]:hidden ${FOCUS}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="glass inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white">
+              Akhir bulan
+            </span>
+            <span className="mt-1.5 block truncate text-[13px] font-medium text-white">
+              Hemat, tetap kenyang.
+              <span className="sr-only"> Buka Mode Tanggal Tua</span>
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-forest transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
+          >
+            <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+          </span>
+        </Link>
 
-        {/* User */}
-        <div className="mx-3 mb-3 pt-3 border-t border-ink-100 flex items-center gap-2">
-          <Link
-            href="/profil"
-            className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-xl p-1.5 hover:bg-ink-50 ${FOCUS}`}
+        {/* User row */}
+        <div ref={menuRef} className="relative mx-4 mt-2 mb-4 flex items-center gap-3 border-t border-ink-100 pt-3">
+          <Avatar initial={initial} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-ink-950">{displayName}</span>
+            <span className="num block truncate text-[12px] text-ink-500">{budgetLine}</span>
+          </span>
+          <IconButton
+            label="Menu akun"
+            aria-haspopup="true"
+            aria-expanded={menuOpen}
+            aria-controls="shell-user-menu"
+            active={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+            className="focus-visible:ring-offset-surface"
           >
-            <span className="h-9 w-9 shrink-0 rounded-full bg-tempe-soft text-ink-900 text-sm font-medium flex items-center justify-center">
-              {initial}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-medium text-ink-950 truncate">
-                {displayName}
-              </span>
-              <span className="block font-mono text-[11px] text-ink-500 truncate num">
-                {profile
-                  ? `${formatRupiah(profile.daily_budget_idr)}/hari`
-                  : user?.email}
-              </span>
-            </span>
-          </Link>
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Keluar"
-            title="Keluar"
-            className={`shrink-0 p-2 rounded-xl text-ink-500 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer ${FOCUS}`}
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+            <Ellipsis aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </IconButton>
+
+          {menuOpen && (
+            <div
+              id="shell-user-menu"
+              className="anim-rise absolute bottom-full left-0 right-0 z-30 mb-2 rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-ink-100"
+            >
+              <Link
+                href="/profil"
+                onClick={() => setMenuOpen(false)}
+                className={`flex h-10 items-center gap-2.5 rounded-full px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-ink-950 ${FOCUS}`}
+              >
+                <User aria-hidden="true" className="h-4 w-4 text-ink-500" strokeWidth={1.75} />
+                Profil &amp; Medis
+              </Link>
+              <button
+                type="button"
+                onClick={openGuide}
+                className={`flex h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-ink-950 cursor-pointer ${FOCUS}`}
+              >
+                <HelpCircle aria-hidden="true" className="h-4 w-4 text-ink-500" strokeWidth={1.75} />
+                Panduan aplikasi
+              </button>
+              <div className="mx-3 my-1 h-px bg-ink-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  logout();
+                }}
+                className={`flex h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium text-ink-700 hover:bg-coral-soft hover:text-ink-950 cursor-pointer ${FOCUS}`}
+              >
+                <LogOut aria-hidden="true" className="h-4 w-4 text-coral" strokeWidth={1.75} />
+                Keluar
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
-      {/* Main column */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
+      {/* Main column (scrolls on its own inside the desktop frame) */}
+      <div className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
+        {/* Desktop top bar */}
+        <header className="sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-md lg:block">
+          <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-6 px-8 pt-6 pb-4">
+            <div className="min-w-0 flex-1">
+              {title && (
+                <h1 className="truncate text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink-950">
+                  {title}
+                </h1>
+              )}
+              {title && subtitle && (
+                <p className="mt-1 text-sm leading-relaxed text-ink-500">{subtitle}</p>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {inlineAction && <div className="mr-1 flex shrink-0 items-center gap-2">{action}</div>}
+              <form role="search" onSubmit={onSearch} className="relative">
+                <label htmlFor="shell-search" className="sr-only">
+                  Cari menu atau warung
+                </label>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500"
+                  strokeWidth={1.75}
+                />
+                <input
+                  id="shell-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari menu atau warung…"
+                  className={`h-10 rounded-full bg-surface pl-10 pr-4 text-sm text-ink-950 ring-1 ring-ink-100 placeholder:text-ink-500 outline-none transition-[box-shadow,width] focus:ring-2 focus:ring-brand ${inlineAction ? "w-[220px] min-[1440px]:w-[260px]" : "w-[240px] xl:w-[300px]"}`}
+                />
+              </form>
+              <Link href="/profil#pengingat" aria-label="Pengingat makan" title="Pengingat makan" className={ICON_LINK}>
+                <Bell aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              </Link>
+              <Link
+                href="/profil"
+                aria-label={`Profil ${displayName}`}
+                title={displayName}
+                className={`rounded-full ${FOCUS_CANVAS}`}
+              >
+                <Avatar initial={initial} />
+              </Link>
+            </div>
+          </div>
+        </header>
+
         {/* Mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-20 bg-paper/90 backdrop-blur border-b border-ink-100 px-4 py-2.5 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className={`flex items-center gap-2.5 rounded-xl ${FOCUS}`}
-          >
-            <LogoMark size="sm" />
-            <span className="text-base font-medium tracking-[-0.02em] text-ink-950">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-canvas/80 px-4 backdrop-blur-md lg:hidden">
+          <Link href="/" aria-label="Asupin, ke beranda" className={`flex shrink-0 items-center gap-2 rounded-full ${FOCUS_CANVAS}`}>
+            <ShellLogo size="sm" />
+            <span className="text-base font-semibold tracking-[-0.02em] text-ink-950 max-[359px]:hidden">
               Asupin
             </span>
           </Link>
 
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setLocationModalOpen(true)}
-              disabled={locating}
-              aria-label={`Lokasi: ${location.label}. Ubah lokasi`}
-              className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border border-ink-200 bg-surface px-3 py-1.5 text-xs text-ink-700 cursor-pointer disabled:cursor-wait ${FOCUS}`}
-            >
-              <Navigation
-                className="h-3 w-3 shrink-0 text-brand"
-                strokeWidth={1.75}
-              />
-              <span className="max-w-[120px] truncate">
-                {locating
-                  ? "GPS…"
-                  : location.mode === "demo"
-                    ? "Demo"
-                    : location.mode === "custom"
-                      ? location.label
-                      : "GPS"}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            data-tour="location"
+            onClick={() => setLocationModalOpen(true)}
+            disabled={locating}
+            aria-label={`Lokasi: ${location.label}. Ubah lokasi`}
+            className={`press ml-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full bg-surface pl-1 pr-3.5 text-[13px] font-medium text-ink-950 ring-1 ring-ink-100 cursor-pointer disabled:cursor-wait ${FOCUS_CANVAS}`}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+              <MapPin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
+            <span className="truncate">{locating ? "Mencari…" : location.label}</span>
+          </button>
+
+          <Link href="/profil" aria-label={`Profil ${displayName}`} className={`shrink-0 rounded-full ${FOCUS_CANVAS}`}>
+            <Avatar initial={initial} />
+          </Link>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-28 lg:pb-12">
-          {(title || action) && (
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
-                {title && (
-                  <h1 className="text-2xl sm:text-[28px] tracking-[-0.02em] font-medium text-ink-950 leading-tight">
-                    {title}
-                  </h1>
-                )}
-                {subtitle && (
-                  <p className="mt-1 text-sm text-ink-500 leading-relaxed">
-                    {subtitle}
-                  </p>
-                )}
-              </div>
-              {action && <div className="shrink-0">{action}</div>}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-2 pb-28 sm:px-8 lg:pt-2 lg:pb-10">
+          {/* Mobile page header (desktop renders it in the top bar) */}
+          {title && (
+            <div className="mb-4 lg:hidden">
+              <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
+                {title}
+              </h1>
+              {subtitle && <p className="mt-1 text-sm leading-relaxed text-ink-500">{subtitle}</p>}
             </div>
+          )}
+          {action && !inlineAction && (
+            <div className="mb-5 flex w-full [&>*]:w-full sm:[&>*]:w-auto sm:justify-end">{action}</div>
           )}
           {children}
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile floating tab bar */}
       <nav
         aria-label="Navigasi bawah"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-ink-100 pb-[env(safe-area-inset-bottom)]"
+        data-tour="nav"
+        className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 lg:hidden"
       >
-        <div className="flex items-stretch">
+        <div className="glass-light flex items-center gap-1 rounded-full p-1.5 shadow-float">
           {MOBILE_TABS.map((tab) => {
             const active = isActive(pathname, tab.href);
             const Icon = tab.icon;
@@ -379,125 +530,100 @@ export function AppShell({
               <Link
                 key={tab.href}
                 href={tab.href}
+                data-tour={tab.tour}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-1 min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] ${FOCUS} ${
-                  active ? "text-ink-950 font-medium" : "text-ink-500"
+                className={`press flex h-12 min-w-0 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors ${FOCUS} ${
+                  active
+                    ? "flex-[1.9] bg-forest px-4 text-white"
+                    : "flex-1 text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
                 }`}
               >
-                <Icon
-                  className={`h-5 w-5 ${active ? "text-brand" : ""}`}
-                  strokeWidth={1.75}
-                />
-                <span className="truncate">{tab.label}</span>
-                <span
-                  aria-hidden="true"
-                  className={`h-1 w-1 rounded-full ${active ? "bg-brand" : "bg-transparent"}`}
-                />
+                <Icon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                <span className={active ? "truncate" : "sr-only"}>{tab.label}</span>
               </Link>
             );
           })}
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Buka menu lainnya"
-            aria-expanded={drawerOpen}
-            className={`flex flex-1 min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] text-ink-500 cursor-pointer ${FOCUS}`}
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={sheetOpen}
+            className={`press flex h-12 min-w-0 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
+              moreActive
+                ? "flex-[1.9] bg-forest px-4 text-white"
+                : "flex-1 text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
+            }`}
           >
-            <Menu className="h-5 w-5" strokeWidth={1.75} />
-            <span className="truncate">Lainnya</span>
-            <span aria-hidden="true" className="h-1 w-1" />
+            <Ellipsis aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+            <span className={moreActive ? "truncate" : "sr-only"}>Lainnya</span>
           </button>
         </div>
       </nav>
 
-      {/* Mobile drawer */}
-      {drawerOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 flex"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu Asupin"
-        >
-          <div
-            className="fixed inset-0 bg-ink-950/40"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div className="relative ml-auto w-80 max-w-[85vw] h-full bg-paper border-l border-ink-100 flex flex-col">
-            <div className="px-4 py-3 border-b border-ink-100 flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="h-9 w-9 shrink-0 rounded-full bg-tempe-soft text-ink-900 text-sm font-medium flex items-center justify-center">
-                  {initial}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink-950 truncate">
-                    {displayName}
-                  </p>
-                  {profile && (
-                    <p className="font-mono text-[11px] text-ink-500 truncate num">
-                      {`${formatRupiah(profile.daily_budget_idr)}/hari`}
-                    </p>
-                  )}
-                </div>
+      {/* Mobile "Lainnya" bottom sheet */}
+      {sheetOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu Asupin">
+          <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px]" onClick={() => setSheetOpen(false)} />
+          <div className="anim-rise absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl bg-surface shadow-float">
+            <div className="flex shrink-0 justify-center pt-2.5">
+              <span aria-hidden="true" className="h-1 w-10 rounded-full bg-ink-200" />
+            </div>
+            <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
+              <Avatar initial={initial} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink-950">{displayName}</p>
+                {budgetLine && <p className="num truncate text-[12px] text-ink-500">{budgetLine}</p>}
               </div>
               <button
+                ref={sheetCloseRef}
                 type="button"
-                onClick={() => setDrawerOpen(false)}
                 aria-label="Tutup menu"
-                className={`shrink-0 p-2 rounded-xl text-ink-700 hover:bg-ink-50 cursor-pointer ${FOCUS}`}
+                onClick={() => setSheetOpen(false)}
+                className={`press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 cursor-pointer ${FOCUS}`}
               >
-                <X className="h-5 w-5" strokeWidth={1.75} />
+                <X aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
               </button>
             </div>
 
-            <div className="mx-4 py-2.5 border-b border-ink-100 flex items-center gap-2 text-[13px]">
-              <MapPin
-                className="h-3.5 w-3.5 shrink-0 text-ink-500"
-                strokeWidth={1.75}
-              />
-              <span className="flex-1 truncate text-ink-700">
-                {location.label}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+              <LocationPill
+                label={location.label}
+                locating={locating}
+                onChange={() => {
+                  setSheetOpen(false);
                   setLocationModalOpen(true);
                 }}
-                className={`shrink-0 rounded-md font-mono text-[11px] uppercase tracking-[0.08em] text-brand hover:text-brand-deep cursor-pointer ${FOCUS}`}
-              >
-                Ubah lokasi
-              </button>
-            </div>
-
-            <nav aria-label="Menu lengkap" className="flex-1 overflow-y-auto px-3 py-4">
-              <GroupedNav
-                pathname={pathname}
-                onNavigate={() => setDrawerOpen(false)}
-                roomy
               />
-            </nav>
-
-            <div className="p-4 border-t border-ink-100">
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  logout();
-                }}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-ink-200 text-sm text-ink-700 hover:border-red-200 hover:bg-red-50 hover:text-red-600 cursor-pointer ${FOCUS}`}
-              >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} />
-                Keluar akun
-              </button>
+              <nav aria-label="Menu lengkap" className="mt-5">
+                <GroupedNav pathname={pathname} onNavigate={() => setSheetOpen(false)} roomy />
+              </nav>
+              <div className="mt-5 grid grid-cols-2 gap-2 border-t border-ink-100 pt-4">
+                <button
+                  type="button"
+                  onClick={openGuide}
+                  className={`press flex h-11 items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50 cursor-pointer ${FOCUS}`}
+                >
+                  <HelpCircle aria-hidden="true" className="h-4 w-4 text-brand" strokeWidth={1.75} />
+                  Panduan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetOpen(false);
+                    logout();
+                  }}
+                  className={`press flex h-11 items-center justify-center gap-2 rounded-full bg-coral-soft text-sm font-semibold text-ink-950 hover:brightness-95 cursor-pointer ${FOCUS}`}
+                >
+                  <LogOut aria-hidden="true" className="h-4 w-4 text-coral" strokeWidth={1.75} />
+                  Keluar
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      <LocationModal
-        open={locationModalOpen}
-        onClose={() => setLocationModalOpen(false)}
-      />
+      <LocationModal open={locationModalOpen} onClose={() => setLocationModalOpen(false)} />
     </div>
   );
 }

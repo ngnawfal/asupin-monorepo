@@ -117,3 +117,14 @@ export const CATEGORY_LABELS: Record<string, string> = {
   asam_urat: "Asam Urat",
   umum: "Gizi Umum",
 };
+
+/** Generated guest accounts (`guest-…@guest.asupin.id`) should never show their technical email. */
+export function isGuestEmail(email?: string | null): boolean {
+  return Boolean(email && email.toLowerCase().endsWith("@guest.asupin.id"));
+}
+
+/** Email for display: guests see a friendly label instead of the generated address. */
+export function displayEmail(email?: string | null): string {
+  if (!email) return "";
+  return isGuestEmail(email) ? "Akun tamu · dihapus otomatis dalam 24 jam" : email;
+}
