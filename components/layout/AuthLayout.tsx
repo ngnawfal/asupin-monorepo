@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ds/LogoMark";
 import { CalendarClock, Check, CircleAlert, ShieldCheck, Wind, type LucideIcon } from "lucide-react";
 import { AppPreview } from "@/components/illustrations/AppPreview";
+import { FitBox } from "@/components/illustrations/FitBox";
 
 const VALUE_PROPS: { icon: LucideIcon; label: string }[] = [
   { icon: ShieldCheck, label: "Medical Guard" },
@@ -40,8 +41,10 @@ export function AuthLayout({
             Asupin memilihkan menu dekat kampus yang pas dengan budget, kalori, dan kondisi kesehatanmu.
           </p>
 
-          <div className="relative flex min-h-0 flex-1 items-center justify-center py-6">
-            <AppPreview className="origin-center scale-[0.84] xl:scale-100 2xl:scale-[1.12] [@media(max-height:820px)]:scale-[0.8]" />
+          <div className="relative my-6 min-h-0 flex-1">
+            <FitBox width={500} height={380} maxScale={1.12}>
+              <AppPreview />
+            </FitBox>
           </div>
 
           <ul className="flex flex-wrap gap-2 [@media(max-height:700px)]:hidden">
