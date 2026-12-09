@@ -501,3 +501,153 @@ export interface WeeklyReportResponse {
   logged_days: number;
   advice: string[];
 }
+
+// ---- GrabFood (katalog live dari Grab, bukan data gizi terverifikasi) -------------------------
+
+export interface GrabDish {
+  id: string;
+  name: string;
+  description: string | null;
+  available: boolean;
+  price_idr: number;
+  price_display: string;
+  discounted_price_idr: number | null;
+  discounted_price_display: string | null;
+  promo: string | null;
+  photo_url: string | null;
+}
+
+export interface GrabMerchant {
+  id: string;
+  name: string;
+  chain_name: string;
+  branch_name: string;
+  cuisine: string[];
+  photo_url: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  distance_km: number | null;
+  is_open_now: boolean;
+  open_hours: string | null;
+  eta_minutes: number | null;
+  eta_display: string | null;
+  delivery_fee_idr: number | null;
+  delivery_fee_display: string | null;
+  has_promo: boolean;
+  address: string | null;
+  dishes: GrabDish[];
+}
+
+export interface GrabSearchData {
+  items: GrabMerchant[];
+  total_count: number;
+  has_more: boolean;
+  attribution: string;
+}
+
+export interface GrabMenuCategory {
+  name: string;
+  available: boolean;
+  items: GrabDish[];
+}
+
+export interface GrabMenu {
+  merchant_id: string;
+  name: string;
+  cuisine: string[];
+  photo_url: string | null;
+  address: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  currency: string;
+  categories: GrabMenuCategory[];
+  item_count: number;
+  attribution: string;
+}
+
+export interface GrabShortcut {
+  id: string;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+}
+
+export interface GrabShortcutsData {
+  items: GrabShortcut[];
+  attribution: string;
+}
+
+// ---- GrabFood (katalog live, bukan data gizi terverifikasi) ------------------------------------
+
+export interface GrabDish {
+  id: string;
+  name: string;
+  description: string | null;
+  available: boolean;
+  price_idr: number;
+  price_display: string;
+  discounted_price_idr: number | null;
+  discounted_price_display: string | null;
+  promo: string | null;
+  photo_url: string | null;
+}
+
+export interface GrabMerchant {
+  id: string;
+  name: string;
+  chain_name: string;
+  branch_name: string;
+  cuisine: string[];
+  photo_url: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  distance_km: number | null;
+  is_open_now: boolean;
+  open_hours: string | null;
+  eta_minutes: number | null;
+  eta_display: string | null;
+  delivery_fee_idr: number | null;
+  delivery_fee_display: string | null;
+  has_promo: boolean;
+  address: string | null;
+  dishes: GrabDish[];
+}
+
+export interface GrabSearchData {
+  items: GrabMerchant[];
+  total_count: number;
+  has_more: boolean;
+  attribution: string;
+}
+
+export interface GrabMenuCategory {
+  name: string;
+  available: boolean;
+  items: GrabDish[];
+}
+
+export interface GrabMenu {
+  merchant_id: string;
+  name: string;
+  cuisine: string[];
+  photo_url: string | null;
+  address: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  currency: string;
+  categories: GrabMenuCategory[];
+  item_count: number;
+  attribution: string;
+}
+
+export interface GrabShortcut {
+  id: string;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+}
+
+export interface GrabShortcutsData {
+  items: GrabShortcut[];
+  attribution: string;
+}
