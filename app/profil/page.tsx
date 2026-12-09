@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { PushToggle } from "@/components/ui/PushToggle";
 import { api, ApiError, clearAuthSession } from "@/lib/api";
 import { GOAL_LABELS, RULE_KEY_LABELS } from "@/lib/format";
 import type {
@@ -525,6 +526,8 @@ export default function ProfilPage() {
                 <Bell className="h-4 w-4 text-[#1b7a56]" />
                 Pengingat Makan
               </h3>
+
+              <PushToggle />
 
               <div className="space-y-2.5">
                 {reminders.map((rem, idx) => (

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppProvider } from "@/components/providers/AppProvider";
 import "./globals.css";
@@ -17,6 +17,22 @@ export const metadata: Metadata = {
   title: "Asupin — Rekomendasi Makanan Sehat & Hemat untuk Mahasiswa",
   description:
     "Budget + lokasi + riwayat penyakit → menu terdekat yang terjangkau dan aman dengan Medical Guard.",
+  applicationName: "Asupin",
+  icons: {
+    icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Asupin",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1b7a56",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
