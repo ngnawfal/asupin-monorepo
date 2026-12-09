@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { MoodCheckIn } from "@/components/ui/MoodCheckIn";
+import { WellbeingPanel } from "@/components/ui/WellbeingPanel";
 import { api, ApiError } from "@/lib/api";
 import { formatDateID, formatRupiah, getMondayISO } from "@/lib/format";
 import type { WeeklyReportResponse } from "@/lib/types";
@@ -34,12 +36,14 @@ export default function LaporanPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Tanggal dihitung di client agar tidak mismatch saat prerender.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setWeekStart(getMondayISO());
   }, []);
 
-  const fetchReport = useCallback(async () => {
+  const fetchReport = useCallback(async (silent = false) => {
     if (!weekStart) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await api.getWeeklyReport(weekStart);
@@ -57,6 +61,8 @@ export default function LaporanPage() {
 
   useEffect(() => {
     if (authReady && isAuthenticated && weekStart) {
+      // Sinkronisasi dengan server saat auth siap / minggu berganti.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchReport();
     }
   }, [authReady, isAuthenticated, weekStart, fetchReport]);
@@ -114,6 +120,18 @@ export default function LaporanPage() {
         ) : (
           report && (
             <>
+              {/* Wellbeing */}
+              {report.wellbeing && (
+                <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
+                  <div className="lg:col-span-3 min-w-0">
+                    <WellbeingPanel wellbeing={report.wellbeing} />
+                  </div>
+                  <div id="check-in" className="lg:col-span-2 min-w-0 scroll-mt-24">
+                    <MoodCheckIn onSaved={() => fetchReport(true)} />
+                  </div>
+                </div>
+              )}
+
               {/* KPI Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs">

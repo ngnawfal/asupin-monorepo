@@ -515,12 +515,14 @@ export interface WeeklyReportResponse {
 export type WellbeingLevel = "seimbang" | "cukup" | "perlu_perhatian";
 
 export interface Wellbeing {
-  /** 0-100; null bila minggu ini belum ada catatan makan atau mood. */
+  /** 0-100; null sampai ada cukup data (hari yang selesai, atau 2 kali makan hari ini). */
   score: number | null;
   level: WellbeingLevel | null;
   components: {
-    regularity: number;
-    nutrition: number;
+    /** null sampai ada hari yang selesai (atau hari ini sudah 2 kali makan). */
+    regularity: number | null;
+    /** null sampai ada hari yang selesai. */
+    nutrition: number | null;
     budget: number;
     /** null tanpa check-in mood. */
     mood: number | null;
