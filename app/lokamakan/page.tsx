@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
+  ArrowUpRight,
   BadgeCheck,
+  ChevronDown,
   Clock,
   ExternalLink,
   Footprints,
@@ -12,10 +15,12 @@ import {
   Search,
   ShieldCheck,
   Store,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { Button, Card, Eyebrow, IconButton } from "@/components/ds";
 import {
   DataAttribution,
   DataSourceBadge,
@@ -38,11 +43,11 @@ import {
 import type { NearbyVendor, VendorDetail } from "@/lib/types";
 
 const FILTER_TAGS = [
-  { code: "high_protein", label: "Tinggi Protein (≥20g)" },
-  { code: "budget", label: "Ramah Budget (≤15rb)" },
+  { code: "high_protein", label: "Tinggi protein (≥20 g)" },
+  { code: "budget", label: "Ramah budget (≤15rb)" },
   { code: "warteg", label: "Warteg" },
   { code: "penyetan", label: "Penyetan" },
-  { code: "warung_makan", label: "Warung Makan" },
+  { code: "warung_makan", label: "Warung makan" },
   { code: "katering", label: "Katering" },
   { code: "lainnya", label: "Lainnya" },
 ];
@@ -57,11 +62,66 @@ const DAY_LABELS: Record<string, string> = {
   sun: "Minggu",
 };
 
-export default function LokaMakanPage() {
+const PILL_FIELD =
+  "h-12 w-full rounded-full bg-ink-50 text-sm text-ink-950 ring-1 ring-inset ring-ink-100 transition-colors placeholder:text-ink-500 hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
+function filterChip(active: boolean) {
+  return `press inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors cursor-pointer ${FOCUS} ${
+    active
+      ? "bg-forest text-white shadow-sm"
+      : "bg-surface text-ink-700 ring-1 ring-inset ring-ink-200 hover:bg-ink-50 hover:text-ink-950"
+  }`;
+}
+
+const SMALL_CHIP = "inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium";
+
+/** Square thumbnail for a menu row: photo when it loads, hatched tile with an icon otherwise. */
+function MenuThumb({ src, alt }: { src?: string | null; alt: string }) {
+  return (
+    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl hatch">
+      <UtensilsCrossed className="h-4 w-4 text-ink-400" aria-hidden="true" />
+      {src && (
+        <PlaceImage src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
+      )}
+    </div>
+  );
+}
+
+function VendorSkeleton() {
+  return (
+    <div className="rounded-3xl bg-surface p-3 card-raise">
+      <div className="skeleton h-40 rounded-2xl" />
+      <div className="space-y-3 px-2 pb-2 pt-4">
+        <div className="skeleton h-5 w-2/3" />
+        <div className="skeleton h-3.5 w-1/2" />
+        <div className="skeleton h-7 w-1/3" />
+        <div className="flex gap-1.5">
+          <div className="skeleton h-6 w-16 rounded-full" />
+          <div className="skeleton h-6 w-20 rounded-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LokaMakanContent() {
   const { location, isAuthenticated, authReady } = useApp();
 
-  const [q, setQ] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
+  // The shell's search pill routes here with ?q=<text>; follow it on first load and on change.
+  const searchParams = useSearchParams();
+  const qParam = searchParams.get("q") ?? "";
+
+  const [q, setQ] = useState(qParam);
+  const [debouncedQ, setDebouncedQ] = useState(qParam.trim());
+  const [syncedQParam, setSyncedQParam] = useState(qParam);
+  if (qParam !== syncedQParam) {
+    setSyncedQParam(qParam);
+    setQ(qParam);
+    setDebouncedQ(qParam.trim());
+  }
   const [maxPrice, setMaxPrice] = useState("");
   const [radiusM, setRadiusM] = useState("1500");
   const [safeOnly, setSafeOnly] = useState(false);
@@ -160,319 +220,371 @@ export default function LokaMakanPage() {
     );
   }
 
+  const hasFilters = Boolean(safeOnly || maxPrice || q.trim() || selectedTags.length > 0);
+
   return (
     <AppShell
       title="LokaMakan"
-      subtitle="Jelajahi warung dan tempat makan terdekat lengkap dengan label Medical Guard per menu."
+      subtitle="Jelajahi warung di sekitarmu dan cek menu yang aman untukmu."
     >
       <div className="space-y-5">
-        {/* Search & Filter Panel */}
-        <div className="bg-white rounded-2xl border border-ink-100 p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="lg:col-span-2 relative">
-              <Search className="h-4 w-4 text-ink-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        {/* Search & filters */}
+        <Card className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="relative sm:col-span-2 lg:col-span-1">
+              <label htmlFor="lm-q" className="sr-only">
+                Cari warung atau menu
+              </label>
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500"
+                aria-hidden="true"
+              />
               <input
-                type="text"
+                id="lm-q"
+                type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari nama warung atau menu (misal: ayam, warteg)..."
-                className="w-full rounded-xl border border-ink-200 pl-10 pr-4 py-2.5 text-sm text-ink-950 focus:outline-none focus:ring-2 focus:ring-brand"
+                placeholder="Cari warung atau menu, misal: ayam, warteg"
+                className={`${PILL_FIELD} pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden`}
               />
+              {q && (
+                <button
+                  type="button"
+                  onClick={() => setQ("")}
+                  aria-label="Hapus pencarian"
+                  className={`press absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900 cursor-pointer ${FOCUS}`}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
-            <div>
+            <div className="relative">
+              <label htmlFor="lm-max-price" className="sr-only">
+                Harga maksimal
+              </label>
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[13px] font-medium text-ink-500">
+                Rp
+              </span>
               <input
+                id="lm-max-price"
                 type="number"
+                inputMode="numeric"
                 min={3000}
                 step={1000}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
-                placeholder="Maks harga (Rp)"
-                className="w-full rounded-xl border border-ink-200 px-3.5 py-2.5 text-sm text-ink-950 focus:outline-none focus:ring-2 focus:ring-brand"
+                placeholder="Harga maks."
+                className={`${PILL_FIELD} num pl-11 pr-4`}
               />
             </div>
 
-            <div>
+            <div className="relative">
+              <label htmlFor="lm-radius" className="sr-only">
+                Radius
+              </label>
               <select
+                id="lm-radius"
                 value={radiusM}
                 onChange={(e) => setRadiusM(e.target.value)}
-                className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm bg-white text-ink-950 focus:outline-none focus:ring-2 focus:ring-brand"
+                className={`${PILL_FIELD} cursor-pointer appearance-none pl-4 pr-10 font-medium`}
               >
                 <option value="500">Radius 500 m</option>
                 <option value="1500">Radius 1,5 km</option>
                 <option value="3000">Radius 3 km</option>
                 <option value="5000">Radius 5 km</option>
               </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter warung">
             <button
               type="button"
+              aria-pressed={safeOnly}
               onClick={() => setSafeOnly((v) => !v)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                safeOnly
-                  ? "bg-brand text-white border-brand"
-                  : "bg-ink-50 text-ink-900 border-ink-200 hover:bg-ink-100"
-              }`}
+              title="Tampilkan hanya warung yang punya menu lolos Medical Guard"
+              className={filterChip(safeOnly)}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Hanya Aman Medis
+              <ShieldCheck className={`h-4 w-4 ${safeOnly ? "text-lime" : "text-brand"}`} aria-hidden="true" />
+              Hanya yang aman untukku
             </button>
-
+            <span className="mx-1 hidden h-5 w-px bg-ink-200 sm:block" aria-hidden="true" />
             {FILTER_TAGS.map((tag) => {
               const active = selectedTags.includes(tag.code);
               return (
                 <button
                   key={tag.code}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleTag(tag.code)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                    active
-                      ? "bg-brand text-white border-brand"
-                      : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
-                  }`}
+                  className={filterChip(active)}
                 >
                   {tag.label}
                 </button>
               );
             })}
           </div>
-        </div>
+        </Card>
 
         {error && (
-          <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-900">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center gap-2 text-ink-800">
-            <Loader2 className="h-7 w-7 animate-spin text-brand" />
-            <p className="text-sm">Mencari warung terdekat...</p>
+          <div className="space-y-3" aria-live="polite">
+            <p className="text-[13px] text-ink-500">Mencari warung terdekat…</p>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <VendorSkeleton key={i} />
+              ))}
+            </div>
           </div>
         ) : vendors.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-ink-100 p-10 text-center space-y-3">
-            <Store className="h-10 w-10 text-ink-300 mx-auto" />
-            <p className="font-medium text-ink-950">
-              Tidak ada warung yang cocok dengan filter
-            </p>
-            <p className="text-xs text-ink-700 max-w-md mx-auto">
-              Coba perluas radius pencarian, hapus filter harga, atau reset
-              filter yang sedang aktif.
-            </p>
-            {(safeOnly || maxPrice || q.trim() || selectedTags.length > 0) && (
-              <button
-                type="button"
+          <Card className="flex flex-col items-center gap-4 py-12 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full hatch" aria-hidden="true">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface text-brand shadow-card">
+                <Store className="h-5 w-5" />
+              </span>
+            </span>
+            <div className="space-y-1">
+              <p className="text-[17px] font-semibold text-ink-950">Belum ada warung yang cocok</p>
+              <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-600">
+                {hasFilters
+                  ? "Coba longgarkan filter yang sedang aktif."
+                  : "Coba perluas radius pencarian di sekitarmu."}
+              </p>
+            </div>
+            {hasFilters ? (
+              <Button
                 onClick={() => {
                   setSafeOnly(false);
                   setMaxPrice("");
                   setQ("");
                   setSelectedTags([]);
                 }}
-                className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-deep text-white text-xs font-medium cursor-pointer"
               >
-                Reset Semua Filter
-              </button>
+                Reset semua filter
+              </Button>
+            ) : (
+              radiusM !== "5000" && <Button onClick={() => setRadiusM("5000")}>Perluas ke 5 km</Button>
             )}
-          </div>
+          </Card>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {vendors.map((v) => (
-                <div
-                  key={v.vendor_id}
-                  onClick={() => setSelectedVendorId(v.vendor_id)}
-                  className="bg-white rounded-2xl border border-ink-100 p-5 shadow-xs hover:border-brand hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2.5">
-                    <PlaceCoverCard
-                      src={v.photo_url}
-                      name={v.name}
-                      category={
-                        v.category ||
-                        VENDOR_TYPE_LABELS[v.vendor_type] ||
-                        v.vendor_type
-                      }
-                      rating={v.rating}
-                      reviewsCount={v.reviews_count}
-                      isOpen={v.is_open_now}
-                      distanceLabel={formatDistance(v.distance_m)}
-                      lat={v.lat}
-                      lng={v.lng}
-                      heightClass="h-36"
-                    />
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-full bg-ink-50 text-brand text-[10px] font-medium uppercase">
-                            {v.category ||
-                              VENDOR_TYPE_LABELS[v.vendor_type] ||
-                              v.vendor_type}
+            <p className="num text-[13px] text-ink-500">
+              <span className="font-semibold text-ink-950">{vendors.length}</span> warung
+              {nextCursor ? " ditampilkan" : " ditemukan"}
+            </p>
+
+            <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {vendors.map((v, idx) => {
+                const categoryLabel = v.category || VENDOR_TYPE_LABELS[v.vendor_type] || v.vendor_type;
+                const hasSafe = v.verified || v.safe_menu_count > 0;
+                return (
+                  <li
+                    key={v.vendor_id}
+                    className="anim-rise min-w-0"
+                    style={{ "--d": `${Math.min(idx % 12, 6) * 50}ms` } as React.CSSProperties}
+                  >
+                    <article className="group relative flex h-full flex-col rounded-3xl bg-surface p-3 card-raise transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0">
+                      <PlaceCoverCard
+                        src={v.photo_url}
+                        name={v.name}
+                        category={categoryLabel}
+                        rating={v.rating}
+                        reviewsCount={v.reviews_count}
+                        isOpen={v.is_open_now}
+                        distanceLabel={formatDistance(v.distance_m)}
+                        lat={v.lat}
+                        lng={v.lng}
+                        heightClass="h-40"
+                      />
+
+                      <div className="flex flex-1 flex-col gap-3 px-2 pb-1 pt-4">
+                        <div className="min-w-0">
+                          <h3 className="flex items-center gap-1.5 text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink-950">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedVendorId(v.vendor_id)}
+                              className="truncate text-left cursor-pointer after:absolute after:inset-0 after:rounded-3xl after:content-[''] focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
+                            >
+                              {v.name}
+                            </button>
+                            {v.verified && (
+                              <BadgeCheck className="h-4 w-4 shrink-0 text-brand" aria-label="Terverifikasi" />
+                            )}
+                          </h3>
+                          {(v.rating !== null || v.price_range) && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-600">
+                              <PlaceRatingBadge rating={v.rating} reviewsCount={v.reviews_count} />
+                              {v.rating !== null && v.price_range && (
+                                <span className="text-ink-300" aria-hidden="true">
+                                  •
+                                </span>
+                              )}
+                              {v.price_range && <span>{v.price_range}</span>}
+                            </div>
+                          )}
+                        </div>
+
+                        {v.address && (
+                          <p className="flex items-start gap-1.5 text-[13px] leading-relaxed text-ink-500">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
+                            <span className="line-clamp-2">{v.address}</span>
+                          </p>
+                        )}
+
+                        <div className="flex items-end justify-between gap-3">
+                          <div>
+                            <p className="text-[12px] text-ink-500">Mulai</p>
+                            <p className="num text-[26px] font-medium leading-none tracking-[-0.03em] text-ink-950">
+                              {formatRupiah(v.min_price_idr)}
+                            </p>
+                          </div>
+                          <span className="num inline-flex items-center gap-1 text-[12px] text-ink-600">
+                            <Footprints className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
+                            {v.walk_minutes} mnt jalan
                           </span>
+                        </div>
+
+                        {(v.tags.length > 0 || v.data_source || v.grab_merchant_id) && (
+                          <div className="flex flex-wrap gap-1.5">
+                            <DataSourceBadge
+                              source={v.data_source}
+                              hasGrab={Boolean(v.grab_merchant_id)}
+                              compact
+                            />
+                            {v.tags.map((t) => (
+                              <span key={t} className={`${SMALL_CHIP} bg-ink-50 text-ink-700`}>
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-ink-100 pt-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                              v.is_open_now
-                                ? "bg-ink-100 text-ink-800"
-                                : "bg-slate-100 text-slate-600"
+                            className={`inline-flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] ${
+                              hasSafe ? "bg-brand-soft text-brand-deep" : "bg-ink-100 text-ink-700"
                             }`}
                           >
-                            {v.is_open_now ? "Buka" : "Tutup"}
+                            {hasSafe ? (
+                              <>
+                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span className="num truncate">
+                                  <strong className="font-semibold">{v.safe_menu_count}</strong>/
+                                  {v.menu_count} menu aman untukmu
+                                </span>
+                              </>
+                            ) : safeOnly ? (
+                              <span className="num truncate">
+                                <strong className="font-semibold">{v.menu_count}</strong> menu bebas peringatan
+                                (estimasi)
+                              </span>
+                            ) : (
+                              <span className="num truncate">
+                                <strong className="font-semibold">{v.menu_count}</strong> menu estimasi
+                              </span>
+                            )}
                           </span>
-                          <DataSourceBadge
-                            source={v.data_source}
-                            hasGrab={Boolean(v.grab_merchant_id)}
-                            compact
-                          />
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <a
+                              href={getMapsUrl(v.lat, v.lng, v.name, v.maps_url)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Buka di Google Maps"
+                              aria-label={`Buka ${v.name} di Google Maps`}
+                              className={`press relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 ${FOCUS}`}
+                            >
+                              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                            </a>
+                            <span
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-forest text-white transition-colors group-hover:bg-forest-2"
+                              aria-hidden="true"
+                              title="Lihat menu"
+                            >
+                              <ArrowUpRight className="h-4 w-4" />
+                            </span>
+                          </div>
                         </div>
-                        <h3 className="font-medium text-ink-950 text-base mt-1.5 flex items-center gap-1 truncate">
-                          <span className="truncate">{v.name}</span>
-                          {v.verified && (
-                            <BadgeCheck className="h-4 w-4 text-brand shrink-0" />
-                          )}
-                        </h3>
                       </div>
-                    </div>
-
-                    {(v.rating !== null || v.price_range) && (
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-800">
-                        <PlaceRatingBadge
-                          rating={v.rating}
-                          reviewsCount={v.reviews_count}
-                        />
-                        {v.rating !== null && v.price_range && <span>•</span>}
-                        {v.price_range && (
-                          <span className="text-ink-700 font-medium">
-                            {v.price_range}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {v.address && (
-                      <p className="text-xs text-ink-800/75 flex items-start gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-brand shrink-0 mt-0.5" />
-                        <span className="line-clamp-2">{v.address}</span>
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <span className="inline-flex items-center gap-1 text-ink-800 font-medium">
-                        <Footprints className="h-3.5 w-3.5 text-brand" />
-                        {formatDistance(v.distance_m)} ({v.walk_minutes} mnt)
-                      </span>
-                      <span className="font-medium text-brand">
-                        Mulai {formatRupiah(v.min_price_idr)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1">
-                      {v.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="px-2 py-0.5 rounded-full bg-paper border border-ink-100 text-[11px] text-ink-800 font-medium"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-ink-50 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-ink-700">
-                      {v.verified || v.safe_menu_count > 0 ? (
-                        <>
-                          <strong className="text-ink-950">
-                            {v.safe_menu_count}
-                          </strong>{" "}
-                          / {v.menu_count} menu aman medis
-                        </>
-                      ) : safeOnly ? (
-                        <>
-                          <strong className="text-ink-950">
-                            {v.menu_count}
-                          </strong>{" "}
-                          menu bebas peringatan (estimasi)
-                        </>
-                      ) : (
-                        <>
-                          <strong className="text-ink-950">
-                            {v.menu_count}
-                          </strong>{" "}
-                          menu estimasi
-                        </>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <a
-                        href={getMapsUrl(v.lat, v.lng, v.name, v.maps_url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        title="Buka di Google Maps"
-                        className="p-1.5 rounded-lg border border-ink-200 text-ink-800 hover:bg-ink-50"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                      <span className="font-medium text-brand">
-                        Lihat Menu →
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
 
             {nextCursor && (
-              <div className="flex justify-center pt-2">
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={() => fetchVendors(nextCursor)}
-                  className="px-5 py-2.5 rounded-xl bg-white border border-ink-200 hover:bg-ink-50 text-sm font-medium text-brand inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Muat Lebih Banyak
-                </button>
+              <div className="flex justify-center pt-1">
+                <Button variant="secondary" disabled={loadingMore} onClick={() => fetchVendors(nextCursor)}>
+                  {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Muat lebih banyak
+                </Button>
               </div>
             )}
 
-            <DataAttribution text={attribution} />
-            <MedicalDisclaimer text={disclaimer} />
+            <div className="space-y-2.5 pt-1">
+              <DataAttribution text={attribution} />
+              <MedicalDisclaimer text={disclaimer} />
+            </div>
           </>
         )}
       </div>
 
-      {/* Vendor Detail Modal */}
+      {/* Vendor detail sheet */}
       {selectedVendorId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-5">
           <div
-            className="fixed inset-0 bg-ink-950/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-forest/30 backdrop-blur-[2px]"
             onClick={() => setSelectedVendorId(null)}
+            aria-hidden="true"
           />
-          <div className="relative w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-ink-100">
-            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-ink-100 flex items-center justify-between">
-              <h2 className="font-medium text-ink-950 text-base">
-                {vendorDetail?.name || "Detail Warung"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelectedVendorId(null)}
-                className="p-1.5 rounded-lg text-ink-800 hover:bg-ink-50 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="vendor-detail-title"
+            className="anim-rise relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float sm:max-h-[88vh] sm:rounded-3xl"
+          >
+            <div className="sticky top-0 z-20 bg-surface/95 backdrop-blur">
+              <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-5">
+                <h2
+                  id="vendor-detail-title"
+                  className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
+                >
+                  <span className="truncate">{vendorDetail?.name || "Detail warung"}</span>
+                  {vendorDetail?.verified && (
+                    <BadgeCheck className="h-4 w-4 shrink-0 text-brand" aria-label="Terverifikasi" />
+                  )}
+                </h2>
+                <IconButton label="Tutup" onClick={() => setSelectedVendorId(null)}>
+                  <X className="h-[18px] w-[18px]" />
+                </IconButton>
+              </div>
             </div>
 
-            <div className="p-5 space-y-5">
+            <div className="space-y-6 px-5 pb-6 pt-1 sm:px-6">
               {detailLoading ? (
-                <div className="py-12 flex flex-col items-center gap-2 text-ink-800">
-                  <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                  <p className="text-sm">Memuat daftar menu warung...</p>
+                <div className="space-y-4" aria-live="polite">
+                  <div className="skeleton h-48 rounded-2xl" />
+                  <div className="skeleton h-4 w-1/2" />
+                  <div className="skeleton h-4 w-2/3" />
+                  <div className="space-y-2">
+                    <div className="skeleton h-20 rounded-2xl" />
+                    <div className="skeleton h-20 rounded-2xl" />
+                  </div>
+                  <p className="text-[13px] text-ink-500">Memuat daftar menu warung…</p>
                 </div>
               ) : vendorDetail ? (
                 <>
-                  <div className="rounded-2xl bg-paper border border-ink-100 p-4 space-y-2.5">
+                  {/* Overview */}
+                  <section className="space-y-4" aria-label="Info warung">
                     <PlaceCoverCard
                       src={vendorDetail.photo_url}
                       name={vendorDetail.name}
@@ -491,30 +603,40 @@ export default function LokaMakanPage() {
                       }
                       lat={vendorDetail.lat}
                       lng={vendorDetail.lng}
-                      heightClass="h-44"
+                      heightClass="h-48"
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-brand text-white text-xs font-medium">
-                          {vendorDetail.category ||
-                            VENDOR_TYPE_LABELS[vendorDetail.vendor_type] ||
-                            vendorDetail.vendor_type}
-                        </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            vendorDetail.is_open_now
-                              ? "bg-ink-100 text-ink-800"
-                              : "bg-red-100 text-red-700"
+                          className={`${SMALL_CHIP} h-7 gap-1.5 px-3 text-xs ${
+                            vendorDetail.is_open_now ? "bg-brand-soft text-brand-deep" : "bg-coral-soft text-ink-900"
                           }`}
                         >
-                          {vendorDetail.is_open_now
-                            ? "Buka Sekarang"
-                            : "Sedang Tutup"}
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${vendorDetail.is_open_now ? "bg-brand" : "bg-coral"}`}
+                            aria-hidden="true"
+                          />
+                          {vendorDetail.is_open_now ? "Buka sekarang" : "Sedang tutup"}
                         </span>
                         <DataSourceBadge
                           source={vendorDetail.data_source}
                           hasGrab={Boolean(vendorDetail.grab_merchant_id)}
                         />
+                        {(vendorDetail.rating !== null || vendorDetail.price_range) && (
+                          <span className="inline-flex items-center gap-2 text-xs text-ink-600">
+                            <PlaceRatingBadge
+                              rating={vendorDetail.rating}
+                              reviewsCount={vendorDetail.reviews_count}
+                            />
+                            {vendorDetail.rating !== null && vendorDetail.price_range && (
+                              <span className="text-ink-300" aria-hidden="true">
+                                •
+                              </span>
+                            )}
+                            {vendorDetail.price_range && <span>{vendorDetail.price_range}</span>}
+                          </span>
+                        )}
                       </div>
                       <a
                         href={getMapsUrl(
@@ -525,342 +647,270 @@ export default function LokaMakanPage() {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                        className={`press inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-ink-900 ring-1 ring-ink-200 transition-colors hover:bg-ink-50 ${FOCUS}`}
                       >
                         Buka Google Maps
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                       </a>
                     </div>
 
-                    {(vendorDetail.rating !== null ||
-                      vendorDetail.price_range) && (
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-800">
-                        <PlaceRatingBadge
-                          rating={vendorDetail.rating}
-                          reviewsCount={vendorDetail.reviews_count}
-                        />
-                        {vendorDetail.rating !== null &&
-                          vendorDetail.price_range && <span>•</span>}
-                        {vendorDetail.price_range && (
-                          <span className="font-medium text-ink-700">
-                            {vendorDetail.price_range}
-                          </span>
+                    {(vendorDetail.description ||
+                      vendorDetail.address ||
+                      (vendorDetail.distance_m !== undefined && vendorDetail.distance_m !== null)) && (
+                      <div className="space-y-2.5 rounded-2xl bg-ink-50 p-4">
+                        {vendorDetail.description && (
+                          <p className="text-[13px] leading-relaxed text-ink-700">{vendorDetail.description}</p>
+                        )}
+                        {vendorDetail.address && (
+                          <p className="flex items-start gap-2 text-sm text-ink-900">
+                            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                            {vendorDetail.address}
+                          </p>
+                        )}
+                        {vendorDetail.distance_m !== undefined && vendorDetail.distance_m !== null && (
+                          <p className="num flex items-center gap-2 text-[13px] text-ink-700">
+                            <Footprints className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                            {formatDistance(vendorDetail.distance_m)} · sekitar {vendorDetail.walk_minutes}{" "}
+                            menit jalan kaki
+                          </p>
                         )}
                       </div>
                     )}
 
-                    {vendorDetail.description && (
-                      <p className="text-xs text-ink-900/85 leading-relaxed">
-                        {vendorDetail.description}
-                      </p>
-                    )}
-
-                    {vendorDetail.address && (
-                      <p className="text-sm text-ink-900 flex items-start gap-2">
-                        <MapPin className="h-4 w-4 text-brand shrink-0 mt-0.5" />
-                        {vendorDetail.address}
-                      </p>
-                    )}
-
-                    {vendorDetail.distance_m !== undefined &&
-                      vendorDetail.distance_m !== null && (
-                        <p className="text-xs text-ink-700 flex items-center gap-1.5">
-                          <Footprints className="h-3.5 w-3.5 text-brand" />
-                          {formatDistance(vendorDetail.distance_m)} (~
-                          {vendorDetail.walk_minutes} menit jalan kaki)
-                        </p>
-                      )}
-
-                    {vendorDetail.open_hours &&
-                      Object.keys(vendorDetail.open_hours).length > 0 && (
-                        <div className="pt-2 border-t border-ink-100">
-                          <p className="text-[11px] font-medium text-ink-800 uppercase mb-1.5 flex items-center gap-1">
-                            <Clock className="h-3 w-3" /> Jam Buka
-                          </p>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
-                            {(
-                              [
-                                "mon",
-                                "tue",
-                                "wed",
-                                "thu",
-                                "fri",
-                                "sat",
-                                "sun",
-                              ] as const
-                            ).map((d) => {
-                              const slots = vendorDetail.open_hours?.[d];
-                              return (
-                                <div
-                                  key={d}
-                                  className="bg-white rounded-lg px-2 py-1 border border-ink-100"
-                                >
-                                  <span className="font-medium text-ink-950">
-                                    {DAY_LABELS[d]}:{" "}
-                                  </span>
-                                  <span className="text-ink-700">
-                                    {slots && slots.length > 0
-                                      ? slots
-                                          .map((s) => `${s[0]}–${s[1]}`)
-                                          .join(", ")
-                                      : "Tutup"}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                  </div>
-
-                  {/* Unified GrabFood Live Menu (when restaurant is also on GrabFood) */}
-                  {vendorDetail.grab_menu &&
-                    vendorDetail.grab_menu.categories.length > 0 && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-medium text-ink-950 text-sm">
-                            Menu & Harga Asli GrabFood (
-                            {vendorDetail.grab_menu.item_count} item)
-                          </h3>
-                          <span className="text-[11px] text-ink-700 font-medium">
-                            {vendorDetail.grab_menu.attribution}
-                          </span>
-                        </div>
-
-                        {vendorDetail.grab_menu.categories.length > 1 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {vendorDetail.grab_menu.categories.map(
-                              (cat, idx) => (
-                                <button
-                                  key={`${cat.name}-${idx}`}
-                                  type="button"
-                                  onClick={() => setGrabCategoryIdx(idx)}
-                                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                                    grabCategoryIdx === idx
-                                      ? "bg-brand text-white border-brand"
-                                      : "bg-white text-ink-900 border-ink-200 hover:bg-ink-50"
-                                  }`}
-                                >
-                                  {cat.name} ({cat.items.length})
-                                </button>
-                              )
-                            )}
-                          </div>
-                        )}
-
-                        <div className="space-y-2.5">
-                          {(
-                            vendorDetail.grab_menu.categories[
-                              grabCategoryIdx
-                            ] ?? vendorDetail.grab_menu.categories[0]
-                          )?.items.map((dish) => {
-                            const effectivePrice =
-                              dish.discounted_price_idr ?? dish.price_idr;
-                            const matchedDbMenu = vendorDetail.menus.find(
-                              (m) =>
-                                m.name.trim().toLowerCase() ===
-                                dish.name.trim().toLowerCase()
-                            );
+                    {vendorDetail.open_hours && Object.keys(vendorDetail.open_hours).length > 0 && (
+                      <div>
+                        <Eyebrow className="mb-2 flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Jam buka
+                        </Eyebrow>
+                        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {(["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const).map((d) => {
+                            const slots = vendorDetail.open_hours?.[d];
+                            const open = Boolean(slots && slots.length > 0);
                             return (
                               <div
-                                key={dish.id}
-                                className={`rounded-2xl border border-ink-100 p-3.5 bg-white flex gap-3 items-start ${
-                                  !dish.available ? "opacity-60" : ""
-                                }`}
+                                key={d}
+                                className={`rounded-2xl px-3 py-2 ${open ? "bg-mint-soft" : "hatch"}`}
                               >
-                                {dish.photo_url && (
-                                  <PlaceImage
-                                    src={dish.photo_url}
-                                    alt={dish.name}
-                                    className="h-20 w-20 rounded-xl object-cover shrink-0 border border-ink-100"
-                                  />
-                                )}
-                                <div className="flex-1 min-w-0 space-y-1.5">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
-                                      <h4 className="font-medium text-ink-950 text-sm leading-snug">
-                                        {dish.name}
-                                      </h4>
-                                      {dish.description && (
-                                        <p className="text-xs text-ink-800/75 line-clamp-2 mt-0.5">
-                                          {dish.description}
-                                        </p>
-                                      )}
-                                    </div>
-                                    <div className="text-right shrink-0">
-                                      <span className="font-medium text-brand text-sm block">
-                                        {dish.discounted_price_display ||
-                                          dish.price_display}
-                                      </span>
-                                      {dish.discounted_price_display && (
-                                        <span className="text-[11px] text-slate-400 line-through block">
-                                          {dish.price_display}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {dish.promo && (
-                                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
-                                        {dish.promo}
-                                      </span>
-                                    )}
-                                    {!dish.available && (
-                                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium">
-                                        Habis
-                                      </span>
-                                    )}
-                                    {matchedDbMenu && (
-                                      <span className="px-2 py-0.5 rounded-full bg-ink-50 text-ink-800 text-[10px] font-medium">
-                                        ~
-                                        {Math.round(
-                                          matchedDbMenu.nutrition.calories
-                                        )}{" "}
-                                        kkal · P{" "}
-                                        {matchedDbMenu.nutrition.protein_g.toFixed(
-                                          1
-                                        )}
-                                        g
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {matchedDbMenu &&
-                                    matchedDbMenu.medical_warnings.length >
-                                      0 && (
-                                      <MedicalWarningsList
-                                        warnings={
-                                          matchedDbMenu.medical_warnings
-                                        }
-                                      />
-                                    )}
-
-                                  {dish.available && (
-                                    <div className="pt-0.5">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setLogMenu({
-                                            menu_id: matchedDbMenu?.menu_id,
-                                            name: dish.name,
-                                            vendor_name: vendorDetail.name,
-                                            price_idr: effectivePrice,
-                                            nutrition: matchedDbMenu?.nutrition ?? {
-                                              calories: 450,
-                                              protein_g: 20,
-                                              carbs_g: 55,
-                                              fat_g: 15,
-                                            },
-                                          })
-                                        }
-                                        className="px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                                      >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        Catat Makan
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
+                                <dt className="text-[12px] font-semibold text-ink-900">{DAY_LABELS[d]}</dt>
+                                <dd className="num text-[12px] text-ink-600">
+                                  {open ? slots!.map((s) => `${s[0]}–${s[1]}`).join(", ") : "Tutup"}
+                                </dd>
                               </div>
                             );
                           })}
-                        </div>
+                        </dl>
                       </div>
                     )}
+                  </section>
 
-                  {/* Menus List (Medical Guard / Verified / Cached) */}
+                  {/* GrabFood live menu (when the place is also on GrabFood) */}
+                  {vendorDetail.grab_menu && vendorDetail.grab_menu.categories.length > 0 && (
+                    <section className="space-y-3" aria-labelledby="lm-grab-title">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 id="lm-grab-title" className="text-[15px] font-semibold text-ink-950">
+                          Menu & harga GrabFood{" "}
+                          <span className="num font-normal text-ink-500">
+                            ({vendorDetail.grab_menu.item_count} item)
+                          </span>
+                        </h3>
+                        <span className="text-[11px] text-ink-500">{vendorDetail.grab_menu.attribution}</span>
+                      </div>
+
+                      {vendorDetail.grab_menu.categories.length > 1 && (
+                        <div
+                          className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6"
+                          role="group"
+                          aria-label="Kategori menu"
+                        >
+                          {vendorDetail.grab_menu.categories.map((cat, idx) => {
+                            const active = grabCategoryIdx === idx;
+                            return (
+                              <button
+                                key={`${cat.name}-${idx}`}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setGrabCategoryIdx(idx)}
+                                className={`${filterChip(active)} shrink-0 whitespace-nowrap`}
+                              >
+                                {cat.name}
+                                <span
+                                  className={`num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] ${
+                                    active ? "bg-lime text-forest" : "bg-ink-100 text-ink-600"
+                                  }`}
+                                >
+                                  {cat.items.length}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <ul className="divide-y divide-ink-100">
+                        {(
+                          vendorDetail.grab_menu.categories[grabCategoryIdx] ??
+                          vendorDetail.grab_menu.categories[0]
+                        )?.items.map((dish) => {
+                          const effectivePrice = dish.discounted_price_idr ?? dish.price_idr;
+                          const matchedDbMenu = vendorDetail.menus.find(
+                            (m) => m.name.trim().toLowerCase() === dish.name.trim().toLowerCase()
+                          );
+                          return (
+                            <li
+                              key={dish.id}
+                              className={`flex items-start gap-3 py-3.5 first:pt-1 ${!dish.available ? "opacity-60" : ""}`}
+                            >
+                              <MenuThumb src={dish.photo_url} alt={dish.name} />
+                              <div className="min-w-0 flex-1 space-y-2">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="text-sm font-semibold leading-snug text-ink-950">{dish.name}</h4>
+                                    {dish.description && (
+                                      <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-500">
+                                        {dish.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="shrink-0 text-right">
+                                    <span className="num block text-[17px] font-medium tracking-[-0.02em] text-ink-950">
+                                      {dish.discounted_price_display || dish.price_display}
+                                    </span>
+                                    {dish.discounted_price_display && (
+                                      <span className="num block text-[11px] text-ink-500 line-through">
+                                        {dish.price_display}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {(dish.promo || !dish.available || matchedDbMenu) && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {dish.promo && (
+                                      <span className={`${SMALL_CHIP} bg-lime-soft text-ink-900`}>{dish.promo}</span>
+                                    )}
+                                    {!dish.available && (
+                                      <span className={`${SMALL_CHIP} bg-ink-100 text-ink-700`}>Habis</span>
+                                    )}
+                                    {matchedDbMenu && (
+                                      <span className={`${SMALL_CHIP} num bg-ink-50 text-ink-700`}>
+                                        ~{Math.round(matchedDbMenu.nutrition.calories)} kkal · P{" "}
+                                        {matchedDbMenu.nutrition.protein_g.toFixed(1)} g
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {matchedDbMenu && matchedDbMenu.medical_warnings.length > 0 && (
+                                  <MedicalWarningsList warnings={matchedDbMenu.medical_warnings} />
+                                )}
+
+                                {dish.available && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      setLogMenu({
+                                        menu_id: matchedDbMenu?.menu_id,
+                                        name: dish.name,
+                                        vendor_name: vendorDetail.name,
+                                        price_idr: effectivePrice,
+                                        nutrition: matchedDbMenu?.nutrition ?? {
+                                          calories: 450,
+                                          protein_g: 20,
+                                          carbs_g: 55,
+                                          fat_g: 15,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Catat makan
+                                  </Button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  )}
+
+                  {/* Menu list (Medical Guard / verified / cached) */}
                   {(!vendorDetail.grab_menu ||
                     vendorDetail.grab_menu.categories.length === 0 ||
                     vendorDetail.verified) && (
-                  <div className="space-y-3">
-                    <h3 className="font-medium text-ink-950 text-sm">
-                      {vendorDetail.verified
-                        ? `Menu Terverifikasi (${vendorDetail.menus.length})`
-                        : `Daftar Menu (${vendorDetail.menus.length})`}
-                    </h3>
-                    {vendorDetail.menus.map((m) => (
-                      <div
-                        key={m.menu_id}
-                        className="rounded-2xl border border-ink-100 p-4 space-y-2.5 bg-white"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3 min-w-0">
-                            {m.photo_url && (
-                              <PlaceImage
-                                src={m.photo_url}
-                                alt={m.name}
-                                className="h-16 w-16 rounded-xl object-cover shrink-0 border border-ink-100"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <h4 className="font-medium text-ink-950 text-sm">
-                                {m.name}
-                              </h4>
-                              <p className="text-xs text-ink-700 mt-0.5">
-                                {Math.round(m.nutrition.calories)} kkal · P{" "}
-                                {m.nutrition.protein_g.toFixed(1)}g · K{" "}
-                                {m.nutrition.carbs_g.toFixed(1)}g · L{" "}
-                                {m.nutrition.fat_g.toFixed(1)}g
-                              </p>
-                            </div>
-                          </div>
-                          <span className="font-medium text-brand text-sm shrink-0">
-                            {formatRupiah(m.price_idr)}
-                          </span>
-                        </div>
+                    <section className="space-y-3" aria-labelledby="lm-menu-title">
+                      <h3 id="lm-menu-title" className="text-[15px] font-semibold text-ink-950">
+                        {vendorDetail.verified ? "Menu terverifikasi" : "Daftar menu"}{" "}
+                        <span className="num font-normal text-ink-500">({vendorDetail.menus.length})</span>
+                      </h3>
+                      {vendorDetail.menus.length === 0 ? (
+                        <p className="rounded-2xl hatch px-4 py-3 text-[13px] text-ink-600">
+                          Belum ada menu yang tercatat untuk warung ini.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-ink-100">
+                          {vendorDetail.menus.map((m) => (
+                            <li key={m.menu_id} className="flex items-start gap-3 py-3.5 first:pt-1">
+                              <MenuThumb src={m.photo_url} alt={m.name} />
+                              <div className="min-w-0 flex-1 space-y-2">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="text-sm font-semibold leading-snug text-ink-950">{m.name}</h4>
+                                    <p className="num mt-0.5 text-xs text-ink-500">
+                                      {Math.round(m.nutrition.calories)} kkal · P {m.nutrition.protein_g.toFixed(1)} g ·
+                                      K {m.nutrition.carbs_g.toFixed(1)} g · L {m.nutrition.fat_g.toFixed(1)} g
+                                    </p>
+                                  </div>
+                                  <span className="num shrink-0 text-[17px] font-medium tracking-[-0.02em] text-ink-950">
+                                    {m.is_estimate && !vendorDetail.grab_merchant_id ? "~" : ""}
+                                    {formatRupiah(m.price_idr)}
+                                  </span>
+                                </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <MedicalSafeBadge safe={m.medical_safe} compact />
-                          {m.is_estimate && !vendorDetail.grab_merchant_id && (
-                            <EstimateBadge compact />
-                          )}
-                          {m.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="px-2 py-0.5 rounded-full bg-ink-50 text-ink-800 text-[11px] font-medium"
-                            >
-                              {t}
-                            </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <MedicalSafeBadge safe={m.medical_safe} compact />
+                                  {m.is_estimate && !vendorDetail.grab_merchant_id && <EstimateBadge compact />}
+                                  {m.tags.map((t) => (
+                                    <span key={t} className={`${SMALL_CHIP} bg-ink-50 text-ink-700`}>
+                                      {t}
+                                    </span>
+                                  ))}
+                                </div>
+
+                                <MedicalWarningsList warnings={m.medical_warnings} />
+
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      setLogMenu({
+                                        menu_id: m.menu_id,
+                                        name: m.name,
+                                        vendor_name: vendorDetail.name,
+                                        price_idr: m.price_idr,
+                                        nutrition: m.nutrition,
+                                      })
+                                    }
+                                  >
+                                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Catat makan
+                                  </Button>
+                                  <Button size="sm" variant="secondary" onClick={() => setDetailMenuId(m.menu_id)}>
+                                    Detail bahan
+                                  </Button>
+                                </div>
+                              </div>
+                            </li>
                           ))}
-                        </div>
-
-                        <MedicalWarningsList warnings={m.medical_warnings} />
-
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLogMenu({
-                                menu_id: m.menu_id,
-                                name: m.name,
-                                vendor_name: vendorDetail.name,
-                                price_idr: m.price_idr,
-                                nutrition: m.nutrition,
-                              })
-                            }
-                            className="px-3.5 py-1.5 rounded-xl bg-brand hover:bg-brand-deep text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Catat Makan
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDetailMenuId(m.menu_id)}
-                            className="px-3 py-1.5 rounded-xl border border-ink-200 hover:bg-ink-50 text-ink-900 text-xs font-medium cursor-pointer"
-                          >
-                            Detail Bahan
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                        </ul>
+                      )}
+                    </section>
                   )}
 
                   <MedicalDisclaimer text={vendorDetail.disclaimer} />
                 </>
               ) : (
-                <p className="text-sm text-red-600">
+                <p role="alert" className="rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-900">
                   Gagal memuat detail warung.
                 </p>
               )}
@@ -876,5 +926,19 @@ export default function LokaMakanPage() {
         onSelectLog={(m) => setLogMenu(m)}
       />
     </AppShell>
+  );
+}
+
+export default function LokaMakanPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-canvas">
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
+        </div>
+      }
+    >
+      <LokaMakanContent />
+    </Suspense>
   );
 }

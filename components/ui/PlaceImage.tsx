@@ -3,8 +3,24 @@
 import React, { useState } from "react";
 import { MapPin, Star, Store } from "lucide-react";
 
+/**
+ * Photos from food-delivery catalogues (e.g. GrabFood) are often promotional banners with
+ * discounts and platform watermarks. Competition rules forbid promotional content, and they are
+ * not ours to show, so such photos are never rendered: the map/placeholder fallback is used.
+ */
+const BLOCKED_PHOTO_HOSTS = /(^|\.)grab\.com$|(^|\.)grabtaxi\.com$|(^|\.)gojek\.com$|(^|\.)gofood\.co\.id$/i;
+
+export function usablePhoto(src?: string | null): string | null {
+  if (!src) return null;
+  try {
+    return BLOCKED_PHOTO_HOSTS.test(new URL(src).hostname) ? null : src;
+  } catch {
+    return null;
+  }
+}
+
 export function PlaceImage({
-  src,
+  src: rawSrc,
   alt,
   className = "",
 }: {
@@ -13,6 +29,7 @@ export function PlaceImage({
   className?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = usablePhoto(rawSrc);
 
   if (!src || failedSrc === src) return null;
 
@@ -31,10 +48,11 @@ export function PlaceImage({
 
 /**
  * Vendor cover: the real photo when there is one, otherwise a static map of the spot, otherwise a
- * quiet paper placeholder with a small line icon. Overlays stay readable on all three.
+ * hatched placeholder with a round icon disc. Facts float on glass chips that stay readable on all
+ * three.
  */
 export function PlaceCoverCard({
-  src,
+  src: rawSrc,
   name,
   category,
   rating,
@@ -57,6 +75,7 @@ export function PlaceCoverCard({
   heightClass?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = usablePhoto(rawSrc);
   const hasPhoto = Boolean(src && failedSrc !== src);
   const hasCoords =
     typeof lat === "number" &&
@@ -64,11 +83,18 @@ export function PlaceCoverCard({
     !Number.isNaN(lat) &&
     !Number.isNaN(lng);
   const onDark = hasPhoto || hasCoords;
+  // Media can be bright (map tiles, light photos): a smoked glass keeps white text readable.
+  const chip = `inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ${
+    onDark
+      ? "bg-ink-950/45 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md"
+      : "glass-light text-ink-900"
+  }`;
+  const hasRating = rating !== null && rating !== undefined;
 
   return (
     <div
-      className={`relative w-full ${heightClass} select-none overflow-hidden rounded-xl border border-ink-100 ${
-        hasPhoto ? "bg-ink-950" : "bg-ink-50"
+      className={`relative w-full ${heightClass} select-none overflow-hidden rounded-2xl ${
+        hasPhoto ? "bg-ink-900" : hasCoords ? "bg-ink-100" : "hatch"
       }`}
     >
       {hasPhoto ? (
@@ -82,7 +108,7 @@ export function PlaceCoverCard({
             onError={() => setFailedSrc(src!)}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/20" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-black/25" />
         </>
       ) : hasCoords ? (
         <>
@@ -92,35 +118,28 @@ export function PlaceCoverCard({
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
             className="pointer-events-none h-full w-full scale-[1.05] border-0"
+            tabIndex={-1}
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25" />
         </>
       ) : (
         <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 pb-6"
           aria-hidden="true"
         >
-          <Store className="h-6 w-6 text-ink-400" strokeWidth={1.5} />
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-brand shadow-card">
+            <Store className="h-5 w-5" strokeWidth={1.75} />
+          </span>
         </div>
       )}
 
       {/* Top row: category + open status */}
-      <div className="pointer-events-none absolute left-2 right-2 top-2 flex items-center justify-between gap-1.5">
-        {category ? (
-          <span className="max-w-[65%] truncate rounded-full bg-surface/95 px-2 py-0.5 text-[10.5px] font-medium text-ink-800">
-            {category}
-          </span>
-        ) : (
-          <span />
-        )}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1.5">
+        {category ? <span className={`${chip} max-w-[65%] truncate`}>{category}</span> : <span />}
         {isOpen !== undefined && (
-          <span
-            className={`inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10.5px] font-medium ${
-              isOpen ? "text-ink-900" : "text-red-700"
-            }`}
-          >
+          <span className={chip}>
             <span
-              className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-brand" : "bg-red-600"}`}
+              className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-lime" : "bg-coral"}`}
               aria-hidden="true"
             />
             {isOpen ? "Buka" : "Tutup"}
@@ -129,33 +148,36 @@ export function PlaceCoverCard({
       </div>
 
       {/* Bottom row: name (placeholder only), rating, distance */}
-      <div
-        className={`pointer-events-none absolute bottom-2 left-2.5 right-2.5 ${
-          onDark ? "text-white" : "text-ink-700"
-        }`}
-      >
-        {!onDark && <p className="truncate text-xs font-medium text-ink-900">{name}</p>}
-        <div
-          className={`mt-0.5 flex items-center gap-2 text-[11px] ${onDark ? "drop-shadow-xs" : ""}`}
-        >
-          {rating !== null && rating !== undefined && (
-            <span className="inline-flex items-center gap-0.5 font-mono">
-              <Star className="h-3 w-3 fill-kunyit text-kunyit" aria-hidden="true" />
-              {rating.toFixed(1)}
-              {reviewsCount !== null && reviewsCount !== undefined && (
-                <span className={onDark ? "text-white/85" : "text-ink-500"}>
-                  ({reviewsCount.toLocaleString("id-ID")})
-                </span>
-              )}
-            </span>
-          )}
-          {distanceLabel && (
-            <span className="inline-flex items-center gap-0.5 font-mono">
-              <MapPin className="h-3 w-3" aria-hidden="true" />
-              {distanceLabel}
-            </span>
-          )}
-        </div>
+      <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2">
+        {!onDark ? (
+          <p className="min-w-0 truncate text-[13px] font-medium text-ink-900">{name}</p>
+        ) : (
+          <span />
+        )}
+        {(hasRating || distanceLabel) && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasRating && (
+              <span className={chip}>
+                <Star
+                  className={`h-3 w-3 ${onDark ? "fill-lime text-lime" : "fill-lime-deep text-lime-deep"}`}
+                  aria-hidden="true"
+                />
+                <span className="num">{rating.toFixed(1)}</span>
+                {reviewsCount !== null && reviewsCount !== undefined && (
+                  <span className={`num ${onDark ? "text-white/80" : "text-ink-500"}`}>
+                    ({reviewsCount.toLocaleString("id-ID")})
+                  </span>
+                )}
+              </span>
+            )}
+            {distanceLabel && (
+              <span className={chip}>
+                <MapPin className="h-3 w-3" aria-hidden="true" />
+                <span className="num">{distanceLabel}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

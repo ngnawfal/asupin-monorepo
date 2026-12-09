@@ -12,7 +12,7 @@ export default function GrabFoodRedirectPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-paper text-ink-800 gap-2 text-sm">
+    <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-800 gap-2 text-sm">
       <Loader2 className="h-5 w-5 animate-spin text-brand" />
       <span>Membuka LokaMakan...</span>
     </div>
