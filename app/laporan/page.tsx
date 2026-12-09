@@ -1,23 +1,36 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
+  AlertCircle,
   CalendarCheck,
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Drumstick,
   Flame,
   Lightbulb,
+  Plus,
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, CardHeader, KpiTile } from "@/components/ds";
+import {
+  Button,
+  ButtonLink,
+  Card,
+  CardHeader,
+  StatCard,
+} from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import { MoodCheckIn } from "@/components/ui/MoodCheckIn";
 import { WellbeingPanel } from "@/components/ui/WellbeingPanel";
 import { api, ApiError } from "@/lib/api";
-import { formatDateID, formatRupiah, getMondayISO } from "@/lib/format";
+import {
+  formatDateID,
+  formatRupiah,
+  getMondayISO,
+  getTodayISO,
+} from "@/lib/format";
 import type { WeeklyReportDay, WeeklyReportResponse } from "@/lib/types";
 
 function shiftDays(isoDate: string, delta: number): string {
@@ -49,6 +62,13 @@ const kcal = (n: number) => Math.round(n).toLocaleString("id-ID");
 const grams = (n: number) =>
   n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
+const NAV_BTN =
+  "press inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40";
+
+/** Chart geometry (px): bar plot height and the day-label strip under it. */
+const PLOT_H = 192;
+const LABEL_H = 48;
+
 interface ChartDay {
   date: string;
   short: string;
@@ -57,15 +77,32 @@ interface ChartDay {
   data: WeeklyReportDay | null;
 }
 
+function hasEntries(d: ChartDay): d is ChartDay & { data: WeeklyReportDay } {
+  return !!d.data && d.data.entries > 0;
+}
+
 function describeDay(d: ChartDay): string {
-  if (!d.data || d.data.entries === 0) return `${d.long}: belum ada catatan`;
+  if (!hasEntries(d)) return `${d.long}: belum ada catatan`;
   return `${d.long}: ${kcal(d.data.calories)} kkal, ${grams(d.data.protein_g)} g protein, ${formatRupiah(d.data.spent_idr)}, ${d.data.entries} kali makan`;
 }
 
-/** Seven bars Monday to Sunday: consumed kcal against a dashed daily target line. */
+/**
+ * Seven pill bars Monday to Sunday against a dashed daily target line.
+ * Logged days are hatched; the selected day (today by default) is solid forest
+ * with a floating value pill. Hover, focus or tap selects a bar.
+ */
 function WeekChart({ report }: { report: WeeklyReportResponse }) {
-  const [active, setActive] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
 
+  useEffect(() => {
+    // Satu frame setelah mount agar batang tumbuh dari 0.
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const todayIso = getTodayISO();
   const days: ChartDay[] = Array.from({ length: 7 }, (_, i) => {
     const date = shiftDays(report.week_start, i);
     const dt = new Date(`${date}T00:00:00`);
@@ -82,14 +119,19 @@ function WeekChart({ report }: { report: WeeklyReportResponse }) {
     };
   });
 
+  const todayIdx = days.findIndex((d) => d.date === todayIso);
+  const lastLogged = days.findLastIndex(hasEntries);
+  const fallback = todayIdx >= 0 ? todayIdx : lastLogged >= 0 ? lastLogged : null;
+  const active = hover ?? picked ?? fallback;
+  const focus = active === null ? null : days[active];
+
   const top = Math.max(
     report.target_kcal * 1.2,
     ...days.map((d) => d.data?.calories ?? 0),
     100
   );
   const targetPct = (report.target_kcal / top) * 100;
-  const isEmpty = days.every((d) => !d.data || d.data.entries === 0);
-  const focus = active === null ? null : days[active];
+  const isEmpty = !days.some(hasEntries);
 
   return (
     <figure>
@@ -102,121 +144,163 @@ function WeekChart({ report }: { report: WeeklyReportResponse }) {
         </ul>
       </figcaption>
 
-      {/* Readout: exact values for the hovered or focused bar */}
-      <div
-        className="num mb-4 min-h-15 font-mono sm:min-h-10 text-[12px] leading-5 text-ink-700"
-        aria-hidden="true"
-      >
-        {focus ? (
-          focus.data && focus.data.entries > 0 ? (
-            <>
-              <span className="uppercase tracking-[0.12em] text-ink-500">{focus.long}</span>
-              <br />
-              <span className="text-ink-950">{kcal(focus.data.calories)} kkal</span>
-              {" · "}
-              {grams(focus.data.protein_g)} g protein · {formatRupiah(focus.data.spent_idr)}
-              {" · "}
-              {focus.data.entries}× makan
-            </>
-          ) : (
-            <>
-              <span className="uppercase tracking-[0.12em] text-ink-500">{focus.long}</span>
-              <br />
-              Belum ada catatan
-            </>
-          )
-        ) : (
-          <>
-            <span className="uppercase tracking-[0.12em] text-ink-500">Rata-rata</span>
-            <br />
-            <span className="text-ink-950">{kcal(report.avg_calories)} kkal</span> per hari ·
-            sentuh batang untuk rinciannya
-          </>
-        )}
-      </div>
+      <div className="relative mt-10" onMouseLeave={() => setHover(null)}>
+        {/* Dashed target line with its pill in the right gutter */}
+        <div
+          className="pointer-events-none absolute inset-x-0 z-10 border-t-[1.5px] border-dashed border-coral/70"
+          style={{ bottom: LABEL_H + (targetPct / 100) * PLOT_H }}
+          aria-hidden="true"
+        >
+          <span className="absolute right-0 top-0 -translate-y-1/2 rounded-full bg-coral-soft px-2 py-0.5 text-[11px] font-semibold text-ink-900">
+            target
+          </span>
+        </div>
 
-      <div className="relative pr-12" onMouseLeave={() => setActive(null)}>
-        {/* Plot */}
-        <div className="relative h-44 border-b border-ink-200">
-          <div
-            className="pointer-events-none absolute left-0 -right-12 border-t border-dashed border-ink-400"
-            style={{ bottom: `${targetPct}%` }}
-            aria-hidden="true"
-          >
-            <span className="absolute right-0 -translate-y-1/2 bg-surface pl-1.5 text-right font-mono text-[10px] uppercase leading-tight tracking-[0.08em] text-ink-500">
-              Target
-              <br />
-              <span className="num text-ink-700">{kcal(report.target_kcal)}</span>
-            </span>
-          </div>
-
-          <div className="absolute inset-0 grid grid-cols-7 items-end gap-2 sm:gap-4">
-            {days.map((d, i) => {
-              const cal = d.data?.calories ?? 0;
-              const has = !!d.data && d.data.entries > 0 && cal > 0;
-              const dim = active !== null && active !== i;
-              return (
-                <button
-                  key={d.date}
-                  type="button"
-                  aria-label={describeDay(d)}
-                  onMouseEnter={() => setActive(i)}
-                  onFocus={() => setActive(i)}
-                  onBlur={() => setActive(null)}
-                  onClick={() => setActive(i)}
-                  className="group flex h-full items-end justify-center rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        <div className="grid grid-cols-7 gap-1 pr-14 sm:gap-3">
+          {days.map((d, i) => {
+            const has = hasEntries(d);
+            const cal = d.data?.calories ?? 0;
+            const h = has ? Math.max(8, (cal / top) * 100) : 0;
+            const isActive = active === i;
+            const isToday = i === todayIdx;
+            const pillPos =
+              i === 0 ? "left-0" : i === 6 ? "right-0" : "left-1/2 -translate-x-1/2";
+            return (
+              <button
+                key={d.date}
+                type="button"
+                aria-label={describeDay(d)}
+                aria-pressed={isActive}
+                onMouseEnter={() => setHover(i)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                onClick={() => setPicked(i)}
+                className="group flex min-w-0 flex-col items-center rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <span
+                  className="relative flex w-full items-end justify-center"
+                  style={{ height: PLOT_H }}
                 >
+                  {isActive && (
+                    <span
+                      className={`anim-pop absolute z-20 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-float ${pillPos} ${
+                        has ? "bg-forest text-white" : "bg-surface text-ink-700 ring-1 ring-ink-200"
+                      }`}
+                      style={{ bottom: has ? `calc(${h}% + 8px)` : 32 }}
+                      aria-hidden="true"
+                    >
+                      {has ? (
+                        <>
+                          <span className="num">{kcal(cal)}</span> kkal
+                        </>
+                      ) : (
+                        "Kosong"
+                      )}
+                    </span>
+                  )}
                   {has ? (
                     <span
-                      className={`block w-full max-w-10 rounded-t-xl bg-kunyit transition-opacity ${dim ? "opacity-40" : ""}`}
-                      style={{ height: `${Math.max(3, (cal / top) * 100)}%` }}
+                      className={`block w-full max-w-11 rounded-full transition-[height] duration-700 ease-out motion-reduce:transition-none ${
+                        isActive ? "bg-forest" : "hatch group-hover:brightness-95"
+                      }`}
+                      style={{
+                        height: mounted ? `${h}%` : "0%",
+                        transitionDelay: `${i * 50}ms`,
+                        ...(isActive ? {} : { backgroundColor: "var(--mint)" }),
+                      }}
                     />
                   ) : (
                     <span
-                      className={`block h-0.5 w-full max-w-10 rounded-full bg-ink-300 ${dim ? "opacity-40" : ""}`}
+                      className={`hatch block h-6 w-full max-w-11 rounded-full ${
+                        isActive ? "ring-2 ring-inset ring-ink-300" : ""
+                      }`}
                     />
                   )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Day labels */}
-        <div className="mt-2 grid grid-cols-7 gap-2 text-center sm:gap-4" aria-hidden="true">
-          {days.map((d, i) => (
-            <div key={d.date} className="font-mono leading-tight">
-              <span
-                className={`block text-[11px] uppercase tracking-[0.12em] ${active === i ? "text-ink-950" : "text-ink-500"}`}
-              >
-                {d.short}
-              </span>
-              <span className="num block text-[11px] text-ink-500">{d.dayNum}</span>
-            </div>
-          ))}
+                </span>
+                <span
+                  className="flex flex-col items-center justify-center gap-0.5"
+                  style={{ height: LABEL_H }}
+                  aria-hidden="true"
+                >
+                  <span
+                    className={`text-[12px] capitalize ${
+                      isActive ? "font-semibold text-ink-950" : "font-medium text-ink-500"
+                    }`}
+                  >
+                    {d.short}
+                  </span>
+                  <span
+                    className={`num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] ${
+                      isToday ? "bg-lime font-semibold text-forest" : "text-ink-500"
+                    }`}
+                  >
+                    {d.dayNum}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-ink-500" aria-hidden="true">
+      {/* Summary */}
+      <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-ink-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0" aria-hidden="true">
+          <p className="text-[12px] font-medium capitalize text-ink-500">
+            {focus ? focus.long : "Pilih satu hari"}
+          </p>
+          <p className="num mt-0.5 text-sm text-ink-950">
+            {focus && hasEntries(focus) ? (
+              <>
+                <span className="font-semibold">{kcal(focus.data.calories)} kkal</span>
+                <span className="text-ink-600">
+                  {" "}
+                  · {grams(focus.data.protein_g)} g protein ·{" "}
+                  {formatRupiah(focus.data.spent_idr)} · {focus.data.entries}× makan
+                </span>
+              </>
+            ) : (
+              <span className="text-ink-600">Belum ada catatan</span>
+            )}
+          </p>
+        </div>
+        <p className="text-[13px] text-ink-600 sm:text-right">
+          Rata-rata{" "}
+          <span className="num font-semibold text-ink-950">
+            {kcal(report.avg_calories)} kkal
+          </span>{" "}
+          per hari
+          <span className="num"> · {report.avg_calories_pct_of_target}% dari target</span>
+        </p>
+      </div>
+
+      <div
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-500"
+        aria-hidden="true"
+      >
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-kunyit" />
+          <span className="hatch h-3 w-3 rounded-full" style={{ backgroundColor: "var(--mint)" }} />
           Kalori masuk
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-4 border-t border-dashed border-ink-400" />
+          <span className="h-3 w-3 rounded-full bg-forest" />
+          Hari dipilih
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-4 border-t-[1.5px] border-dashed border-coral" />
           Target harian
         </span>
       </div>
 
       {isEmpty && (
-        <div className="mt-5 flex flex-col items-start gap-3 border-t border-ink-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-700">Belum ada catatan makan pada minggu ini.</p>
-          <Link
-            href="/tracker"
-            className="press inline-flex items-center rounded-xl border border-ink-200 px-3.5 py-2 text-xs font-medium text-ink-900 hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
+        <div className="mt-5 flex flex-col items-start gap-3 border-t border-ink-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-600">
+            Belum ada catatan makan pada minggu ini. Mulai catat, grafiknya terisi sendiri.
+          </p>
+          <ButtonLink href="/tracker" variant="primary" size="sm">
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Catat makan
-          </Link>
+          </ButtonLink>
         </div>
       )}
     </figure>
@@ -226,14 +310,17 @@ function WeekChart({ report }: { report: WeeklyReportResponse }) {
 export default function LaporanPage() {
   const { isAuthenticated, authReady } = useApp();
   const [weekStart, setWeekStart] = useState("");
+  const [thisMonday, setThisMonday] = useState("");
   const [report, setReport] = useState<WeeklyReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     // Tanggal dihitung di client agar tidak mismatch saat prerender.
+    const monday = getMondayISO();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setWeekStart(getMondayISO());
+    setThisMonday(monday);
+    setWeekStart(monday);
   }, []);
 
   const fetchReport = useCallback(async (silent = false) => {
@@ -262,144 +349,193 @@ export default function LaporanPage() {
     }
   }, [authReady, isAuthenticated, weekStart, fetchReport]);
 
-  const navBtn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-700 hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  const isThisWeek = !!thisMonday && weekStart === thisMonday;
+  const overBudget =
+    !!report &&
+    report.weekly_budget_idr > 0 &&
+    report.total_spent_idr > report.weekly_budget_idr;
 
   return (
     <AppShell
       title="Laporan mingguan"
-      subtitle="Ringkasan seminggu: kalori, protein, belanja, dan seberapa rutin kamu mencatat."
+      subtitle="Lihat pola makan, budget, dan suasana hatimu minggu ini."
       action={
-        <div className="inline-flex items-center gap-1 rounded-xl border border-ink-200 bg-surface p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="card-raise inline-flex items-center gap-1 rounded-full bg-surface p-1">
+            <button
+              type="button"
+              disabled={!weekStart}
+              onClick={() => setWeekStart((w) => shiftDays(w, -7))}
+              className={NAV_BTN}
+              title="Minggu sebelumnya"
+              aria-label="Minggu sebelumnya"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span
+              className="flex h-10 items-center gap-2 px-2 text-sm font-semibold text-ink-950"
+              aria-live="polite"
+            >
+              <CalendarRange className="h-4 w-4 text-brand" aria-hidden="true" />
+              <span className="num whitespace-nowrap">
+                {weekStart
+                  ? formatWeekRange(weekStart, shiftDays(weekStart, 6))
+                  : formatDateID(weekStart)}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={!weekStart}
+              onClick={() => setWeekStart((w) => shiftDays(w, 7))}
+              className={NAV_BTN}
+              title="Minggu berikutnya"
+              aria-label="Minggu berikutnya"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => setWeekStart((w) => shiftDays(w, -7))}
-            className={navBtn}
-            title="Minggu sebelumnya"
-            aria-label="Minggu sebelumnya"
+            onClick={() => thisMonday && setWeekStart(thisMonday)}
+            aria-pressed={isThisWeek}
+            disabled={!thisMonday}
+            className={`press inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+              isThisWeek
+                ? "bg-lime text-forest"
+                : "bg-surface text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50"
+            }`}
           >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="num px-2 font-mono text-[12px] text-ink-950" aria-live="polite">
-            {report
-              ? formatWeekRange(report.week_start, report.week_end)
-              : formatDateID(weekStart)}
-          </span>
-          <button
-            type="button"
-            onClick={() => setWeekStart((w) => shiftDays(w, 7))}
-            className={navBtn}
-            title="Minggu berikutnya"
-            aria-label="Minggu berikutnya"
-          >
-            <ChevronRight className="h-4 w-4" />
+            {isThisWeek && (
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" aria-hidden="true" />
+            )}
+            Minggu ini
           </button>
         </div>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="flex flex-wrap items-center gap-3 rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-900"
           >
-            {error}
+            <AlertCircle className="h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{error}</span>
+            <Button variant="secondary" size="sm" onClick={() => fetchReport()}>
+              Coba lagi
+            </Button>
           </div>
         )}
 
         {loading ? (
-          <div className="space-y-6" aria-busy="true" aria-label="Menghitung laporan mingguan">
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="skeleton h-64 rounded-2xl!" />
-              <div className="skeleton h-64 rounded-2xl!" />
+          <div className="space-y-5" aria-busy="true" aria-label="Menghitung laporan mingguan">
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <div className="skeleton h-72 rounded-3xl!" />
+              <div className="skeleton h-72 rounded-3xl!" />
             </div>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-[92px] rounded-2xl!" />
+                <div key={i} className="skeleton h-[84px] rounded-3xl!" />
               ))}
             </div>
-            <div className="skeleton h-72 rounded-2xl!" />
+            <div className="skeleton h-96 rounded-3xl!" />
           </div>
         ) : (
           report && (
             <>
-              {/* Wellbeing */}
+              {/* Wellbeing + mood */}
               {report.wellbeing && (
-                <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-                  <div className="min-w-0">
+                <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+                  <div className="anim-rise min-w-0">
                     <WellbeingPanel wellbeing={report.wellbeing} />
                   </div>
-                  <div id="check-in" className="min-w-0 scroll-mt-24">
+                  <div
+                    id="check-in"
+                    className="anim-rise min-w-0 scroll-mt-24"
+                    style={{ "--d": "80ms" } as React.CSSProperties}
+                  >
                     <MoodCheckIn onSaved={() => fetchReport(true)} />
                   </div>
                 </div>
               )}
 
-              {/* KPI */}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <KpiTile
+              {/* Week at a glance */}
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+                <StatCard
                   icon={Flame}
-                  tone="kunyit"
+                  tint="lime"
                   label="Rata-rata kalori"
                   value={kcal(report.avg_calories)}
                   unit="kkal/hr"
                   context={`${report.avg_calories_pct_of_target}% dari target ${kcal(report.target_kcal)}`}
-                  className="max-sm:flex-col"
+                  className="anim-rise max-sm:flex-col max-sm:items-start"
                 />
-                <KpiTile
+                <StatCard
                   icon={Drumstick}
-                  tone="tempe"
+                  tint="teal"
                   label="Rata-rata protein"
                   value={grams(report.avg_protein_g)}
                   unit="g/hr"
                   context={`Target ${report.target_protein_g} g/hari`}
-                  className="max-sm:flex-col"
+                  className="anim-rise max-sm:flex-col max-sm:items-start"
+                  style={{ "--d": "60ms" } as React.CSSProperties}
                 />
-                <KpiTile
+                <StatCard
                   icon={Wallet}
-                  tone="sambal"
+                  tint={overBudget ? "coral" : "mint"}
                   label="Total belanja"
                   value={formatRupiah(report.total_spent_idr)}
-                  context={`Budget ${formatRupiah(report.weekly_budget_idr)}`}
-                  className="max-sm:flex-col"
+                  context={
+                    overBudget
+                      ? `Lewat ${formatRupiah(report.total_spent_idr - report.weekly_budget_idr)} dari budget`
+                      : `Budget ${formatRupiah(report.weekly_budget_idr)}`
+                  }
+                  className="anim-rise max-sm:flex-col max-sm:items-start"
+                  style={{ "--d": "120ms" } as React.CSSProperties}
                 />
-                <KpiTile
+                <StatCard
                   icon={CalendarCheck}
-                  tone="daun"
+                  tint="sky"
                   label="Skor konsistensi"
                   value={report.consistency_score}
                   unit="/100"
                   context={`Tercatat ${report.logged_days} dari 7 hari`}
-                  className="max-sm:flex-col"
+                  className="anim-rise max-sm:flex-col max-sm:items-start"
+                  style={{ "--d": "180ms" } as React.CSSProperties}
                 />
               </div>
 
               {/* Daily chart + advice */}
               <div
-                className={`grid grid-cols-1 items-start gap-6 ${report.advice?.length ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
+                className={`grid grid-cols-1 items-start gap-5 ${report.advice?.length ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}
               >
                 <Card className="min-w-0">
                   <CardHeader
                     title="Kalori per hari"
-                    description={`Target ${kcal(report.target_kcal)} kkal per hari.`}
+                    description={`Target ${kcal(report.target_kcal)} kkal per hari. Sentuh batang untuk rinciannya.`}
                   />
-                  <WeekChart report={report} />
+                  <WeekChart key={report.week_start} report={report} />
                 </Card>
 
                 {report.advice && report.advice.length > 0 && (
                   <Card className="min-w-0">
-                    <CardHeader title="Saran minggu ini" />
+                    <CardHeader
+                      title="Saran minggu ini"
+                      description="Langkah kecil dari pola makanmu."
+                    />
                     <ul className="divide-y divide-ink-100">
                       {report.advice.map((item, idx) => (
                         <li
                           key={idx}
                           className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
                         >
-                          <Lightbulb
-                            className="mt-0.5 h-4 w-4 shrink-0 text-kunyit"
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime-soft text-forest"
                             aria-hidden="true"
-                          />
-                          <span className="text-sm leading-relaxed text-ink-800">
+                          >
+                            <Lightbulb className="h-4 w-4" />
+                          </span>
+                          <span className="pt-1 text-sm leading-relaxed text-ink-800">
                             {item}
                           </span>
                         </li>

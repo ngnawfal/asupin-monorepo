@@ -1,24 +1,41 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
   Bot,
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
+  Cookie,
   Drumstick,
   Edit3,
   Flame,
   Loader2,
+  Moon,
   Plus,
+  Sun,
+  Sunrise,
   Trash2,
   Wallet,
   Wheat,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, CardHeader, Eyebrow, KpiTile, SlotChip } from "@/components/ds";
+import {
+  Button,
+  ButtonLink,
+  Card,
+  CardHeader,
+  IconButton,
+  Segmented,
+  SLOT_TONE,
+  SlotChip,
+  StatCard,
+  TONE,
+} from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -36,18 +53,35 @@ const SOURCE_LABELS: Record<string, string> = {
   plan: "Tanggal Tua",
 };
 
-/** Desktop diary columns: waktu, kategori, menu, kalori, protein, harga, aksi. */
-const DIARY_COLS =
-  "md:grid-cols-[48px_116px_minmax(0,1fr)_64px_64px_88px_96px]";
+type Slot = "Pagi" | "Siang" | "Malam" | "Camilan";
+type SlotFilter = "all" | Slot;
+
+const SLOTS: Slot[] = ["Pagi", "Siang", "Malam", "Camilan"];
+
+const SLOT_ICON: Record<Slot, LucideIcon> = {
+  Pagi: Sunrise,
+  Siang: Sun,
+  Malam: Moon,
+  Camilan: Cookie,
+};
+
+/** Desktop table columns: menu, kategori, kalori, protein, harga, aksi. */
+const TABLE_COLS =
+  "md:grid-cols-[minmax(0,1fr)_124px_72px_72px_96px_88px]";
+
+/** Rows bleed to the card edges so the hover fill spans the full width. */
+const BLEED = "-mx-5 px-5 sm:-mx-6 sm:px-6";
 
 const INPUT =
-  "w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-sm text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "h-11 w-full rounded-2xl bg-ink-50 px-4 text-sm text-ink-950 ring-1 ring-inset ring-ink-100 placeholder:text-ink-500 transition-colors focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-const ICON_BTN =
-  "inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50";
+const LABEL = "mb-1.5 block text-[12px] font-medium text-ink-600";
+
+const NAV_BTN =
+  "press inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 /** Display-only meal slot, read from the local hour the food was eaten. */
-function slotFromTime(iso: string): string {
+function slotFromTime(iso: string): Slot {
   const h = new Date(iso).getHours();
   if (Number.isNaN(h) || h >= 21) return "Camilan";
   if (h < 11) return "Pagi";
@@ -68,6 +102,19 @@ const kcal = (n: number) => Math.round(n).toLocaleString("id-ID");
 const grams = (n: number) =>
   n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
+/** Round icon disc tinted by meal slot. */
+function SlotDisc({ slot }: { slot: Slot }) {
+  const Icon = SLOT_ICON[slot];
+  return (
+    <span
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-forest ${TONE[SLOT_TONE[slot]].soft}`}
+      aria-hidden="true"
+    >
+      <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+    </span>
+  );
+}
+
 function NumberField({
   id,
   label,
@@ -85,12 +132,13 @@ function NumberField({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-ink-800">
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
       <input
         id={id}
         type="number"
+        inputMode="decimal"
         min={0}
         step={step}
         required={required}
@@ -105,30 +153,52 @@ function NumberField({
 function Modal({
   id,
   title,
+  description,
   onClose,
   children,
 }: {
   id: string;
   title: string;
+  description: string;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-ink-950/40" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
+      <div
+        className="fixed inset-0 bg-forest/30 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="anim-rise relative w-full max-w-md overflow-hidden rounded-2xl border border-ink-100 bg-surface shadow-xl"
+        className="anim-rise relative max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface shadow-float"
       >
-        <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
-          <h3 id={id} className="text-base font-medium text-ink-950">
-            {title}
-          </h3>
-          <button type="button" onClick={onClose} aria-label="Tutup" className={ICON_BTN}>
+        <div className="flex items-start justify-between gap-4 px-6 pt-6">
+          <div className="min-w-0">
+            <h3
+              id={id}
+              className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
+            >
+              {title}
+            </h3>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
+              {description}
+            </p>
+          </div>
+          <IconButton label="Tutup" onClick={onClose}>
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
         {children}
       </div>
@@ -136,14 +206,39 @@ function Modal({
   );
 }
 
+/** Empty diary: a ghost table made of UI shapes. */
+function EmptyIllustration() {
+  return (
+    <svg
+      width="168"
+      height="96"
+      viewBox="0 0 168 96"
+      fill="none"
+      aria-hidden="true"
+      className="mx-auto"
+    >
+      <rect x="0.5" y="0.5" width="167" height="95" rx="20" fill="#fff" stroke="var(--color-ink-100)" />
+      <circle cx="28" cy="28" r="10" fill="var(--lime-soft)" />
+      <rect x="46" y="22" width="64" height="6" rx="3" fill="var(--color-ink-200)" />
+      <rect x="46" y="32" width="40" height="5" rx="2.5" fill="var(--color-ink-100)" />
+      <rect x="124" y="24" width="28" height="8" rx="4" fill="var(--brand-soft)" />
+      <circle cx="28" cy="64" r="10" fill="var(--teal-soft)" />
+      <rect x="46" y="58" width="52" height="6" rx="3" fill="var(--color-ink-100)" />
+      <rect x="46" y="68" width="32" height="5" rx="2.5" fill="var(--color-ink-100)" />
+      <rect x="124" y="60" width="28" height="8" rx="4" fill="var(--color-ink-100)" />
+    </svg>
+  );
+}
+
 export default function TrackerPage() {
-  const { isAuthenticated, authReady, toast } = useApp();
+  const { isAuthenticated, authReady, toast, profile } = useApp();
 
   const [date, setDate] = useState("");
   const [todayIso, setTodayIso] = useState("");
   const [data, setData] = useState<TrackerLogsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<SlotFilter>("all");
 
   useEffect(() => {
     // Tanggal dihitung di client agar tidak mismatch saat prerender.
@@ -284,108 +379,158 @@ export default function TrackerPage() {
     }
   }
 
+  const closeAdd = useCallback(() => setAddOpen(false), []);
+  const closeEdit = useCallback(() => setEditLog(null), []);
+
   const isToday = !!todayIso && date === todayIso;
   const totals = data?.totals;
+
+  const rows = useMemo(
+    () =>
+      (data?.logs ?? []).map((log) => ({
+        log,
+        slot: slotFromTime(log.eaten_at),
+      })),
+    [data]
+  );
+
+  const counts = useMemo(() => {
+    const c: Record<Slot, number> = { Pagi: 0, Siang: 0, Malam: 0, Camilan: 0 };
+    for (const r of rows) c[r.slot] += 1;
+    return c;
+  }, [rows]);
+
+  const visible = filter === "all" ? rows : rows.filter((r) => r.slot === filter);
+
+  // Jumlah baris: total server untuk "Semua", dijumlah ulang saat difilter.
+  const shownTotals =
+    filter === "all" && totals
+      ? {
+          entries: totals.entries,
+          calories: totals.calories,
+          protein_g: totals.protein_g,
+          spent_idr: totals.spent_idr,
+        }
+      : visible.reduce(
+          (acc, { log }) => ({
+            entries: acc.entries + 1,
+            calories: acc.calories + log.nutrition.calories,
+            protein_g: acc.protein_g + log.nutrition.protein_g,
+            spent_idr: acc.spent_idr + log.price_idr,
+          }),
+          { entries: 0, calories: 0, protein_g: 0, spent_idr: 0 }
+        );
+
+  const dailyBudget = profile?.daily_budget_idr ?? 0;
+  const overBudget =
+    !!totals && dailyBudget > 0 && totals.spent_idr > dailyBudget;
+  const budgetContext = !totals
+    ? ""
+    : dailyBudget > 0
+      ? overBudget
+        ? `Lewat ${formatRupiah(totals.spent_idr - dailyBudget)} dari budget`
+        : `Sisa ${formatRupiah(dailyBudget - totals.spent_idr)} dari budget`
+      : isToday
+        ? "Total hari ini"
+        : "Total di tanggal ini";
+
+  function openPicker(e: React.SyntheticEvent<HTMLInputElement>) {
+    try {
+      e.currentTarget.showPicker?.();
+    } catch {
+      // Browser tanpa showPicker tetap bisa mengetik tanggal.
+    }
+  }
 
   function rowActions(log: TrackerLog) {
     if (confirmId === log.id) {
       const busy = deletingId === log.id;
       return (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => handleDelete(log.id)}
             aria-label={`Ya, hapus ${log.title}`}
-            className="inline-flex h-8 items-center gap-1 rounded-xl bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-60"
+            title="Ya, hapus"
+            className="press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coral text-white transition-[filter] hover:brightness-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             )}
-            Hapus
           </button>
-          <button
-            type="button"
+          <IconButton
+            label="Batal hapus"
             disabled={busy}
             onClick={() => setConfirmId(null)}
-            aria-label="Batal hapus"
-            className={ICON_BTN}
           >
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
       );
     }
     return (
-      <div className="flex items-center justify-end gap-1">
-        <button
-          type="button"
-          onClick={() => openEditModal(log)}
-          title="Koreksi"
-          aria-label={`Koreksi ${log.title}`}
-          className={ICON_BTN}
-        >
+      <div className="flex items-center justify-end gap-2">
+        <IconButton label={`Koreksi ${log.title}`} onClick={() => openEditModal(log)}>
           <Edit3 className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
+        </IconButton>
+        <IconButton
+          label={`Hapus ${log.title}`}
           onClick={() => setConfirmId(log.id)}
-          title="Hapus"
-          aria-label={`Hapus ${log.title}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-500 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="hover:text-coral"
         >
           <Trash2 className="h-4 w-4" />
-        </button>
+        </IconButton>
       </div>
     );
   }
 
+  const filterOptions: { value: SlotFilter; label: string; count: number }[] = [
+    { value: "all", label: "Semua", count: rows.length },
+    ...SLOTS.map((s) => ({ value: s as SlotFilter, label: s, count: counts[s] })),
+  ];
+
   return (
     <AppShell
       title="Catatan makan"
-      subtitle="Apa yang kamu makan, berapa gizinya, berapa harganya."
+      subtitle="Catat apa yang kamu makan hari ini."
       action={
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/asisten?tab=text"
-            className="press inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-surface px-3.5 py-2.5 text-xs font-medium text-ink-900 hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <Bot className="h-4 w-4 text-ink-500" />
+          <ButtonLink href="/asisten?tab=text" variant="secondary">
+            <Bot className="h-4 w-4 text-brand" aria-hidden="true" />
             Catat lewat teks
-          </Link>
-          <button
-            type="button"
-            onClick={() => setAddOpen(true)}
-            className="press inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-medium text-white hover:bg-brand-deep cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            <Plus className="h-4 w-4" />
+          </ButtonLink>
+          <Button variant="primary" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Catat manual
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="space-y-6">
-        {/* Date navigation */}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <Eyebrow>{isToday ? "Hari ini" : "Tanggal dipilih"}</Eyebrow>
-            <p className="mt-1 text-lg font-medium tracking-[-0.01em] text-ink-950">
-              {formatDateID(date)}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center rounded-xl border border-ink-200 bg-surface p-1">
-              <button
-                type="button"
-                disabled={!date}
-                onClick={() => setDate((d) => shiftDays(d, -1))}
-                aria-label="Hari sebelumnya"
-                className={ICON_BTN}
+      <div className="space-y-5">
+        {/* Date navigator */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="card-raise inline-flex items-center gap-1 rounded-full bg-surface p-1">
+            <button
+              type="button"
+              disabled={!date}
+              onClick={() => setDate((d) => shiftDays(d, -1))}
+              aria-label="Hari sebelumnya"
+              title="Hari sebelumnya"
+              className={NAV_BTN}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="relative rounded-full transition-colors focus-within:ring-2 focus-within:ring-brand hover:bg-ink-50">
+              <span
+                className="flex h-10 items-center gap-2 px-3 text-sm font-semibold text-ink-950"
+                aria-hidden="true"
               >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
+                <CalendarDays className="h-4 w-4 text-brand" />
+                <span className="num whitespace-nowrap">{formatDateID(date)}</span>
+              </span>
               <label htmlFor="tracker-date" className="sr-only">
                 Pilih tanggal
               </label>
@@ -393,46 +538,62 @@ export default function TrackerPage() {
                 id="tracker-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="num rounded-lg bg-transparent px-1.5 py-1 font-mono text-[13px] text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                max={todayIso || undefined}
+                onChange={(e) => {
+                  if (e.target.value) setDate(e.target.value);
+                }}
+                onClick={openPicker}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openPicker(e);
+                  }
+                }}
+                className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0"
               />
-              <button
-                type="button"
-                disabled={!date || (!!todayIso && date >= todayIso)}
-                onClick={() => setDate((d) => shiftDays(d, 1))}
-                aria-label="Hari berikutnya"
-                className={ICON_BTN}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
             </div>
-            {todayIso && date !== todayIso && (
-              <button
-                type="button"
-                onClick={() => setDate(todayIso)}
-                className="press rounded-xl px-3 py-2 text-xs font-medium text-brand hover:bg-brand-soft cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                Hari ini
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!date || (!!todayIso && date >= todayIso)}
+              onClick={() => setDate((d) => shiftDays(d, 1))}
+              aria-label="Hari berikutnya"
+              title="Hari berikutnya"
+              className={NAV_BTN}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => todayIso && setDate(todayIso)}
+            aria-pressed={isToday}
+            disabled={!todayIso}
+            className={`press inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+              isToday
+                ? "bg-lime text-forest"
+                : "bg-surface text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50"
+            }`}
+          >
+            {isToday && <span className="h-1.5 w-1.5 rounded-full bg-forest" aria-hidden="true" />}
+            Hari ini
+          </button>
         </div>
 
         {/* Day totals */}
         {totals ? (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <KpiTile
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+            <StatCard
               icon={Flame}
-              tone="kunyit"
+              tint="lime"
               label="Kalori"
               value={kcal(totals.calories)}
               unit="kkal"
               context={`${totals.entries} kali makan`}
-              className="max-sm:flex-col"
+              className="anim-rise max-sm:flex-col max-sm:items-start"
             />
-            <KpiTile
+            <StatCard
               icon={Drumstick}
-              tone="tempe"
+              tint="teal"
               label="Protein"
               value={grams(totals.protein_g)}
               unit="g"
@@ -441,31 +602,34 @@ export default function TrackerPage() {
                   ? `±${grams(totals.protein_g / totals.entries)} g per makan`
                   : "Belum ada catatan"
               }
-              className="max-sm:flex-col"
+              className="anim-rise max-sm:flex-col max-sm:items-start"
+              style={{ "--d": "60ms" } as React.CSSProperties}
             />
-            <KpiTile
+            <StatCard
               icon={Wheat}
-              tone="daun"
+              tint="mint"
               label="Karbo"
               value={grams(totals.carbs_g)}
               unit="g"
               context={`Lemak ${grams(totals.fat_g)} g`}
-              className="max-sm:flex-col"
+              className="anim-rise max-sm:flex-col max-sm:items-start"
+              style={{ "--d": "120ms" } as React.CSSProperties}
             />
-            <KpiTile
+            <StatCard
               icon={Wallet}
-              tone="sambal"
+              tint={overBudget ? "coral" : "mint"}
               label="Belanja"
               value={formatRupiah(totals.spent_idr)}
-              context={isToday ? "Total hari ini" : "Total di tanggal ini"}
-              className="max-sm:flex-col"
+              context={budgetContext}
+              className="anim-rise max-sm:flex-col max-sm:items-start"
+              style={{ "--d": "180ms" } as React.CSSProperties}
             />
           </div>
         ) : (
           loading && (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4" aria-hidden="true">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-[92px] rounded-2xl!" />
+                <div key={i} className="skeleton h-[84px] rounded-3xl!" />
               ))}
             </div>
           )
@@ -474,9 +638,13 @@ export default function TrackerPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="flex flex-wrap items-center gap-3 rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-900"
           >
-            {error}
+            <AlertCircle className="h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{error}</span>
+            <Button variant="secondary" size="sm" onClick={() => fetchLogs()}>
+              Coba lagi
+            </Button>
           </div>
         )}
 
@@ -485,127 +653,202 @@ export default function TrackerPage() {
           <CardHeader
             title={<span id="diary-title">Buku makan</span>}
             description={
-              data && data.logs.length > 0
-                ? `${data.logs.length} catatan. Kategori dibaca dari jam makan.`
-                : undefined
+              rows.length > 0
+                ? `${rows.length} catatan. Kategori dibaca dari jam makan.`
+                : "Semua yang kamu makan di tanggal ini."
             }
           />
 
           {loading ? (
-            <div className="space-y-3" aria-busy="true" aria-label="Memuat catatan makan">
+            <div className="space-y-2" aria-busy="true" aria-label="Memuat catatan makan">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="skeleton h-12" />
+                <div key={i} className="flex h-16 items-center gap-3">
+                  <div className="skeleton h-10 w-10 rounded-full!" />
+                  <div className="flex-1 space-y-2">
+                    <div className="skeleton h-3.5 w-1/2" />
+                    <div className="skeleton h-3 w-1/3" />
+                  </div>
+                </div>
               ))}
             </div>
-          ) : !data || data.logs.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 border-t border-ink-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-ink-700">
-                Belum ada catatan makan di tanggal ini.
+          ) : rows.length === 0 ? (
+            <div className="flex flex-col items-center px-2 pb-2 pt-4 text-center">
+              <EmptyIllustration />
+              <p className="mt-5 text-[15px] font-semibold text-ink-950">
+                Belum ada catatan di tanggal ini
               </p>
-              <button
-                type="button"
+              <p className="mt-1 max-w-sm text-sm leading-relaxed text-ink-600">
+                Catat makanan pertamamu. Kalori, protein, dan belanjanya langsung
+                dihitung.
+              </p>
+              <Button
+                variant="primary"
+                className="mt-5"
                 onClick={() => setAddOpen(true)}
-                className="press inline-flex items-center gap-1.5 rounded-xl border border-ink-200 px-3.5 py-2 text-xs font-medium text-ink-900 hover:bg-ink-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <Plus className="h-4 w-4 text-brand" />
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 Catat manual
-              </button>
+              </Button>
             </div>
           ) : (
             <div>
+              <div className="-mx-5 mb-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <Segmented
+                  value={filter}
+                  onChange={setFilter}
+                  options={filterOptions}
+                  label="Saring menurut waktu makan"
+                  size="sm"
+                />
+              </div>
+
+              {/* Table head (desktop) */}
               <div
-                className={`hidden gap-x-3 border-b border-ink-200 pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500 md:grid ${DIARY_COLS}`}
+                className={`${BLEED} hidden h-10 items-center gap-x-3 border-b border-ink-100 text-[12px] font-medium text-ink-500 md:grid ${TABLE_COLS}`}
                 aria-hidden="true"
               >
-                <span>Waktu</span>
-                <span>Kategori</span>
                 <span>Menu</span>
+                <span>Kategori</span>
                 <span className="text-right">Kalori</span>
                 <span className="text-right">Protein</span>
                 <span className="text-right">Harga</span>
                 <span className="text-right">Aksi</span>
               </div>
 
-              <ul className="divide-y divide-ink-100">
-                {data.logs.map((log) => {
-                  const slot = slotFromTime(log.eaten_at);
-                  const time = formatTimeID(log.eaten_at);
-                  const meta = `${SOURCE_LABELS[log.source] || log.source} · karbo ${grams(log.nutrition.carbs_g)} g · lemak ${grams(log.nutrition.fat_g)} g`;
-                  return (
-                    <li key={log.id} className="py-3.5">
-                      {/* Mobile: stacked compact row */}
-                      <div className="flex items-start gap-3 md:hidden">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <SlotChip slot={slot} />
-                            <span className="num font-mono text-xs text-ink-500">
-                              {time}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-sm font-medium text-ink-950">
-                            {log.title}
-                          </p>
-                          <p className="num mt-0.5 flex flex-wrap justify-between gap-x-3 font-mono text-xs text-ink-700">
-                            <span>
-                              {kcal(log.nutrition.calories)} kkal ·{" "}
-                              {grams(log.nutrition.protein_g)} g protein
-                            </span>
-                            <span className="text-ink-950">{formatRupiah(log.price_idr)}</span>
-                          </p>
-                          <p className="mt-0.5 text-xs text-ink-500">{meta}</p>
-                        </div>
-                        <div className="shrink-0">{rowActions(log)}</div>
-                      </div>
-
-                      {/* Desktop: diary row */}
-                      <div className={`hidden items-center gap-x-3 md:grid ${DIARY_COLS}`}>
-                        <span className="num font-mono text-[13px] text-ink-700">
-                          {time}
-                        </span>
-                        <span>
-                          <SlotChip slot={slot} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="line-clamp-2 text-sm font-medium text-ink-950">
-                            {log.title}
-                          </p>
-                          <p className="truncate text-xs text-ink-500">{meta}</p>
-                        </div>
-                        <span className="num text-right font-mono text-[13px] text-ink-950">
-                          {kcal(log.nutrition.calories)}
-                        </span>
-                        <span className="num text-right font-mono text-[13px] text-ink-950">
-                          {grams(log.nutrition.protein_g)} g
-                        </span>
-                        <span className="num text-right font-mono text-[13px] text-ink-950">
-                          {formatRupiah(log.price_idr)}
-                        </span>
-                        {rowActions(log)}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {totals && (
-                <div
-                  className={`hidden items-center gap-x-3 border-t border-dashed border-ink-200 pt-3 md:grid ${DIARY_COLS}`}
-                >
-                  <span className="col-span-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-500">
-                    Jumlah
-                  </span>
-                  <span className="num text-right font-mono text-[13px] font-medium text-ink-950">
-                    {kcal(totals.calories)}
-                  </span>
-                  <span className="num text-right font-mono text-[13px] font-medium text-ink-950">
-                    {grams(totals.protein_g)} g
-                  </span>
-                  <span className="num text-right font-mono text-[13px] font-medium text-ink-950">
-                    {formatRupiah(totals.spent_idr)}
-                  </span>
-                  <span />
+              {visible.length === 0 ? (
+                <div className="flex flex-col items-start gap-3 border-b border-ink-100 py-6 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-ink-600">
+                    Belum ada catatan{" "}
+                    {filter === "all" ? "" : `di waktu ${filter.toLowerCase()}`} pada
+                    tanggal ini.
+                  </p>
+                  <Button variant="ghost" size="sm" onClick={() => setFilter("all")}>
+                    Lihat semua
+                  </Button>
                 </div>
+              ) : (
+                <ul className="divide-y divide-ink-100 border-b border-ink-100">
+                  {visible.map(({ log, slot }) => {
+                    const time = formatTimeID(log.eaten_at);
+                    const source = SOURCE_LABELS[log.source] || log.source;
+                    const confirming = confirmId === log.id;
+                    return (
+                      <li
+                        key={log.id}
+                        className={`${BLEED} transition-colors ${
+                          confirming ? "bg-coral-soft" : "hover:bg-ink-50"
+                        }`}
+                      >
+                        {/* Mobile: stacked row */}
+                        <div className="flex items-start gap-3 py-3.5 md:hidden">
+                          <SlotDisc slot={slot} />
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-sm font-medium text-ink-950">
+                              {log.title}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-ink-500">
+                              {confirming ? (
+                                <span className="font-medium text-ink-900">
+                                  Hapus catatan ini?
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="num">{time}</span> · {source}
+                                </>
+                              )}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                              <SlotChip slot={slot} />
+                              <span className="num text-[12px] text-ink-700">
+                                {kcal(log.nutrition.calories)} kkal ·{" "}
+                                {grams(log.nutrition.protein_g)} g protein
+                              </span>
+                            </div>
+                            <p className="num mt-1 text-[12px] text-ink-500">
+                              Karbo {grams(log.nutrition.carbs_g)} g · lemak{" "}
+                              {grams(log.nutrition.fat_g)} g
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            <span className="num text-sm font-medium text-ink-950">
+                              {formatRupiah(log.price_idr)}
+                            </span>
+                            {rowActions(log)}
+                          </div>
+                        </div>
+
+                        {/* Desktop: table row */}
+                        <div
+                          className={`hidden min-h-16 items-center gap-x-3 py-3 md:grid ${TABLE_COLS}`}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <SlotDisc slot={slot} />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink-950" title={log.title}>
+                                {log.title}
+                              </p>
+                              <p className="truncate text-[12px] text-ink-500">
+                                {confirming ? (
+                                  <span className="font-medium text-ink-900">
+                                    Hapus catatan ini?
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="num">{time}</span> · {source} · karbo{" "}
+                                    {grams(log.nutrition.carbs_g)} g · lemak{" "}
+                                    {grams(log.nutrition.fat_g)} g
+                                  </>
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <span>
+                            <SlotChip slot={slot} />
+                          </span>
+                          <span className="num text-right text-sm text-ink-950">
+                            {kcal(log.nutrition.calories)}
+                          </span>
+                          <span className="num text-right text-sm text-ink-950">
+                            {grams(log.nutrition.protein_g)} g
+                          </span>
+                          <span className="num text-right text-sm text-ink-950">
+                            {formatRupiah(log.price_idr)}
+                          </span>
+                          {rowActions(log)}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
+
+              {/* Totals */}
+              <div
+                className={`${BLEED} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4 md:grid md:gap-x-3 ${TABLE_COLS}`}
+              >
+                <span className="text-[13px] font-semibold text-ink-950 md:col-span-2">
+                  {filter === "all" ? "Jumlah hari ini" : `Jumlah ${filter.toLowerCase()}`}
+                  <span className="ml-2 font-normal text-ink-500">
+                    {shownTotals.entries} catatan
+                  </span>
+                </span>
+                <span className="num text-[13px] text-ink-700 md:hidden">
+                  {kcal(shownTotals.calories)} kkal · {grams(shownTotals.protein_g)} g ·{" "}
+                  <span className="font-medium text-ink-950">
+                    {formatRupiah(shownTotals.spent_idr)}
+                  </span>
+                </span>
+                <span className="num hidden text-right text-sm font-semibold text-ink-950 md:block">
+                  {kcal(shownTotals.calories)}
+                </span>
+                <span className="num hidden text-right text-sm font-semibold text-ink-950 md:block">
+                  {grams(shownTotals.protein_g)} g
+                </span>
+                <span className="num hidden text-right text-sm font-semibold text-ink-950 md:block">
+                  {formatRupiah(shownTotals.spent_idr)}
+                </span>
+                <span className="hidden md:block" />
+              </div>
             </div>
           )}
         </Card>
@@ -613,10 +856,15 @@ export default function TrackerPage() {
 
       {/* Add Manual Modal */}
       {addOpen && (
-        <Modal id="add-log-title" title="Catat makan manual" onClose={() => setAddOpen(false)}>
-          <form onSubmit={handleAddManual} className="space-y-3.5 p-5">
+        <Modal
+          id="add-log-title"
+          title="Catat makan manual"
+          description="Isi perkiraan gizinya. Angka bisa kamu koreksi nanti."
+          onClose={closeAdd}
+        >
+          <form onSubmit={handleAddManual} className="space-y-4 p-6">
             <div>
-              <label htmlFor="add-title" className="mb-1 block text-xs font-medium text-ink-800">
+              <label htmlFor="add-title" className={LABEL}>
                 Nama makanan
               </label>
               <input
@@ -637,21 +885,17 @@ export default function TrackerPage() {
               <NumberField id="add-fat" label="Lemak (g)" value={newFat} onChange={setNewFat} required step="0.1" />
             </div>
             <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAddOpen(false)}
-                className="flex-1 rounded-xl border border-ink-200 py-2.5 text-xs font-medium text-ink-900 hover:bg-ink-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
+              <Button variant="secondary" className="flex-1" onClick={closeAdd}>
                 Batal
-              </button>
-              <button
-                type="submit"
-                disabled={savingAdd}
-                className="press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-xs font-medium text-white hover:bg-brand-deep cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60"
-              >
-                {savingAdd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              </Button>
+              <Button type="submit" variant="primary" className="flex-1" disabled={savingAdd}>
+                {savingAdd ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                )}
                 Simpan
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>
@@ -659,10 +903,15 @@ export default function TrackerPage() {
 
       {/* Edit Modal */}
       {editLog && (
-        <Modal id="edit-log-title" title="Koreksi catatan" onClose={() => setEditLog(null)}>
-          <form onSubmit={handleSaveEdit} className="space-y-3.5 p-5">
+        <Modal
+          id="edit-log-title"
+          title="Koreksi catatan"
+          description="Perbaiki nama, harga, atau gizinya."
+          onClose={closeEdit}
+        >
+          <form onSubmit={handleSaveEdit} className="space-y-4 p-6">
             <div>
-              <label htmlFor="edit-title" className="mb-1 block text-xs font-medium text-ink-800">
+              <label htmlFor="edit-title" className={LABEL}>
                 Nama makanan
               </label>
               <input
@@ -682,21 +931,17 @@ export default function TrackerPage() {
               <NumberField id="edit-fat" label="Lemak (g)" value={editFat} onChange={setEditFat} step="0.1" />
             </div>
             <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditLog(null)}
-                className="flex-1 rounded-xl border border-ink-200 py-2.5 text-xs font-medium text-ink-900 hover:bg-ink-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
+              <Button variant="secondary" className="flex-1" onClick={closeEdit}>
                 Batal
-              </button>
-              <button
-                type="submit"
-                disabled={savingEdit}
-                className="press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-xs font-medium text-white hover:bg-brand-deep cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60"
-              >
-                {savingEdit ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              </Button>
+              <Button type="submit" variant="primary" className="flex-1" disabled={savingEdit}>
+                {savingEdit ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                )}
                 Perbarui
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>
