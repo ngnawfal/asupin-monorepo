@@ -219,7 +219,7 @@ export default function OnboardingPage() {
       });
       await refreshProfile();
       toast("Profil gizi berhasil disiapkan!", "success");
-      router.replace("/");
+      router.replace("/beranda");
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Gagal menyimpan profil gizi.");
       if (err instanceof ApiError && err.fields) {

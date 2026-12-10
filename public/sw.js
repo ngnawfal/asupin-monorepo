@@ -1,7 +1,7 @@
 /* Asupin service worker.
  * Aturan keamanan: JANGAN pernah men-cache /api/* maupun HTML. Rekomendasi medis yang basi
  * berbahaya, jadi hanya aset statis (ikon dan /_next/static) yang di-cache. */
-const CACHE = "asupin-static-v1";
+const CACHE = "asupin-static-v2";
 
 const OFFLINE_HTML =
   '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
@@ -68,7 +68,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let title = "Asupin";
   let body = "Waktunya makan. Buka Asupin untuk menu yang aman buat kamu.";
-  let url = "/";
+  let url = "/beranda";
   if (event.data) {
     try {
       const data = event.data.json();
@@ -95,7 +95,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(
-    (event.notification.data && event.notification.data.url) || "/",
+    (event.notification.data && event.notification.data.url) || "/beranda",
     self.location.origin
   ).href;
   event.waitUntil(

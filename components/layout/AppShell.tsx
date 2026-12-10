@@ -38,7 +38,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Makan",
     items: [
-      { href: "/", label: "Beranda", icon: Home },
+      { href: "/beranda", label: "Beranda", icon: Home },
       { href: "/rekomendasi", label: "Rekomendasi", icon: Search },
       { href: "/lokamakan", label: "LokaMakan", icon: Compass },
       { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
@@ -66,7 +66,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 ];
 
 const MOBILE_TABS: NavItem[] = [
-  { href: "/", label: "Beranda", icon: Home },
+  { href: "/beranda", label: "Beranda", icon: Home },
   { href: "/rekomendasi", label: "Cari", icon: Search },
   { href: "/tracker", label: "Catat", icon: NotebookPen, tour: "nav-tracker" },
   { href: "/asisten", label: "Asisten", icon: Bot, tour: "nav-asisten" },
@@ -83,7 +83,6 @@ const FOCUS_CANVAS =
 const ICON_LINK = `press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 hover:text-ink-950 ${FOCUS_CANVAS}`;
 
 function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -303,7 +302,7 @@ export function AppShell({
   const openGuide = () => {
     setMenuOpen(false);
     setSheetOpen(false);
-    router.push("/");
+    router.push("/beranda");
     startTour();
   };
 
@@ -318,7 +317,7 @@ export function AppShell({
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col bg-surface rounded-l-[32px] border-r border-ink-100">
         <Link
-          href="/"
+          href="/beranda"
           className={`mx-4 mt-4 mb-3 flex items-center gap-3 self-start rounded-full pr-3 ${FOCUS}`}
         >
           <ShellLogo />
@@ -473,7 +472,7 @@ export function AppShell({
 
         {/* Mobile top bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-canvas/80 px-4 backdrop-blur-md lg:hidden">
-          <Link href="/" aria-label="Asupin, ke beranda" className={`flex shrink-0 items-center gap-2 rounded-full ${FOCUS_CANVAS}`}>
+          <Link href="/beranda" aria-label="Asupin, ke beranda" className={`flex shrink-0 items-center gap-2 rounded-full ${FOCUS_CANVAS}`}>
             <ShellLogo size="sm" />
             <span className="text-base font-semibold tracking-[-0.02em] text-ink-950 max-[359px]:hidden">
               Asupin

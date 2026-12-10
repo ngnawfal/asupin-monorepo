@@ -40,7 +40,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
-      router.replace("/");
+      router.replace("/beranda");
     }
   }, [authReady, isAuthenticated, router]);
 
@@ -53,7 +53,7 @@ export default function LoginPage() {
       const res = await api.login(email.trim(), password);
       setSessionFromAuth(res);
       toast(`Selamat datang kembali, ${res.user.name}!`, "success");
-      router.replace("/");
+      router.replace("/beranda");
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
@@ -78,7 +78,7 @@ export default function LoginPage() {
         res.notice || `Selamat datang, ${res.user.name}!`,
         res.notice ? "info" : "success"
       );
-      router.replace("/");
+      router.replace("/beranda");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setErrorMsg("Akses tamu belum tersedia.");

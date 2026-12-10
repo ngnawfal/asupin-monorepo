@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Asupin",
     description:
       "Rekomendasi makan sehat dan hemat untuk mahasiswa, aman untuk kondisi medismu.",
-    start_url: "/",
+    start_url: "/beranda",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

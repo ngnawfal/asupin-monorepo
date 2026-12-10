@@ -51,7 +51,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (authReady && isAuthenticated && !navigatingRef.current) {
-      router.replace("/");
+      router.replace("/beranda");
     }
   }, [authReady, isAuthenticated, router]);
 
@@ -111,7 +111,7 @@ export default function RegisterPage() {
         res.notice || `Selamat datang, ${res.user.name}!`,
         res.notice ? "info" : "success"
       );
-      router.replace("/");
+      router.replace("/beranda");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setErrorMsg("Akses tamu belum tersedia.");
