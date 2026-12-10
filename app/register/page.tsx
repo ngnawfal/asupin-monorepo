@@ -12,7 +12,7 @@ import {
   AuthField,
   AuthLayout,
   ProgressSteps,
-  authInputClass,
+  authInputCompactClass,
 } from "@/components/layout/AuthLayout";
 
 type Field = "name" | "email" | "password" | "confirm";
@@ -132,108 +132,110 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
+      compact
       title="Buat akun Asupin"
       subtitle="Cukup nama, email dan password. Profil gizi kamu isi di langkah berikutnya."
     >
-      <div className="mb-6">
-        <ProgressSteps steps={["Akun", "Profil gizi"]} current={0} />
+      <div className="mb-4">
+        <ProgressSteps compact steps={["Akun", "Profil gizi"]} current={0} />
       </div>
 
       <AuthError message={errorMsg} />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <AuthField id="reg-name" label="Nama atau panggilan" error={fieldErrors.name}>
-          <input
-            id="reg-name"
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              clearError("name");
-            }}
-            placeholder="Contoh: Budi"
-            aria-invalid={Boolean(fieldErrors.name)}
-            aria-describedby={describedBy("name")}
-            className={authInputClass}
-          />
-        </AuthField>
-
-        <AuthField id="reg-email" label="Email" error={fieldErrors.email}>
-          <input
-            id="reg-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              clearError("email");
-            }}
-            placeholder="budi@kampus.ac.id"
-            aria-invalid={Boolean(fieldErrors.email)}
-            aria-describedby={describedBy("email")}
-            className={authInputClass}
-          />
-        </AuthField>
-
-        <AuthField
-          id="reg-password"
-          label="Password"
-          error={fieldErrors.password}
-          hint="Minimal 8 karakter."
-        >
-          <div className="relative">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <AuthField compact id="reg-name" label="Nama atau panggilan" error={fieldErrors.name}>
             <input
-              id="reg-password"
+              id="reg-name"
+              type="text"
+              required
+              autoComplete="name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearError("name");
+              }}
+              placeholder="Contoh: Budi"
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={describedBy("name")}
+              className={authInputCompactClass}
+            />
+          </AuthField>
+
+          <AuthField compact id="reg-email" label="Email" error={fieldErrors.email}>
+            <input
+              id="reg-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearError("email");
+              }}
+              placeholder="budi@kampus.ac.id"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={describedBy("email")}
+              className={authInputCompactClass}
+            />
+          </AuthField>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <AuthField compact id="reg-password" label="Password" error={fieldErrors.password}>
+            <div className="relative">
+              <input
+                id="reg-password"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clearError("password");
+                }}
+                placeholder="Min. 8 karakter"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={describedBy("password")}
+                className={`${authInputCompactClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                aria-pressed={showPassword}
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </AuthField>
+
+          <AuthField compact id="reg-confirm" label="Ulangi password" error={fieldErrors.confirm}>
+            <input
+              id="reg-confirm"
               type={showPassword ? "text" : "password"}
               required
-              minLength={8}
               autoComplete="new-password"
-              value={password}
+              value={confirm}
               onChange={(e) => {
-                setPassword(e.target.value);
-                clearError("password");
+                setConfirm(e.target.value);
+                clearError("confirm");
               }}
-              aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={describedBy("password")}
-              className={`${authInputClass} pr-12`}
+              placeholder="Ketik ulang"
+              aria-invalid={Boolean(fieldErrors.confirm)}
+              aria-describedby={describedBy("confirm")}
+              className={authInputCompactClass}
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-              aria-pressed={showPassword}
-              className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-        </AuthField>
-
-        <AuthField id="reg-confirm" label="Ulangi password" error={fieldErrors.confirm}>
-          <input
-            id="reg-confirm"
-            type={showPassword ? "text" : "password"}
-            required
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => {
-              setConfirm(e.target.value);
-              clearError("confirm");
-            }}
-            aria-invalid={Boolean(fieldErrors.confirm)}
-            aria-describedby={describedBy("confirm")}
-            className={authInputClass}
-          />
-        </AuthField>
+          </AuthField>
+        </div>
 
         <button
           type="submit"
           disabled={busy}
           aria-busy={submitting}
-          className={buttonClass("primary", "lg", "mt-6 w-full")}
+          className={buttonClass("primary", "md", "mt-1 w-full")}
         >
           {submitting ? (
             <>
@@ -249,7 +251,7 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <div className="my-6 flex items-center gap-3" aria-hidden="true">
+      <div className="my-3.5 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-ink-100" />
         <span className="text-[12px] font-medium text-ink-500">atau lihat dulu</span>
         <span className="h-px flex-1 bg-ink-100" />
@@ -261,7 +263,7 @@ export default function RegisterPage() {
         disabled={busy}
         aria-busy={guestLoading}
         aria-describedby="reg-guest-note"
-        className={buttonClass("secondary", "lg", "w-full")}
+        className={buttonClass("secondary", "md", "w-full")}
       >
         {guestLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -270,11 +272,11 @@ export default function RegisterPage() {
         )}
         Coba sebagai tamu
       </button>
-      <p id="reg-guest-note" className="mt-2.5 text-center text-[13px] leading-relaxed text-ink-500">
+      <p id="reg-guest-note" className="mt-1.5 text-center text-[12px] leading-snug text-ink-500">
         Tanpa daftar. Berisi profil contoh (maag/GERD + alergi kacang) dan dihapus otomatis dalam 24 jam.
       </p>
 
-      <p className="mt-6 border-t border-ink-100 pt-5 text-center text-sm text-ink-600">
+      <p className="mt-4 border-t border-ink-100 pt-3.5 text-center text-sm text-ink-600">
         Sudah punya akun?{" "}
         <Link
           href="/login"

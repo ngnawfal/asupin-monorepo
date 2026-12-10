@@ -22,15 +22,17 @@ export function AuthLayout({
   children,
   title,
   subtitle,
+  compact = false,
 }: {
   children: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-1 flex-col bg-canvas lg:flex-row lg:gap-3 lg:bg-transparent lg:p-3">
+    <div className="flex min-h-dvh w-full flex-col bg-canvas lg:h-dvh lg:flex-row lg:gap-3 lg:overflow-hidden lg:bg-transparent lg:p-3">
       {/* Desktop story panel */}
-      <aside className="surface-forest relative hidden overflow-hidden rounded-[32px] shadow-float lg:sticky lg:top-3 lg:flex lg:h-[calc(100dvh-24px)] lg:w-[55%] lg:flex-col">
+      <aside className="surface-forest relative hidden rounded-[32px] shadow-float lg:sticky lg:flex lg:h-[calc(100dvh-24px)] lg:w-[60%] lg:flex-col">
         <div className="flex flex-1 flex-col px-10 pb-8 pt-9 xl:px-14 xl:pt-12">
           <Logo onDark />
           <p className="mt-10 max-w-[560px] text-[44px] font-light leading-[1.06] tracking-[-0.035em] text-white xl:text-[56px] [@media(max-height:760px)]:mt-6 [@media(max-height:760px)]:text-[38px]">
@@ -61,24 +63,43 @@ export function AuthLayout({
         </div>
       </aside>
 
-      {/* Mobile header strip */}
-      <header className="surface-forest rounded-b-[32px] px-5 pb-16 pt-6 sm:px-8 lg:hidden">
-        <Logo onDark />
-        <p className="mt-6 max-w-[320px] text-[28px] font-light leading-[1.1] tracking-[-0.03em] text-white sm:max-w-none sm:text-[32px]">
-          Makan aman, hemat,{" "}
-            <span className="block text-lime">dan tenang.</span>
-        </p>
-      </header>
-
       {/* Form column */}
-      <main className="flex flex-1 flex-col lg:rounded-[32px] lg:bg-canvas">
-        <div className="-mt-10 flex flex-1 items-start justify-center px-4 pb-10 sm:px-8 lg:mt-0 lg:items-center lg:py-12">
-          <div className="anim-rise card-raise w-full max-w-[420px] rounded-3xl bg-surface p-6 sm:p-8">
-            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[28px]">
+      <main className="flex flex-1 flex-col lg:h-[calc(100dvh-24px)] lg:overflow-y-auto lg:rounded-[32px] lg:bg-canvas">
+        <div
+          className={
+            compact
+              ? "flex flex-1 items-center justify-center px-4 py-4 sm:px-6 lg:py-4"
+              : "flex flex-1 items-center justify-center px-4 py-8 sm:px-8 lg:py-8"
+          }
+        >
+          <div
+            className={
+              compact
+                ? "anim-rise card-raise w-full max-w-full rounded-3xl bg-surface p-5 sm:p-6"
+                : "anim-rise card-raise w-full max-w-full rounded-3xl bg-surface p-6 sm:p-8"
+            }
+          >
+            <h1
+              className={
+                compact
+                  ? "text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[24px]"
+                  : "text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[28px]"
+              }
+            >
               {title}
             </h1>
-            {subtitle && <p className="mt-2 text-sm leading-relaxed text-ink-600">{subtitle}</p>}
-            <div className="mt-6">{children}</div>
+            {subtitle && (
+              <p
+                className={
+                  compact
+                    ? "mt-1 text-[13px] leading-snug text-ink-600"
+                    : "mt-2 text-sm leading-relaxed text-ink-600"
+                }
+              >
+                {subtitle}
+              </p>
+            )}
+            <div className={compact ? "mt-4" : "mt-6"}>{children}</div>
           </div>
         </div>
       </main>
@@ -99,10 +120,18 @@ function Logo({ onDark = false }: { onDark?: boolean }) {
 }
 
 /** Pill segments with labels: done = brand with a check, current = half-filled, upcoming = track. */
-export function ProgressSteps({ steps, current }: { steps: string[]; current: number }) {
+export function ProgressSteps({
+  steps,
+  current,
+  compact = false,
+}: {
+  steps: string[];
+  current: number;
+  compact?: boolean;
+}) {
   return (
     <div>
-      <p className="mb-2.5 text-[12px] font-medium text-ink-600">
+      <p className={`${compact ? "mb-1.5" : "mb-2.5"} text-[12px] font-medium text-ink-600`}>
         Langkah <span className="num text-ink-950">{current + 1}</span> dari <span className="num">{steps.length}</span>
       </p>
       <ol
@@ -123,7 +152,7 @@ export function ProgressSteps({ steps, current }: { steps: string[]; current: nu
                 />
               </span>
               <span
-                className={`mt-2 flex items-start gap-1 text-[12px] leading-snug ${
+                className={`${compact ? "mt-1" : "mt-2"} flex items-start gap-1 text-[12px] leading-snug ${
                   active ? "font-semibold text-ink-950" : done ? "font-medium text-brand" : "text-ink-500"
                 }`}
               >
@@ -142,10 +171,24 @@ export function ProgressSteps({ steps, current }: { steps: string[]; current: nu
 export const authInputClass =
   "h-12 w-full rounded-2xl bg-ink-50 px-4 text-base text-ink-950 ring-1 ring-transparent transition-[background-color,box-shadow] placeholder:text-ink-500 hover:bg-ink-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand sm:text-[15px] aria-[invalid=true]:bg-coral-soft/50 aria-[invalid=true]:ring-coral";
 
+export const authInputCompactClass =
+  "h-10 w-full rounded-xl bg-ink-50 px-3.5 text-sm text-ink-950 ring-1 ring-transparent transition-[background-color,box-shadow] placeholder:text-ink-500 hover:bg-ink-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand aria-[invalid=true]:bg-coral-soft/50 aria-[invalid=true]:ring-coral";
+
 /** Inline validation message (coral icon + deep coral text). */
-export function AuthFieldError({ id, children }: { id?: string; children: ReactNode }) {
+export function AuthFieldError({
+  id,
+  children,
+  compact = false,
+}: {
+  id?: string;
+  children: ReactNode;
+  compact?: boolean;
+}) {
   return (
-    <p id={id} className={`mt-2 flex items-start gap-1.5 text-[13px] font-medium ${CORAL_TEXT}`}>
+    <p
+      id={id}
+      className={`${compact ? "mt-1 text-[12px]" : "mt-2 text-[13px]"} flex items-start gap-1.5 font-medium ${CORAL_TEXT}`}
+    >
       <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-coral" strokeWidth={2} aria-hidden="true" />
       {children}
     </p>
@@ -160,6 +203,7 @@ export function AuthField({
   hint,
   children,
   className = "",
+  compact = false,
 }: {
   id: string;
   label: ReactNode;
@@ -167,17 +211,23 @@ export function AuthField({
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
+  compact?: boolean;
 }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 block text-[13px] font-medium text-ink-800">
+      <label
+        htmlFor={id}
+        className={`${compact ? "mb-1 text-[12px]" : "mb-2 text-[13px]"} block font-medium text-ink-800`}
+      >
         {label}
       </label>
       {children}
       {error ? (
-        <AuthFieldError id={`${id}-error`}>{error}</AuthFieldError>
+        <AuthFieldError id={`${id}-error`} compact={compact}>
+          {error}
+        </AuthFieldError>
       ) : (
-        hint && <p className="mt-2 text-[13px] text-ink-500">{hint}</p>
+        hint && <p className={`${compact ? "mt-1 text-[12px]" : "mt-2 text-[13px]"} text-ink-500`}>{hint}</p>
       )}
     </div>
   );
