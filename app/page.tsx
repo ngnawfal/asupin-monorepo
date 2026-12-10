@@ -1,662 +1,582 @@
-"use client";
-
-import React, { useCallback, useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import type { CSSProperties, ReactNode } from "react";
 import {
-  ArrowUpRight,
-  Bookmark,
-  CalendarClock,
-  Egg,
-  ExternalLink,
-  Flame,
-  Footprints,
+  BadgeAlert,
+  CloudRain,
+  HeartPulse,
+  LifeBuoy,
+  Lock,
   Plus,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  Smile,
+  ShieldCheck,
+  Stethoscope,
+  UserRound,
+  Utensils,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
-import { AppShell } from "@/components/layout/AppShell";
-import { useApp } from "@/components/providers/AppProvider";
+import { Eyebrow, LogoMark } from "@/components/ds";
+import { FitBox } from "@/components/illustrations/FitBox";
+import { GuardDemo } from "@/components/landing/GuardDemo";
+import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
+import { CountUp, Reveal } from "@/components/landing/Motion";
 import {
-  buttonClass,
-  ButtonLink,
-  Card,
-  CardHeader,
-  Gauge,
-  IconButton,
-  ProgressBar,
-  StatCard,
-} from "@/components/ds";
-import { FirstRunTour, StartChecklist } from "@/components/guide/FirstRun";
-import {
-  DataSourceBadge,
-  EstimateBadge,
-  MedicalDisclaimer,
-  MedicalSafeBadge,
-  MedicalWarningsList,
-  PlaceRatingBadge,
-} from "@/components/ui/MedicalBadge";
-import { MealTimeline } from "@/components/ui/MealTimeline";
-import { MoodCheckIn } from "@/components/ui/MoodCheckIn";
-import { MOOD_LABELS, type MoodLevel } from "@/components/ui/MoodFace";
-import { PickForMe } from "@/components/ui/PickForMe";
-import { PlaceCoverCard } from "@/components/ui/PlaceImage";
-import { PlateChart } from "@/components/ui/PlateChart";
-import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
-import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
-import { api, ApiError } from "@/lib/api";
-import { CATEGORY_LABELS, formatDistance, formatRupiah, getMapsUrl } from "@/lib/format";
-import type { DashboardSummary } from "@/lib/types";
+  CalmVisual,
+  ChatVisual,
+  GuardVisual,
+  HeroComposite,
+  MapVisual,
+  PickVisual,
+  PlanVisual,
+  ReportVisual,
+} from "@/components/landing/visuals";
 
-const QUICK_BUDGETS = [10000, 15000, 20000, 30000];
+export const metadata: Metadata = {
+  title: "Asupin — Makan aman, hemat, dan tenang untuk mahasiswa",
+  description:
+    "Asupin memilihkan menu dekat kampus yang pas dengan budget, kebutuhan gizi, dan kondisi kesehatanmu, lalu menemanimu menjaga ritme makan dan suasana hati.",
+};
 
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
-const TEXT_LINK = `inline-flex items-center gap-1 rounded-full font-medium text-brand hover:text-brand-deep ${FOCUS}`;
-/** Round 40 px "open" link in a card header (the IconButton look, as a link). */
-const OPEN_LINK = `press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 ${FOCUS}`;
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 
-const fmt = (n: number) => Math.round(n).toLocaleString("id-ID");
+const NAV = [
+  { href: "#fitur", label: "Fitur" },
+  { href: "#cara-kerja", label: "Cara kerja" },
+  { href: "#medical-guard", label: "Medical Guard" },
+  { href: "#keamanan", label: "Keamanan" },
+  { href: "#faq", label: "FAQ" },
+];
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const { location, isAuthenticated, authReady, toast, user } = useApp();
+const CONTAINER = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  // true once the first summary request has finished (success or failure).
-  const [settled, setSettled] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [quickBudget, setQuickBudget] = useState("15000");
-  const [bookmarking, setBookmarking] = useState(false);
-
-  // undefined: belum diketahui, null: belum check-in hari ini.
-  const [todayMood, setTodayMood] = useState<MoodLevel | null | undefined>(
-    undefined
-  );
-
-  const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
-  const [detailMenuId, setDetailMenuId] = useState<string | null>(null);
-
-  const fetchSummary = useCallback(async () => {
-    if (!isAuthenticated) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.getDashboardSummary(location.lat, location.lng);
-      setSummary(data);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "PROFILE_REQUIRED") {
-        router.replace("/onboarding");
-        return;
-      }
-      setError(
-        err instanceof ApiError ? err.message : "Gagal memuat ringkasan beranda."
-      );
-    } finally {
-      setLoading(false);
-      setSettled(true);
-    }
-  }, [isAuthenticated, location.lat, location.lng, router]);
-
-  useEffect(() => {
-    if (authReady && isAuthenticated) {
-      fetchSummary();
-    }
-  }, [authReady, isAuthenticated, fetchSummary]);
-
-  const refreshMood = useCallback(() => {
-    // days=1 hanya berisi check-in hari ini, terbaru lebih dulu.
-    api.getMoods(1).then(
-      (res) => setTodayMood((res.checkins[0]?.mood as MoodLevel) ?? null),
-      () => setTodayMood(undefined)
-    );
-  }, []);
-
-  useEffect(() => {
-    if (authReady && isAuthenticated) refreshMood();
-  }, [authReady, isAuthenticated, refreshMood]);
-
-  function handleQuickSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const num = Number(quickBudget);
-    if (num >= 3000 && num <= 500000) {
-      router.push(`/rekomendasi?budget=${num}`);
-    } else {
-      router.push("/rekomendasi");
-    }
-  }
-
-  async function toggleTipBookmark() {
-    if (!summary?.tip) return;
-    setBookmarking(true);
-    try {
-      if (summary.tip.bookmarked) {
-        await api.unbookmarkTip(summary.tip.id);
-        setSummary((prev) =>
-          prev && prev.tip
-            ? { ...prev, tip: { ...prev.tip, bookmarked: false } }
-            : prev
-        );
-        toast("Bookmark tips dihapus.", "info");
-      } else {
-        await api.bookmarkTip(summary.tip.id);
-        setSummary((prev) =>
-          prev && prev.tip
-            ? { ...prev, tip: { ...prev.tip, bookmarked: true } }
-            : prev
-        );
-        toast("Tips disimpan ke bookmark!", "success");
-      }
-    } catch (err) {
-      toast(
-        err instanceof ApiError ? err.message : "Gagal memperbarui bookmark",
-        "error"
-      );
-    } finally {
-      setBookmarking(false);
-    }
-  }
-
-  const topRec = summary?.top_recommendation;
-  const overToday = (summary?.budget.remaining_today_idr ?? 0) < 0;
-  const name = summary?.name || user?.name;
-
-  const quickSearch = (
-    <form onSubmit={handleQuickSearch} className="space-y-3">
-      <div className="flex flex-col gap-2.5 @2xl:flex-row @2xl:items-center @2xl:gap-4">
-        <label htmlFor="quick-budget" className="shrink-0 text-[13px] font-medium text-white/80">
-          Atau cari sesuai budget
-        </label>
-        <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-white/10 pl-4 pr-1 ring-1 ring-inset ring-white/20 backdrop-blur-md transition-shadow focus-within:ring-2 focus-within:ring-lime">
-          <span className="text-[13px] text-white/60" aria-hidden="true">
-            Rp
-          </span>
-          <input
-            id="quick-budget"
-            type="number"
-            inputMode="numeric"
-            min={3000}
-            max={500000}
-            step={500}
-            value={quickBudget}
-            onChange={(e) => setQuickBudget(e.target.value)}
-            aria-describedby="quick-budget-range"
-            className="num min-w-0 flex-1 bg-transparent px-2 text-[15px] text-white placeholder:text-white/40 focus:outline-none"
-            placeholder="15000"
-          />
-          <button
-            type="submit"
-            className="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-forest transition-colors hover:bg-mint cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime"
-          >
-            <Search className="h-4 w-4" aria-hidden="true" />
-            Cari
-          </button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {QUICK_BUDGETS.map((val) => {
-          const active = Number(quickBudget) === val;
-          return (
-            <button
-              key={val}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setQuickBudget(String(val))}
-              className={`press num h-8 rounded-full px-3 text-[12px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime ${
-                active
-                  ? "bg-lime text-forest"
-                  : "bg-white/10 text-white/85 ring-1 ring-inset ring-white/15 hover:bg-white/20"
-              }`}
-            >
-              {formatRupiah(val)}
-            </button>
-          );
-        })}
-        <span id="quick-budget-range" className="num ml-auto text-[11px] text-white/60">
-          Rp3.000–Rp500.000
-        </span>
-      </div>
-    </form>
-  );
-
-  const moodValue =
-    todayMood === undefined ? (
-      <span className="text-ink-400">–</span>
-    ) : todayMood === null ? (
-      <span className="text-[17px] tracking-[-0.01em] text-ink-600">Belum check-in</span>
-    ) : (
-      <span className="text-[19px] tracking-[-0.02em]">{MOOD_LABELS[todayMood]}</span>
-    );
-
+function SectionHead({
+  eyebrow,
+  title,
+  children,
+  className = "",
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <AppShell
-      title={`Halo${name ? `, ${name}` : ""}`}
-      subtitle="Ini ringkasan makan dan budgetmu hari ini."
-      action={
-        <ButtonLink href="/tracker">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Catat makan
-        </ButtonLink>
-      }
-    >
-      <div className="space-y-5">
-        {settled && (summary || !error) && (
-          <StartChecklist summary={summary} moodCheckedIn={typeof todayMood === "number"} />
-        )}
+    <div className={className}>
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <h2 className="mt-3 text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]">
+        {title}
+      </h2>
+      {children && <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-600 sm:text-base">{children}</p>}
+    </div>
+  );
+}
 
-        {error && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 rounded-3xl bg-coral-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:pl-5"
-          >
-            <p className="text-sm text-ink-900">{error}</p>
-            <button type="button" onClick={fetchSummary} className={buttonClass("secondary", "sm", "self-start sm:self-auto")}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Coba lagi
-            </button>
-          </div>
-        )}
+function IconDisc({ icon: Icon, tint }: { icon: LucideIcon; tint: string }) {
+  return (
+    <span className={`${tint} flex h-11 w-11 shrink-0 items-center justify-center rounded-full`}>
+      <Icon className="h-5 w-5 text-forest" strokeWidth={1.75} aria-hidden="true" />
+    </span>
+  );
+}
 
-        {summary ? (
-          <div data-tour="stats" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-            <StatCard
-              icon={Flame}
-              tint="lime"
-              label="Kalori"
-              value={fmt(summary.consumed.calories)}
-              unit="kkal"
-              context={`dari ${fmt(summary.targets.calories)} kkal`}
-              className="anim-rise min-w-0"
-              style={{ "--d": "0ms" } as React.CSSProperties}
-            />
-            <StatCard
-              icon={Egg}
-              tint="teal"
-              label="Protein"
-              value={fmt(summary.consumed.protein_g)}
-              unit="g"
-              context={`dari ${fmt(summary.targets.protein_g)} g`}
-              className="anim-rise min-w-0"
-              style={{ "--d": "60ms" } as React.CSSProperties}
-            />
-            <StatCard
-              icon={Wallet}
-              tint="mint"
-              label="Sisa budget"
-              value={formatRupiah(summary.budget.remaining_today_idr)}
-              trend={overToday ? { text: "lewat", good: false } : undefined}
-              context={
-                overToday
-                  ? "Melewati budget harian"
-                  : `dari ${formatRupiah(summary.budget.daily_budget_idr)}`
-              }
-              className="anim-rise min-w-0"
-              style={{ "--d": "120ms" } as React.CSSProperties}
-            />
-            <StatCard
-              icon={Smile}
-              tint="sky"
-              label="Mood"
-              value={moodValue}
-              context={
-                todayMood === null ? (
-                  <a href="#mood" className={TEXT_LINK}>
-                    Check-in sekarang
-                  </a>
-                ) : todayMood ? (
-                  "Tercatat hari ini"
-                ) : undefined
-              }
-              className="anim-rise min-w-0"
-              style={{ "--d": "180ms" } as React.CSSProperties}
-            />
+/* ---- content ------------------------------------------------------------------------------ */
+
+const PROBLEMS = [
+  {
+    icon: Wallet,
+    tint: "tint-lime",
+    title: "Uang makan mepet, apalagi akhir bulan",
+    body: "Harga warung sekitar kampus beda-beda dan sulit dibandingkan saat sedang lapar.",
+    answer: "Asupin menyaring menu sesuai budget sekali makan, dan Mode Tanggal Tua menyusun rencana sampai uangmu cukup.",
+  },
+  {
+    icon: HeartPulse,
+    tint: "tint-coral",
+    title: "Kondisi tubuh tiap orang berbeda",
+    body: "Maag, diabetes, darah tinggi, atau alergi membuat banyak menu tidak cocok untukmu.",
+    answer: "Medical Guard menurunkan peringkat atau menyembunyikan menu yang berisiko untuk kondisimu.",
+  },
+  {
+    icon: CloudRain,
+    tint: "tint-teal",
+    title: "Pikiran penuh, makan jadi berantakan",
+    body: "Tugas dan tekanan membuat lupa makan, atau asal makan apa saja.",
+    answer: "Pengingat makan, check-in mood, dan Mode Tenang membantu menjaga ritme harianmu.",
+  },
+];
+
+const FEATURES: {
+  title: string;
+  body: string;
+  visual: ReactNode;
+  span?: string;
+  forest?: boolean;
+  tint?: string;
+}[] = [
+  {
+    title: "Pilihkan aku",
+    body: "Bingung mau makan apa? Satu ketukan, satu menu dekat yang pas budget dan aman untuk kondisimu, lengkap dengan alasannya.",
+    visual: <PickVisual />,
+    span: "lg:col-span-2",
+    forest: true,
+  },
+  {
+    title: "Medical Guard",
+    body: "Pilih kondisi dan alerginya sekali. Setiap rekomendasi diperiksa dulu sebelum sampai ke kamu.",
+    visual: <GuardVisual />,
+    tint: "tint-mint",
+  },
+  {
+    title: "LokaMakan",
+    body: "Peta warung sekitar kampus dengan harga, jarak jalan kaki, jam buka, dan menunya.",
+    visual: <MapVisual />,
+  },
+  {
+    title: "Mode Tanggal Tua",
+    body: "Masukkan sisa uang dan jumlah hari. Asupin menyusun rencana makan per hari, termasuk resep masak di kos.",
+    visual: <PlanVisual />,
+    tint: "tint-lime",
+  },
+  {
+    title: "Asisten AI & Quick Food Scan",
+    body: "Curhat, tanya soal gizi, catat makan dari teks, atau foto makananmu untuk perkiraan gizinya.",
+    visual: <ChatVisual />,
+    tint: "tint-sky",
+  },
+  {
+    title: "Mode Tenang",
+    body: "Latihan napas satu menit dan check-in mood harian, untuk hari yang terasa berat.",
+    visual: <CalmVisual />,
+    tint: "tint-teal",
+  },
+  {
+    title: "Laporan mingguan",
+    body: "Lihat pola makan, budget, dan suasana hatimu dalam satu skor kesejahteraan yang mudah dipahami.",
+    visual: <ReportVisual />,
+    span: "lg:col-span-2",
+    tint: "tint-mint",
+  },
+];
+
+const STEPS = [
+  {
+    icon: UserRound,
+    title: "Ceritakan dirimu",
+    body: "Isi tinggi, berat, aktivitas, dan kondisi kesehatan. Atau langsung coba sebagai tamu.",
+  },
+  {
+    icon: Wallet,
+    title: "Tentukan budget",
+    body: "Masukkan uang untuk sekali makan dan lokasimu. Asupin mencari yang terdekat dan aman.",
+  },
+  {
+    icon: Utensils,
+    title: "Makan, catat, pantau",
+    body: "Catat yang kamu makan, lalu lihat laporan gizi, budget, dan suasana hati setiap minggu.",
+  },
+];
+
+const FACTS = [
+  { value: 300, suffix: "+", label: "tempat makan di Semarang", source: "Google Maps, OpenStreetMap, katalog" },
+  { value: 1140, suffix: "+", label: "data pangan lokal", source: "Tabel Komposisi Pangan Indonesia (TKPI)" },
+  { value: 9, suffix: "", label: "kondisi dan alergi dijaga", source: "13 aturan Medical Guard" },
+  { value: 23, suffix: "", label: "resep hemat anak kos", source: "untuk Mode Tanggal Tua" },
+];
+
+const TRUST: { icon: LucideIcon; title: string; body: ReactNode }[] = [
+  {
+    icon: BadgeAlert,
+    title: "Estimasi selalu diberi label",
+    body: "Menu yang gizinya diperkirakan tidak pernah ditandai aman. Kamu diminta mengecek bahan dan alergi langsung ke penjual.",
+  },
+  {
+    icon: Stethoscope,
+    title: "Bukan pengganti tenaga medis",
+    body: "Saran Asupin bersifat umum. Untuk keluhan berat atau diet khusus, konsultasikan ke dokter atau ahli gizi.",
+  },
+  {
+    icon: LifeBuoy,
+    title: "Bantuan saat kamu butuh",
+    body: (
+      <>
+        Jika percakapan menunjukkan tanda krisis, Asupin menampilkan layanan resmi Kemenkes:{" "}
+        <a
+          href="https://healing119.id"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`font-medium text-brand underline-offset-2 hover:underline ${FOCUS} rounded`}
+        >
+          Healing119.id
+        </a>
+        , telepon 119 ekstensi 8, atau 112 untuk keadaan darurat.
+      </>
+    ),
+  },
+  {
+    icon: Lock,
+    title: "Datamu untukmu",
+    body: "Catatan mood hanya terlihat olehmu. Akun tamu beserta datanya dihapus otomatis dalam 24 jam.",
+  },
+];
+
+const FAQ = [
+  {
+    q: "Apakah Asupin gratis?",
+    a: "Ya. Semua fitur bisa dipakai tanpa biaya.",
+  },
+  {
+    q: "Harus daftar dulu?",
+    a: "Tidak. Tekan “Coba sekarang” untuk masuk sebagai tamu dengan profil contoh (maag dan alergi kacang). Kalau cocok, buat akun agar datamu tersimpan.",
+  },
+  {
+    q: "Di mana saja Asupin bisa dipakai?",
+    a: "Saat ini di Semarang, terutama sekitar Tembalang dan pusat kota. Warung di area baru dilengkapi otomatis dari peta saat kamu mencari.",
+  },
+  {
+    q: "Seberapa akurat data gizinya?",
+    a: "Bahan pangan memakai Tabel Komposisi Pangan Indonesia (TKPI). Menu warung yang belum terverifikasi dihitung sebagai perkiraan dan selalu diberi label Estimasi.",
+  },
+  {
+    q: "Apakah Asupin menggantikan dokter atau ahli gizi?",
+    a: "Tidak. Asupin membantu memilih makanan sehari-hari. Untuk diagnosis, pengobatan, atau diet khusus, tetap konsultasikan ke tenaga kesehatan.",
+  },
+  {
+    q: "Bisa dipasang di HP?",
+    a: "Bisa. Buka Asupin di browser HP lalu pilih “Tambahkan ke layar utama”. Pengingat makan bisa muncul sebagai notifikasi.",
+  },
+];
+
+/* ---- page --------------------------------------------------------------------------------- */
+
+export default function LandingPage() {
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 px-3 pt-3">
+        <nav
+          aria-label="Navigasi utama"
+          className="glass-light mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-full pl-2 pr-2 shadow-card"
+        >
+          <Link href="/" className={`flex items-center gap-2.5 rounded-full pr-2 ${FOCUS}`} aria-label="Asupin, ke halaman utama">
+            <LogoMark size={40} />
+            <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+          </Link>
+          <ul className="hidden items-center gap-1 lg:flex">
+            {NAV.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-100/70 hover:text-ink-950 ${FOCUS}`}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <NavActions />
+        </nav>
+      </header>
+
+      <main id="konten" className="flex-1">
+        {/* Hero */}
+        <section className="px-3 pt-3" aria-labelledby="hero-title">
+          <div className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
+            <div
+              className={`${CONTAINER} grid items-center gap-10 pb-12 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-6 lg:pb-16 lg:pt-16`}
+            >
+              <div className="anim-rise">
+                <span className="glass inline-flex h-8 items-center gap-2 rounded-full px-3 text-[12px] font-medium text-white">
+                  <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
+                  Untuk mahasiswa dan anak kos
+                </span>
+                <h1
+                  id="hero-title"
+                  className="mt-6 text-[44px] font-light leading-[1.04] tracking-[-0.035em] text-white sm:text-[clamp(3.25rem,4.9vw,4.25rem)]"
+                >
+                  <span className="lg:whitespace-nowrap">Makan aman, hemat,</span> <span className="block text-lime">dan tenang.</span>
+                </h1>
+                <p className="mt-5 max-w-[520px] text-base leading-relaxed text-white/75 sm:text-[17px]">
+                  Asupin memilihkan menu dekat kampus yang pas dengan budget, kebutuhan gizi, dan kondisi kesehatanmu, lalu menemanimu saat
+                  hari terasa berat.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <StartButton variant="lime" className="anim-glow" />
+                  <SignUpLink variant="glass" />
+                </div>
+                <p className="mt-5 inline-flex items-center gap-2 text-[13px] text-white/60">
+                  <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
+                  Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
+                </p>
+              </div>
+              <div className="relative aspect-[600/560] w-full anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
+                <FitBox width={600} height={560} maxScale={1.05} minScale={0.3}>
+                  <HeroComposite />
+                </FitBox>
+              </div>
+            </div>
           </div>
-        ) : (
-          loading && (
-            <div data-tour="stats" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4" aria-hidden="true">
-              {QUICK_BUDGETS.map((k) => (
-                <div key={k} className="skeleton h-[84px] !rounded-3xl" />
+        </section>
+
+        {/* Why */}
+        <section id="kenapa" className={`${CONTAINER} py-20 sm:py-28`} aria-labelledby="kenapa-title">
+          <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
+            <Reveal className="md:sticky md:top-28 md:self-start">
+              <Eyebrow>Kenapa Asupin</Eyebrow>
+              <h2
+                id="kenapa-title"
+                className="mt-3 text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]"
+              >
+                Memilih makan seharusnya tidak menambah beban.
+              </h2>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-600 sm:text-base">
+                Mahasiswa sering harus memilih antara hemat, sehat, dan cepat. Asupin membantu ketiganya sekaligus, sesuai kondisimu.
+              </p>
+              <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-[13px] font-medium text-brand-deep">
+                <HeartPulse className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                Selaras dengan SDG 3: kehidupan sehat dan sejahtera
+              </span>
+            </Reveal>
+            <ul className="border-b border-ink-200/70">
+              {PROBLEMS.map((p, i) => (
+                <Reveal as="li" key={p.title} delay={i * 80} className="flex gap-5 border-t border-ink-200/70 py-7">
+                  <IconDisc icon={p.icon} tint={p.tint} />
+                  <div className="min-w-0">
+                    <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{p.title}</h3>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-ink-600">{p.body}</p>
+                    <p className="mt-3 flex gap-2 text-[15px] leading-relaxed text-ink-900">
+                      <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                      {p.answer}
+                    </p>
+                  </div>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-20 sm:pb-28`} aria-labelledby="fitur-title">
+          <Reveal>
+            <SectionHead eyebrow="Fitur" title={<span id="fitur-title">Semua yang kamu butuhkan untuk makan lebih baik</span>}>
+              Dari memilih menu sampai menjaga suasana hati, dalam satu aplikasi yang ringan dibuka dari HP.
+            </SectionHead>
+          </Reveal>
+          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f, i) => (
+              <Reveal
+                as="article"
+                key={f.title}
+                delay={(i % 3) * 80}
+                className={`flex flex-col rounded-3xl p-5 sm:p-6 ${f.span ?? ""} ${f.forest ? "surface-forest text-white shadow-float md:col-span-2" : "bg-surface card-raise"}`}
+              >
+                <div className={`h-44 rounded-2xl p-4 ${f.forest ? "" : (f.tint ?? "bg-canvas")}`}>{f.visual}</div>
+                <h3 className={`mt-5 text-[19px] font-semibold tracking-[-0.015em] ${f.forest ? "text-white" : "text-ink-950"}`}>
+                  {f.title}
+                </h3>
+                <p className={`mt-1.5 text-[15px] leading-relaxed ${f.forest ? "text-white/70" : "text-ink-600"}`}>{f.body}</p>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="cara-kerja" className="scroll-mt-24 px-3" aria-labelledby="cara-title">
+          <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
+            <div className={CONTAINER}>
+              <Reveal>
+                <SectionHead eyebrow="Cara kerja" title={<span id="cara-title">Tiga langkah, langsung dapat menu</span>}>
+                  Tidak perlu menghitung kalori sendiri. Asupin menghitung kebutuhanmu dari data tubuh dan aktivitas.
+                </SectionHead>
+              </Reveal>
+              <Reveal as="ul" className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+                <span aria-hidden="true" className="absolute left-[22px] top-0 hidden h-full w-px bg-ink-100 max-md:block" />
+                <span aria-hidden="true" className="fill-line-y absolute left-[22px] top-0 hidden h-full w-px bg-brand max-md:block" />
+                <span aria-hidden="true" className="absolute left-0 right-0 top-[22px] hidden h-px bg-ink-100 md:block" />
+                <span aria-hidden="true" className="fill-line absolute left-0 right-0 top-[22px] hidden h-px bg-brand md:block" />
+                {STEPS.map((s) => (
+                  <li key={s.title} className="relative flex gap-5 md:block">
+                    <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-lime ring-8 ring-surface">
+                      <s.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <div className="md:mt-6">
+                      <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{s.title}</h3>
+                      <p className="mt-1.5 max-w-sm text-[15px] leading-relaxed text-ink-600">{s.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </Reveal>
+            </div>
+          </div>
+        </section>
+
+        {/* Medical Guard demo */}
+        <section id="medical-guard" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="guard-title">
+          <Reveal>
+            <SectionHead eyebrow="Coba langsung" title={<span id="guard-title">Lihat Medical Guard bekerja</span>}>
+              Pilih kondisi dan alergi. Daftar menu langsung menyesuaikan, memakai aturan yang sama dengan aplikasi.
+            </SectionHead>
+          </Reveal>
+          <Reveal className="mt-10 rounded-3xl bg-canvas p-5 ring-1 ring-ink-100 sm:p-8">
+            <GuardDemo />
+          </Reveal>
+        </section>
+
+        {/* Facts */}
+        <section className={`${CONTAINER} pb-20 sm:pb-28`} aria-labelledby="data-title">
+          <Reveal>
+            <SectionHead eyebrow="Data" title={<span id="data-title">Dibangun di atas data nyata</span>}>
+              Angka per Desember 2026. Area dan menu terus bertambah setiap kali ada pencarian di tempat baru.
+            </SectionHead>
+          </Reveal>
+          <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+            {FACTS.map((f, i) => (
+              <Reveal key={f.label} delay={i * 80} className="flex flex-col border-t border-ink-200/70 pt-6">
+                <dt className="order-last mt-3">
+                  <span className="block text-[15px] font-medium text-ink-900">{f.label}</span>
+                  <span className="mt-1 block text-[13px] text-ink-500">{f.source}</span>
+                </dt>
+                <dd className="text-[40px] font-medium leading-none tracking-[-0.04em] text-ink-950 sm:text-[48px]">
+                  <CountUp value={f.value} suffix={f.suffix} />
+                </dd>
+              </Reveal>
+            ))}
+          </dl>
+        </section>
+
+        {/* Trust */}
+        <section id="keamanan" className="scroll-mt-24 px-3" aria-labelledby="keamanan-title">
+          <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
+            <div className={`${CONTAINER} grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16`}>
+              <Reveal className="md:sticky md:top-28 md:self-start">
+                <SectionHead
+                  eyebrow="Aman dan jujur"
+                  title={<span id="keamanan-title">Dirancang hati-hati, karena ini soal kesehatan</span>}
+                />
+              </Reveal>
+              <ul className="border-b border-ink-200/70">
+                {TRUST.map((t, i) => (
+                  <Reveal as="li" key={t.title} delay={i * 80} className="flex gap-5 border-t border-ink-200/70 py-7">
+                    <IconDisc icon={t.icon} tint="tint-mint" />
+                    <div className="min-w-0">
+                      <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{t.title}</h3>
+                      <p className="mt-1.5 text-[15px] leading-relaxed text-ink-600">{t.body}</p>
+                    </div>
+                  </Reveal>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="faq-title">
+          <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
+            <Reveal className="md:sticky md:top-28 md:self-start">
+              <SectionHead eyebrow="FAQ" title={<span id="faq-title">Pertanyaan yang sering muncul</span>} />
+            </Reveal>
+            <div className="border-b border-ink-200/70">
+              {FAQ.map((item) => (
+                <details key={item.q} className="group border-t border-ink-200/70">
+                  <summary
+                    className={`flex cursor-pointer list-none items-center justify-between gap-6 rounded-2xl py-6 text-[17px] font-semibold tracking-[-0.01em] text-ink-950 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+                  >
+                    {item.q}
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-50 text-ink-700 transition-transform duration-300 group-open:rotate-45">
+                      <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    </span>
+                  </summary>
+                  <p className="-mt-2 max-w-xl pb-6 pr-14 text-[15px] leading-relaxed text-ink-600">{item.a}</p>
+                </details>
               ))}
             </div>
-          )
-        )}
-
-        {loading && !summary && (
-          <p role="status" className="sr-only">
-            Memuat ringkasan harian...
-          </p>
-        )}
-
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-5">
-            <PickForMe onLogged={fetchSummary} footer={quickSearch} />
-
-            <MealTimeline refreshKey={summary?.consumed.entries} />
-
-            {summary ? (
-              <Card className="@container">
-                <CardHeader
-                  title="Rekomendasi teratas"
-                  description="Pilihan terbaik di sekitarmu saat ini."
-                  action={
-                    <Link href="/rekomendasi" aria-label="Lihat semua rekomendasi" title="Lihat semua rekomendasi" className={OPEN_LINK}>
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  }
-                />
-
-                {topRec ? (
-                  <div className="grid items-start gap-5 @xl:grid-cols-[220px_minmax(0,1fr)]">
-                    <PlaceCoverCard
-                      src={topRec.photo_url}
-                      name={topRec.vendor_name}
-                      category={topRec.category}
-                      rating={topRec.rating}
-                      reviewsCount={topRec.reviews_count}
-                      isOpen={topRec.is_open_now}
-                      distanceLabel={formatDistance(topRec.distance_m)}
-                      lat={topRec.lat}
-                      lng={topRec.lng}
-                      heightClass="h-44 @xl:h-60"
-                    />
-
-                    <div className="min-w-0 space-y-4">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center rounded-full bg-forest px-2.5 py-0.5 text-[11px] font-medium text-white">
-                          #{topRec.rank} pilihan terbaik
-                        </span>
-                        <MedicalSafeBadge safe={topRec.is_estimate ? null : topRec.medical_safe} compact />
-                        {topRec.is_estimate && <EstimateBadge compact />}
-                        <DataSourceBadge source={topRec.data_source} compact />
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-ink-900 ${
-                            topRec.is_open_now ? "bg-brand-soft" : "bg-coral-soft"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${topRec.is_open_now ? "bg-brand" : "bg-coral"}`}
-                            aria-hidden="true"
-                          />
-                          {topRec.is_open_now ? "Buka sekarang" : "Sedang tutup"}
-                        </span>
-                      </div>
-
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.015em] text-ink-950 break-words">
-                            {topRec.is_estimate ? topRec.vendor_name : topRec.menu_name}
-                          </h3>
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500">
-                            {!topRec.is_estimate && (
-                              <>
-                                <span className="text-ink-700">{topRec.vendor_name}</span>
-                                <span aria-hidden="true">·</span>
-                              </>
-                            )}
-                            {topRec.category && (
-                              <>
-                                <span>{topRec.category}</span>
-                                <span aria-hidden="true">·</span>
-                              </>
-                            )}
-                            <span className="inline-flex items-center gap-1">
-                              <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
-                              {formatDistance(topRec.distance_m)} (~{topRec.walk_minutes} mnt jalan)
-                            </span>
-                            {topRec.rating !== null && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <PlaceRatingBadge rating={topRec.rating} reviewsCount={topRec.reviews_count} />
-                              </>
-                            )}
-                            {topRec.price_range && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span>{topRec.price_range}</span>
-                              </>
-                            )}
-                          </p>
-                          {topRec.is_estimate &&
-                            topRec.menu_name.trim().toLowerCase() !== topRec.vendor_name.trim().toLowerCase() && (
-                              <p className="mt-1 text-[13px] text-ink-500">Perkiraan porsi: {topRec.menu_name}</p>
-                            )}
-                        </div>
-
-                        <div className="shrink-0 text-right">
-                          <p className="num text-[24px] font-medium leading-tight tracking-[-0.03em] text-ink-950">
-                            {formatRupiah(topRec.price_idr)}
-                          </p>
-                          <p className="num mt-0.5 text-[12px] text-ink-500">
-                            sisa {formatRupiah(topRec.budget_left_idr)}
-                          </p>
-                        </div>
-                      </div>
-
-                      {topRec.reason && (
-                        <p className="rounded-2xl bg-mint-soft px-4 py-3 text-sm leading-relaxed text-ink-700">
-                          {topRec.reason}
-                        </p>
-                      )}
-
-                      <dl className="grid grid-cols-2 gap-2 @md:grid-cols-4">
-                        {(
-                          [
-                            ["Kalori", fmt(topRec.nutrition.calories), "kkal"],
-                            ["Protein", topRec.nutrition.protein_g.toFixed(1), "g"],
-                            ["Karbo", topRec.nutrition.carbs_g.toFixed(1), "g"],
-                            ["Lemak", topRec.nutrition.fat_g.toFixed(1), "g"],
-                          ] as const
-                        ).map(([label, value, unit]) => (
-                          <div key={label} className="min-w-0 rounded-2xl bg-ink-50 px-3 py-2.5">
-                            <dt className="text-[11px] font-medium text-ink-500">{label}</dt>
-                            <dd className="num mt-0.5 truncate text-[15px] font-medium text-ink-950">
-                              {value} <span className="text-[12px] font-normal text-ink-500">{unit}</span>
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-
-                      {topRec.tags.length > 0 && (
-                        <ul className="flex flex-wrap gap-1.5" aria-label="Tag menu">
-                          {topRec.tags.map((tag) => (
-                            <li key={tag} className="rounded-full bg-ink-50 px-2.5 py-1 text-[12px] text-ink-700">
-                              {tag}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-
-                      <MedicalWarningsList warnings={topRec.medical_warnings} />
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLogMenu({
-                              menu_id: topRec.menu_id,
-                              name: topRec.menu_name,
-                              vendor_name: topRec.vendor_name,
-                              price_idr: topRec.price_idr,
-                              nutrition: topRec.nutrition,
-                            })
-                          }
-                          className={buttonClass("primary", "sm")}
-                        >
-                          <Plus className="h-4 w-4" aria-hidden="true" />
-                          Catat makan
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDetailMenuId(topRec.menu_id)}
-                          className={buttonClass("secondary", "sm")}
-                        >
-                          Detail bahan
-                        </button>
-                        <a
-                          href={getMapsUrl(topRec.lat, topRec.lng, topRec.vendor_name, topRec.maps_url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={buttonClass("secondary", "sm")}
-                        >
-                          Google Maps
-                          <ExternalLink className="h-3.5 w-3.5 text-ink-500" aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="hatch h-24 rounded-2xl" aria-hidden="true" />
-                    <p className="text-sm leading-relaxed text-ink-600">
-                      Belum ada rekomendasi otomatis di sekitarmu. Cari manual sesuai budget, atau pindah ke
-                      Area Demo (Semarang).
-                    </p>
-                    <ButtonLink href="/rekomendasi" size="sm">
-                      <Search className="h-4 w-4" aria-hidden="true" />
-                      Cari rekomendasi
-                    </ButtonLink>
-                  </div>
-                )}
-              </Card>
-            ) : (
-              loading && <div className="skeleton h-72 !rounded-3xl" aria-hidden="true" />
-            )}
-
-            {summary && <MedicalDisclaimer />}
           </div>
+        </section>
 
-          <aside aria-label="Ringkasan hari ini" className="min-w-0 space-y-5">
-            {summary ? (
-              <>
-                <Card>
-                  <CardHeader
-                    title="Asupan hari ini"
-                    description={`${summary.consumed.entries} catatan makan hari ini`}
-                    action={
-                      <Link href="/tracker" aria-label="Buka catatan makan" title="Buka catatan makan" className={OPEN_LINK}>
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    }
-                  />
-                  <PlateChart
-                    carbs={{ value: summary.consumed.carbs_g, target: summary.targets.carbs_g }}
-                    protein={{ value: summary.consumed.protein_g, target: summary.targets.protein_g }}
-                    fat={{ value: summary.consumed.fat_g, target: summary.targets.fat_g }}
-                    kcal={{ value: summary.consumed.calories, target: summary.targets.calories }}
-                  />
-                </Card>
-
-                <Card>
-                  <CardHeader title="Budget hari ini" description="Uang makan yang sudah terpakai hari ini." />
-                  <Gauge
-                    value={summary.budget.spent_today_idr}
-                    max={summary.budget.daily_budget_idr}
-                    tone={overToday ? "coral" : "daun"}
-                    center={formatRupiah(summary.budget.spent_today_idr)}
-                    sub={overToday ? "melewati budget harian" : "terpakai hari ini"}
-                    label={`Terpakai ${formatRupiah(summary.budget.spent_today_idr)} dari budget harian ${formatRupiah(summary.budget.daily_budget_idr)}`}
-                  />
-                  <dl className="mt-5 divide-y divide-ink-100 border-y border-ink-100 text-sm">
-                    {(
-                      [
-                        ["Budget harian", summary.budget.daily_budget_idr],
-                        ["Terpakai", summary.budget.spent_today_idr],
-                        ["Sisa minggu ini", summary.budget.remaining_week_idr],
-                      ] as const
-                    ).map(([label, value]) => (
-                      <div key={label} className="flex items-center justify-between gap-3 py-2.5">
-                        <dt className="text-ink-600">{label}</dt>
-                        <dd
-                          className={`num font-medium text-ink-950 ${
-                            value < 0 ? "rounded-full bg-coral-soft px-2.5 py-0.5" : ""
-                          }`}
-                        >
-                          {formatRupiah(value)}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <ProgressBar
-                    className="mt-4"
-                    value={summary.budget.spent_week_idr}
-                    max={summary.budget.weekly_budget_idr}
-                    tone={summary.budget.remaining_week_idr < 0 ? "coral" : "teal"}
-                    label="Terpakai minggu ini"
-                    valueLabel={`${formatRupiah(summary.budget.spent_week_idr)} / ${formatRupiah(summary.budget.weekly_budget_idr)}`}
-                  />
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <Link href="/profil" className={buttonClass("secondary", "sm", "px-3")}>
-                      <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-ink-500" aria-hidden="true" />
-                      Ubah budget
-                    </Link>
-                    <Link href="/tanggal-tua" className={buttonClass("secondary", "sm", "px-3")}>
-                      <CalendarClock className="h-3.5 w-3.5 shrink-0 text-ink-500" aria-hidden="true" />
-                      Mode Tanggal Tua
-                    </Link>
-                  </div>
-                </Card>
-              </>
-            ) : (
-              loading && (
-                <div className="space-y-5" aria-hidden="true">
-                  <div className="skeleton h-[420px] !rounded-3xl" />
-                  <div className="skeleton h-[380px] !rounded-3xl" />
-                </div>
-              )
-            )}
-
-            <div id="mood" data-tour="mood" className="scroll-mt-24">
-              <MoodCheckIn onSaved={refreshMood} />
+        {/* Final CTA */}
+        <section className="px-3" aria-labelledby="cta-title">
+          <Reveal className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
+            <div className={`${CONTAINER} flex flex-col items-start gap-8 py-16 sm:py-20 md:flex-row md:items-center md:justify-between`}>
+              <div className="max-w-xl">
+                <LogoMark size={48} />
+                <h2
+                  id="cta-title"
+                  className="mt-6 text-balance text-[32px] font-light leading-[1.1] tracking-[-0.03em] text-white sm:text-[44px]"
+                >
+                  Mulai makan lebih <span className="text-lime">tenang</span> hari ini.
+                </h2>
+                <p className="mt-4 text-base leading-relaxed text-white/70">
+                  Coba dalam hitungan detik dengan akun tamu, atau buat akun supaya catatan dan laporanmu tersimpan.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <StartButton variant="lime" />
+                <SignUpLink variant="glass" />
+              </div>
             </div>
+          </Reveal>
+        </section>
+      </main>
 
-            {summary?.tip && (
-              <Card>
-                <CardHeader
-                  eyebrow={CATEGORY_LABELS[summary.tip.category] || summary.tip.category}
-                  title="Tips gizi hari ini"
-                  action={
-                    <IconButton
-                      label={summary.tip.bookmarked ? "Hapus dari tersimpan" : "Simpan tips"}
-                      active={summary.tip.bookmarked}
-                      aria-pressed={summary.tip.bookmarked}
-                      disabled={bookmarking}
-                      onClick={toggleTipBookmark}
-                      className="disabled:opacity-60"
-                    >
-                      <Bookmark
-                        className="h-4 w-4"
-                        fill={summary.tip.bookmarked ? "currentColor" : "none"}
-                        aria-hidden="true"
-                      />
-                    </IconButton>
-                  }
-                />
-                <h3 className="text-[15px] font-semibold leading-snug text-ink-950">{summary.tip.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink-600">{summary.tip.body_md}</p>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
-                  <p className="text-[12px] text-ink-500">Baca {summary.tip.read_seconds} detik</p>
-                  <Link href="/edukasi" className={`${TEXT_LINK} text-[13px]`}>
-                    Semua tips
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
-              </Card>
-            )}
-          </aside>
+      {/* Footer */}
+      <footer className={`${CONTAINER} py-12`}>
+        <div className="grid gap-10 border-b border-ink-200/70 pb-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <LogoMark size={36} />
+              <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+            </div>
+            <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-ink-600">
+              Teman makan mahasiswa: aman untuk kondisimu, pas di kantong, dan peduli suasana hatimu.
+            </p>
+          </div>
+          {[
+            { title: "Produk", links: NAV.slice(0, 3) },
+            {
+              title: "Akun",
+              links: [
+                { href: "/login", label: "Masuk" },
+                { href: "/register", label: "Buat akun" },
+                { href: "#faq", label: "Bantuan" },
+              ],
+            },
+          ].map((col) => (
+            <div key={col.title}>
+              <p className="text-[13px] font-semibold text-ink-950">{col.title}</p>
+              <ul className="mt-4 space-y-2.5">
+                {col.links.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className={`rounded text-[14px] text-ink-600 transition-colors hover:text-ink-950 ${FOCUS}`}>
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div>
+            <p className="text-[13px] font-semibold text-ink-950">Butuh teman bicara?</p>
+            <p className="mt-4 text-[14px] leading-relaxed text-ink-600">
+              <a
+                href="https://healing119.id"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`rounded font-medium text-brand hover:underline ${FOCUS}`}
+              >
+                Healing119.id
+              </a>
+              <br />
+              Telepon 119 ekstensi 8
+              <br />
+              Darurat: 112
+            </p>
+          </div>
         </div>
-      </div>
-
-      <FirstRunTour />
-      <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} onLogged={fetchSummary} />
-      <MenuDetailModal
-        menuId={detailMenuId}
-        onClose={() => setDetailMenuId(null)}
-        onSelectLog={(m) => setLogMenu(m)}
-      />
-    </AppShell>
+        <div className="flex flex-col gap-2 pt-6 text-[13px] text-ink-500 sm:flex-row sm:justify-between">
+          <p>© 2026 Asupin</p>
+          <p>Saran gizi bersifat umum dan bukan diagnosis medis.</p>
+        </div>
+      </footer>
+    </div>
   );
 }

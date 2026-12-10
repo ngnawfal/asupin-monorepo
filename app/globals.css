@@ -198,7 +198,60 @@ body {
   transform: scale(0.97);
 }
 
+/* Gentle float for illustration cards; reduced motion keeps them still. Stagger with
+   style={{ "--float-delay": "-2s" }}. */
+@keyframes asupin-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asupin-float {
+    animation: asupin-float 7s ease-in-out infinite;
+    animation-delay: var(--float-delay, 0s);
+  }
+}
+
+/* Scroll reveal (landing): <Reveal> sets data-shown once the block enters the viewport. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.7s cubic-bezier(0.19, 1, 0.22, 1),
+    transform 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+  transition-delay: var(--d, 0ms);
+}
+.reveal[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+/* A progress line that fills once its revealed parent is shown. */
+.fill-line {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.4s cubic-bezier(0.19, 1, 0.22, 1) 0.2s;
+}
+.fill-line-y {
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 1.4s cubic-bezier(0.19, 1, 0.22, 1) 0.2s;
+}
+.reveal[data-shown="true"] .fill-line,
+.reveal[data-shown="true"] .fill-line-y {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .fill-line,
+  .fill-line-y {
+    opacity: 1;
+    transform: none;
+  }
   .anim-rise,
   .anim-pop,
   .anim-glow,

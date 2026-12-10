@@ -10,23 +10,15 @@ const MOODS: { label: string; icon: LucideIcon; active?: boolean }[] = [
   { label: "Stres", icon: CloudDrizzle },
 ];
 
-/* The float lives on the wrapper and the tilt on the card, so the two transforms never fight.
-   Reduced motion keeps the composition static. */
-const FLOAT_CSS = `
-@keyframes asupin-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@media (prefers-reduced-motion: no-preference) {
-  .asupin-float { animation: asupin-float 7s ease-in-out infinite; animation-delay: var(--float-delay, 0s); }
-}
-`;
-
 /**
  * A composed stack of three mini UI cards (menu pick, calorie rings, mood check-in) that floats on
  * the forest panel of the auth screens. Pure UI shapes, no imagery. Fixed 500 × 380 canvas.
+ * The float (`asupin-float`, globals.css) lives on the wrapper and the tilt on the card, so the
+ * two transforms never fight.
  */
 export function AppPreview({ className = "" }: { className?: string }) {
   return (
     <div aria-hidden="true" className={`relative h-[380px] w-[500px] shrink-0 select-none ${className}`}>
-      <style>{FLOAT_CSS}</style>
 
       {/* Calorie rings (back, top right) */}
       <div className="asupin-float absolute right-0 top-0" style={{ "--float-delay": "-2.4s" } as CSSProperties}>

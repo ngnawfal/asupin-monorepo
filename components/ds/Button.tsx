@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "brand" | "lime" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "brand" | "lime" | "secondary" | "ghost" | "glass" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const FOCUS =
@@ -14,6 +14,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   lime: "bg-lime text-forest hover:brightness-95",
   secondary: "bg-surface text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50",
   ghost: "text-ink-700 hover:bg-ink-100/70",
+  // secondary action on forest surfaces
+  glass: "bg-white/10 text-white ring-1 ring-white/25 backdrop-blur hover:bg-white/15",
   danger: "bg-coral text-white hover:brightness-95",
 };
 
