@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -24,6 +24,14 @@ import type { AiFoodChoice, AiFoodScanResponse } from "@/lib/types";
 const NUM_INPUT =
   "num h-10 rounded-full bg-white px-3.5 text-[13px] font-medium text-ink-950 ring-1 ring-ink-200 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand";
 
+/** Real upload progress is not available from fetch, so the stages follow typical timings (3-6 s in all). */
+const SCAN_STAGES = [
+  { from: 0, label: "Mengunggah foto" },
+  { from: 1.5, label: "Menghapus metadata dan menyiapkan gambar" },
+  { from: 3, label: "Mengenali makanan di foto" },
+  { from: 7, label: "Menghitung gizi dan mengecek Medical Guard" },
+];
+
 export default function ScanMakananPage() {
   const { toast } = useApp();
 
@@ -35,11 +43,35 @@ export default function ScanMakananPage() {
   const [scanLoading, setScanLoading] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [confirmingScan, setConfirmingScan] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  const previewUrl = useMemo(() => (scanFile ? URL.createObjectURL(scanFile) : null), [scanFile]);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  useEffect(() => {
+    if (!scanLoading) return;
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed((Date.now() - started) / 1000), 200);
+    return () => clearInterval(timer);
+  }, [scanLoading]);
+
+  // Below xl the result sits under the upload card: bring progress and result into view.
+  useEffect(() => {
+    if ((scanLoading || scanResult || scanError) && !window.matchMedia("(min-width: 1280px)").matches) {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [scanLoading, scanResult, scanError]);
 
   async function handleUploadScan(e: React.FormEvent) {
     e.preventDefault();
     if (!scanFile) return;
     setScanLoading(true);
+    setElapsed(0);
     setScanError(null);
     setScanResult(null);
     setRemovedScanIds([]);
@@ -173,11 +205,20 @@ export default function ScanMakananPage() {
             />
 
             <label className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-200 bg-ink-50 px-6 py-10 text-center transition-colors hover:border-brand hover:bg-mint-soft focus-within:border-brand focus-within:bg-mint-soft">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand shadow-card transition-transform group-hover:-translate-y-0.5 motion-reduce:group-hover:translate-y-0">
-                <Upload className="h-6 w-6" aria-hidden="true" />
-              </span>
+              {previewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt="Pratinjau foto yang dipilih"
+                  className="h-48 w-full max-w-sm rounded-2xl object-cover shadow-card"
+                />
+              ) : (
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand shadow-card transition-transform group-hover:-translate-y-0.5 motion-reduce:group-hover:translate-y-0">
+                  <Upload className="h-6 w-6" aria-hidden="true" />
+                </span>
+              )}
               <span className="mt-3 break-all text-sm font-semibold text-ink-950">
-                {scanFile ? scanFile.name : "Pilih foto makanan dari galeri"}
+                {scanFile ? `${scanFile.name} · ketuk untuk ganti` : "Pilih foto makanan dari galeri"}
               </span>
               <span className="mt-1 text-[12px] text-ink-500">
                 Maksimal 5 MB · Format JPG, PNG, atau WebP
@@ -203,7 +244,49 @@ export default function ScanMakananPage() {
           </form>
         </Card>
 
-        <div className="space-y-5">
+        <div ref={resultRef} className="scroll-mt-24 space-y-5">
+          {scanLoading && (
+            <Card className="anim-rise" role="status" aria-live="polite">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+                  <Loader2 className="h-[18px] w-[18px] animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink-950">
+                    {[...SCAN_STAGES].reverse().find((st) => elapsed >= st.from)?.label}
+                  </p>
+                  <p className="num text-[12px] text-ink-500">
+                    {Math.floor(elapsed)} detik · biasanya 3 sampai 8 detik
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+                <div className="bar-indeterminate h-full w-2/5 rounded-full bg-brand" />
+              </div>
+              <ol className="mt-4 space-y-1.5">
+                {SCAN_STAGES.map((st) => {
+                  const done = elapsed >= st.from;
+                  return (
+                    <li
+                      key={st.label}
+                      className={`flex items-center gap-2 text-[13px] ${done ? "text-ink-800" : "text-ink-400"}`}
+                    >
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                          done ? "bg-brand text-white" : "bg-ink-100"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {done && <Check className="h-3 w-3" strokeWidth={3} />}
+                      </span>
+                      {st.label}
+                    </li>
+                  );
+                })}
+              </ol>
+            </Card>
+          )}
+
           {scanError && (
             <div className="flex items-start gap-2.5 rounded-3xl bg-coral-soft px-5 py-4 text-sm leading-relaxed text-ink-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />

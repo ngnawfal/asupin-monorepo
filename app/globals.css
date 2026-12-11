@@ -157,6 +157,20 @@ body {
   }
 }
 
+/* Indeterminate progress: a bar sliding across the track (no real percentage is available). */
+@keyframes asupin-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+.bar-indeterminate {
+  animation: asupin-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @keyframes asupin-glow {
   0%,
   100% {
@@ -257,6 +271,10 @@ body {
   .anim-glow,
   .skeleton {
     animation: none;
+  }
+  .bar-indeterminate {
+    animation: none;
+    transform: translateX(80%);
   }
   .press:active {
     transform: none;
