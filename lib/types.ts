@@ -51,10 +51,14 @@ export interface NutritionTargets {
   target_macros: TargetMacros;
 }
 
+export type UserRole = "user" | "admin";
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  /** Present on sessions issued after the admin release. */
+  role?: UserRole;
 }
 
 export interface AuthResponse {
@@ -119,6 +123,7 @@ export interface ProfileBody {
 export interface UserProfile {
   name: string;
   email: string;
+  role?: UserRole;
   body: ProfileBody;
   goal: Goal;
   daily_budget_idr: number;
@@ -126,6 +131,8 @@ export interface UserProfile {
   consent_training: boolean;
   medical_conditions: string[];
   allergies: string[];
+  /** Foods the user avoids (typed freely); menus naming them are hidden. */
+  avoid_foods?: string[];
   nutrition_targets: NutritionTargets;
   medical_guard_rules: string[];
   notice?: string | null;
@@ -134,6 +141,7 @@ export interface UserProfile {
 export interface MedicalUpdateResponse {
   medical_conditions: string[];
   allergies: string[];
+  avoid_foods?: string[];
   medical_guard_rules: string[];
 }
 
@@ -711,4 +719,276 @@ export interface GrabShortcut {
 export interface GrabShortcutsData {
   items: GrabShortcut[];
   attribution: string;
+}
+
+// ---- Admin panel (contract: asupin-admin-contract v1) -----------------------------------------
+
+export interface AdminPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+export type AdminPageQuery = { page?: number; per_page?: number };
+
+export interface AdminDeleted {
+  deleted: boolean;
+}
+
+export interface AdminBulkDeleted {
+  deleted: number;
+}
+
+export interface AdminDailyPoint {
+  date: string;
+  signups: number;
+  active_users: number;
+  food_logs: number;
+}
+
+export interface AdminOverview {
+  users: {
+    total: number;
+    registered: number;
+    guests: number;
+    admins: number;
+    new_7d: number;
+    active_7d: number;
+  };
+  activity: {
+    food_logs_today: number;
+    food_logs_7d: number;
+    mood_checkins_7d: number;
+    chat_messages_7d: number;
+    recommendations_7d: number;
+    scans_7d: number;
+    push_subscriptions: number;
+  };
+  data: {
+    vendors: number;
+    vendors_verified: number;
+    menus: number;
+    menus_estimate: number;
+    tips: number;
+    guard_rules: number;
+    areas_synced: number;
+  };
+  vendor_sources: { source: string | null; vendors: number }[];
+  /** Last 14 Asia/Jakarta days, oldest first. */
+  daily: AdminDailyPoint[];
+}
+
+export type AdminUserKind = "all" | "registered" | "guest" | "admin";
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  is_guest: boolean;
+  created_at: string;
+  last_active_at: string | null;
+  food_logs: number;
+  has_profile: boolean;
+  conditions: string[];
+  allergies: string[];
+}
+
+export type AdminUsersQuery = AdminPageQuery & { q?: string; kind?: AdminUserKind };
+
+export interface AdminVendor {
+  id: string;
+  name: string;
+  category: string | null;
+  type: string;
+  source: string | null;
+  verified: boolean;
+  address: string | null;
+  rating: number | null;
+  reviews_count: number | null;
+  price_range: string | null;
+  lat: number;
+  lng: number;
+  menus: number;
+  created_at: string;
+}
+
+export interface AdminMenuItem {
+  id: string;
+  name: string;
+  price_idr: number;
+  calories: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  is_available: boolean;
+  is_estimate: boolean;
+  updated_at: string;
+}
+
+export interface AdminVendorDetail extends AdminVendor {
+  description: string | null;
+  maps_url: string | null;
+  open_hours: unknown;
+  menu_items: AdminMenuItem[];
+}
+
+export type AdminVendorsQuery = AdminPageQuery & {
+  q?: string;
+  source?: string;
+  verified?: boolean;
+};
+
+/** Empty string clears an optional field. */
+export interface AdminVendorPatch {
+  name?: string;
+  category?: string;
+  address?: string;
+  price_range?: string;
+  description?: string;
+  verified?: boolean;
+}
+
+export interface AdminMenuPatch {
+  name?: string;
+  price_idr?: number;
+  is_available?: boolean;
+}
+
+export interface AdminTip {
+  id: string;
+  category: string;
+  title: string;
+  body_md: string;
+  read_seconds: number;
+  relevant_conditions: string[];
+  relevant_goals: Goal[];
+  published_at: string;
+  bookmarks: number;
+}
+
+export type AdminTipsQuery = AdminPageQuery & { q?: string };
+
+export interface AdminTipInput {
+  category: string;
+  title: string;
+  body_md: string;
+  read_seconds?: number;
+  relevant_conditions?: string[];
+  relevant_goals?: Goal[];
+}
+
+export type GuardAction = "exclude" | "penalize" | "warn";
+
+export interface AdminGuardRule {
+  id: number;
+  condition_code: string | null;
+  condition_label: string | null;
+  allergen_code: string | null;
+  allergen_label: string | null;
+  tag_code: string;
+  action: GuardAction;
+  penalty: number;
+  rule_key: string;
+  message: string;
+}
+
+export interface AdminGuardRulePatch {
+  action?: GuardAction;
+  penalty?: number;
+  message?: string;
+}
+
+export type PushAudience = "all" | "registered";
+
+export interface AdminBroadcastInput {
+  title: string;
+  body: string;
+  url?: string;
+  audience: PushAudience;
+}
+
+export interface AdminBroadcastResult {
+  subscribers: number;
+  sent: number;
+}
+
+export interface AdminAuditEntry {
+  id: number;
+  admin_email: string | null;
+  action: string;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export type DeployTarget = "fe" | "be";
+export type DeployJobTarget = DeployTarget | "both";
+export type DeployJobAction = "deploy" | "rollback" | "branches";
+export type DeployJobState = "queued" | "running" | "success" | "failed";
+export type DeployStepState = "pending" | "running" | "done" | "failed" | "skipped";
+
+export interface DeployCurrent {
+  branch: string;
+  commit: string;
+  deployed_at: string;
+  previous_commit: string | null;
+}
+
+export interface DeployBranch {
+  name: string;
+  commit: string;
+}
+
+export interface DeployJob {
+  id: string;
+  action: DeployJobAction;
+  target: DeployJobTarget;
+  fe_branch: string | null;
+  be_branch: string | null;
+  requested_by: string;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  state: DeployJobState;
+  steps: { name: string; state: DeployStepState }[];
+  message: string | null;
+}
+
+export interface AdminSystem {
+  api: {
+    version: string;
+    commit: string | null;
+    started_at: string;
+    uptime_s: number;
+  };
+  features: Record<string, boolean>;
+  deploy: {
+    enabled: boolean;
+    repos: Record<DeployTarget, string>;
+    current: Record<DeployTarget, DeployCurrent | null>;
+    branches: {
+      fe: DeployBranch[];
+      be: DeployBranch[];
+      fe_error: string | null;
+      be_error: string | null;
+      refreshed_at: string | null;
+    };
+    services: { name: string; active: boolean }[];
+    job: DeployJob | null;
+    history: DeployJob[];
+  };
+}
+
+export interface AdminDeployInput {
+  target: DeployJobTarget;
+  fe_branch?: string;
+  be_branch?: string;
+}
+
+export interface DeployJobLog {
+  id: string;
+  state: DeployJobState;
+  lines: string[];
 }

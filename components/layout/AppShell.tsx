@@ -13,6 +13,7 @@ import {
   Compass,
   Ellipsis,
   HelpCircle,
+  LayoutDashboard,
   Home,
   LogOut,
   MapPin,
@@ -298,6 +299,7 @@ export function AppShell({
   const initial = displayName.charAt(0).toUpperCase();
   const budgetLine = profile ? `${formatRupiah(profile.daily_budget_idr)}/hari` : displayEmail(user?.email);
   const moreActive = !MOBILE_TABS.some((tab) => isActive(pathname, tab.href));
+  const isAdmin = (profile?.role ?? user?.role) === "admin";
 
   const openGuide = () => {
     setMenuOpen(false);
@@ -394,6 +396,16 @@ export function AppShell({
                 <User aria-hidden="true" className="h-4 w-4 text-ink-500" strokeWidth={1.75} />
                 Profil &amp; Medis
               </Link>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMenuOpen(false)}
+                  className={`flex h-10 items-center gap-2.5 rounded-full px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-ink-950 ${FOCUS}`}
+                >
+                  <LayoutDashboard aria-hidden="true" className="h-4 w-4 text-ink-500" strokeWidth={1.75} />
+                  Panel admin
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={openGuide}
@@ -596,6 +608,17 @@ export function AppShell({
               <nav aria-label="Menu lengkap" className="mt-5">
                 <GroupedNav pathname={pathname} onNavigate={() => setSheetOpen(false)} roomy />
               </nav>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  onClick={() => setSheetOpen(false)}
+                  className={`press mt-5 flex h-11 items-center gap-3 rounded-full bg-ink-50 px-3.5 text-sm font-medium text-ink-950 transition-colors hover:bg-ink-100 ${FOCUS}`}
+                >
+                  <LayoutDashboard aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-brand" strokeWidth={1.75} />
+                  <span className="flex-1 truncate">Panel admin</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-400" strokeWidth={1.75} />
+                </Link>
+              )}
               <div className="mt-5 grid grid-cols-2 gap-2 border-t border-ink-100 pt-4">
                 <button
                   type="button"

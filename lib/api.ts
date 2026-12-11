@@ -1,4 +1,31 @@
 import type {
+  AdminAuditEntry,
+  AdminBroadcastInput,
+  AdminBroadcastResult,
+  AdminBulkDeleted,
+  AdminDeleted,
+  AdminDeployInput,
+  AdminGuardRule,
+  AdminGuardRulePatch,
+  AdminMenuItem,
+  AdminMenuPatch,
+  AdminOverview,
+  AdminPage,
+  AdminPageQuery,
+  AdminSystem,
+  AdminTip,
+  AdminTipInput,
+  AdminTipsQuery,
+  AdminUser,
+  AdminUsersQuery,
+  AdminVendor,
+  AdminVendorDetail,
+  AdminVendorPatch,
+  AdminVendorsQuery,
+  DeployJob,
+  DeployJobLog,
+  DeployTarget,
+  UserRole,
   AiChatHistoryResponse,
   AiChatResponse,
   AiFoodScanResponse,
@@ -315,6 +342,7 @@ export const api = {
     daily_budget_idr?: number;
     medical_conditions?: string[];
     allergies?: string[];
+    avoid_foods?: string[];
     other_conditions_note?: string;
   }) =>
     request<UserProfile>("/profile/nutri-setup", {
@@ -325,6 +353,7 @@ export const api = {
   updateMedical: (payload: {
     medical_conditions: string[];
     allergies: string[];
+    avoid_foods?: string[];
   }) =>
     request<MedicalUpdateResponse>("/profile/medical", {
       method: "PUT",
@@ -593,4 +622,74 @@ export const api = {
     request<void>("/push/subscribe", { method: "DELETE", body: { endpoint } }),
 
   pushTest: () => request<TestPushResponse>("/push/test", { method: "POST" }),
+
+  // Admin panel (every route requires role "admin"; 403 FORBIDDEN otherwise)
+  admin: {
+    overview: () => request<AdminOverview>("/admin/overview"),
+
+    users: (params: AdminUsersQuery) =>
+      request<AdminPage<AdminUser>>("/admin/users", { query: params }),
+    setUserRole: (id: string, role: UserRole) =>
+      request<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: { role },
+      }),
+    deleteUser: (id: string) =>
+      request<AdminDeleted>(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    vendors: (params: AdminVendorsQuery) =>
+      request<AdminPage<AdminVendor>>("/admin/vendors", { query: params }),
+    vendor: (id: string) =>
+      request<AdminVendorDetail>(`/admin/vendors/${encodeURIComponent(id)}`),
+    updateVendor: (id: string, patch: AdminVendorPatch) =>
+      request<AdminVendor>(`/admin/vendors/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: patch,
+      }),
+    deleteVendor: (id: string) =>
+      request<AdminDeleted>(`/admin/vendors/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    bulkDeleteVendors: (ids: string[]) =>
+      request<AdminBulkDeleted>("/admin/vendors/bulk-delete", {
+        method: "POST",
+        body: { ids },
+      }),
+    updateMenu: (id: string, patch: AdminMenuPatch) =>
+      request<AdminMenuItem>(`/admin/menus/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: patch,
+      }),
+    deleteMenu: (id: string) =>
+      request<AdminDeleted>(`/admin/menus/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    tips: (params: AdminTipsQuery) =>
+      request<AdminPage<AdminTip>>("/admin/tips", { query: params }),
+    createTip: (input: AdminTipInput) =>
+      request<AdminTip>("/admin/tips", { method: "POST", body: input }),
+    updateTip: (id: string, input: Partial<AdminTipInput>) =>
+      request<AdminTip>(`/admin/tips/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: input,
+      }),
+    deleteTip: (id: string) =>
+      request<AdminDeleted>(`/admin/tips/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    guardRules: () => request<AdminGuardRule[]>("/admin/guard-rules"),
+    updateGuardRule: (id: number, patch: AdminGuardRulePatch) =>
+      request<AdminGuardRule>(`/admin/guard-rules/${id}`, { method: "PATCH", body: patch }),
+
+    broadcast: (input: AdminBroadcastInput) =>
+      request<AdminBroadcastResult>("/admin/push/broadcast", { method: "POST", body: input }),
+
+    audit: (params: AdminPageQuery) =>
+      request<AdminPage<AdminAuditEntry>>("/admin/audit", { query: params }),
+
+    system: () => request<AdminSystem>("/admin/system"),
+    deploy: (input: AdminDeployInput) =>
+      request<DeployJob>("/admin/deploy", { method: "POST", body: input }),
+    rollback: (target: DeployTarget) =>
+      request<DeployJob>("/admin/deploy/rollback", { method: "POST", body: { target } }),
+    refreshBranches: () => request<DeployJob>("/admin/deploy/branches", { method: "POST" }),
+    deployLog: (jobId: string) =>
+      request<DeployJobLog>(`/admin/deploy/jobs/${encodeURIComponent(jobId)}/log`),
+  },
 };

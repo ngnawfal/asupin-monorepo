@@ -112,7 +112,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       return p;
     } catch (err) {
-      if (err instanceof ApiError && err.code === "PROFILE_REQUIRED") {
+      // The admin panel works without a nutrition profile.
+      if (
+        err instanceof ApiError &&
+        err.code === "PROFILE_REQUIRED" &&
+        !window.location.pathname.startsWith("/admin")
+      ) {
         router.push("/onboarding");
       }
       return null;
