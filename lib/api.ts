@@ -28,6 +28,7 @@ import type {
   UserRole,
   AiChatHistoryResponse,
   AiChatResponse,
+  AiFoodChoice,
   AiFoodScanResponse,
   AiFoodTextResponse,
   AiUserMemoryResponse,
@@ -516,6 +517,9 @@ export const api = {
     request<void>("/ai/chat/memory", {
       method: "DELETE",
     }),
+
+  searchFoods: (q: string, limit = 8) =>
+    request<{ items: AiFoodChoice[] }>(`/foods/search?q=${encodeURIComponent(q)}&limit=${limit}`),
 
   aiFoodScan: (file: File) => {
     const formData = new FormData();

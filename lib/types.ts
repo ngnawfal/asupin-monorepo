@@ -465,6 +465,18 @@ export interface AiUserMemoryResponse {
   updated_at: string | null;
 }
 
+/** A food to pick instead of a detection, or a search hit: nutrition per 100 g + Medical Guard verdict. */
+export interface AiFoodChoice {
+  item_id: string;
+  name: string;
+  /** Model confidence for scan alternatives; absent for search results. */
+  confidence?: number | null;
+  default_portion_g: number;
+  per_100g: Nutrition;
+  medical_safe: boolean | null;
+  medical_warnings: MedicalWarning[];
+}
+
 export interface AiFoodScanItem {
   item_id: string;
   name: string;
@@ -477,6 +489,8 @@ export interface AiFoodScanItem {
   nutrition: Nutrition;
   medical_safe: boolean | null;
   medical_warnings: MedicalWarning[];
+  /** Other foods the model considered, best first. */
+  alternatives?: AiFoodChoice[];
 }
 
 export interface AiFoodScanResponse {

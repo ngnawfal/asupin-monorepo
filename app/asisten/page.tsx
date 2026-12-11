@@ -35,6 +35,7 @@ import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { BreathingModal } from "@/components/ui/BreathingExercise";
 import { CrisisCard } from "@/components/ui/CrisisCard";
+import { ScanCorrection } from "@/components/ui/ScanCorrection";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDistance,
@@ -44,6 +45,7 @@ import {
 } from "@/lib/format";
 import type {
   AiChatResponse,
+  AiFoodChoice,
   AiFoodScanResponse,
   AiFoodTextResponse,
   AiUserMemoryResponse,
@@ -462,6 +464,56 @@ function AsistenContent() {
     } finally {
       setScanLoading(false);
     }
+  }
+
+  /** Replaces a detection with the food the user picked, keeping the grams they have set. */
+  function swapScanItem(oldId: string, choice: AiFoodChoice) {
+    if (!scanResult) return;
+    const grams = scanGrams[oldId] ?? scanResult.items.find((i) => i.item_id === oldId)?.estimated_grams ?? choice.default_portion_g;
+    const k = grams / 100;
+    const items = scanResult.items.map((it) => {
+      if (it.item_id !== oldId) return it;
+      const per100 = it.estimated_grams > 0 ? 100 / it.estimated_grams : 0;
+      const previous: AiFoodChoice = {
+        item_id: it.item_id,
+        name: it.name,
+        confidence: it.confidence,
+        default_portion_g: it.estimated_grams,
+        per_100g: {
+          calories: Math.round(it.nutrition.calories * per100),
+          protein_g: it.nutrition.protein_g * per100,
+          carbs_g: it.nutrition.carbs_g * per100,
+          fat_g: it.nutrition.fat_g * per100,
+        },
+        medical_safe: it.medical_safe,
+        medical_warnings: it.medical_warnings,
+      };
+      return {
+        ...it,
+        item_id: choice.item_id,
+        name: choice.name,
+        label: "",
+        confidence: 1,
+        low_confidence: false,
+        estimated_grams: grams,
+        nutrition: {
+          calories: Math.round(choice.per_100g.calories * k),
+          protein_g: choice.per_100g.protein_g * k,
+          carbs_g: choice.per_100g.carbs_g * k,
+          fat_g: choice.per_100g.fat_g * k,
+        },
+        medical_safe: choice.medical_safe,
+        medical_warnings: choice.medical_warnings,
+        alternatives: [previous, ...(it.alternatives ?? []).filter((a) => a.item_id !== choice.item_id)].slice(0, 5),
+      };
+    });
+    setScanResult({ ...scanResult, items });
+    setScanGrams((prev) => {
+      const next = { ...prev, [choice.item_id]: grams };
+      delete next[oldId];
+      return next;
+    });
+    setRemovedScanIds((prev) => prev.map((id) => (id === oldId ? choice.item_id : id)));
   }
 
   async function handleConfirmScan() {
@@ -1252,15 +1304,13 @@ function AsistenContent() {
                             const grams = scanGrams[it.item_id] ?? it.estimated_grams;
                             const scale = it.estimated_grams > 0 ? grams / it.estimated_grams : 1;
                             return (
-                              <li
-                                key={it.item_id}
-                                className="flex flex-col gap-3 rounded-2xl bg-ink-50 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                              >
+                              <li key={it.item_id} className="rounded-2xl bg-ink-50 p-3.5">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="min-w-0">
                                   <p className="text-sm font-semibold text-ink-950">
                                     {it.name}{" "}
                                     <span className="num text-[12px] font-normal text-ink-500">
-                                      (porsi {it.portion} · yakin {Math.round(it.confidence * 100)}%)
+                                      {it.label ? `(porsi ${it.portion} · yakin ${Math.round(it.confidence * 100)}%)` : "(pilihanmu)"}
                                     </span>
                                   </p>
                                   <p className="num mt-0.5 text-[12px] text-ink-600">
@@ -1293,6 +1343,19 @@ function AsistenContent() {
                                   >
                                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                                   </IconButton>
+                                </div>
+                                </div>
+                                {it.medical_warnings.length > 0 && (
+                                  <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-relaxed text-[color-mix(in_oklab,var(--coral),black_38%)]">
+                                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    {it.medical_warnings[0].message}
+                                  </p>
+                                )}
+                                <div className="mt-2">
+                                  <ScanCorrection
+                                    alternatives={it.alternatives ?? []}
+                                    onPick={(choice) => swapScanItem(it.item_id, choice)}
+                                  />
                                 </div>
                               </li>
                             );
