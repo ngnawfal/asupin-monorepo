@@ -52,7 +52,7 @@ const TARGET_INFO: Record<DeployTarget, { title: string; icon: typeof Monitor; n
   be: {
     title: "Backend",
     icon: Server,
-    note: "Kode diambil lalu di-build di server (pertama kali 5–10 menit, berikutnya 1–3 menit). Server API dimulai ulang beberapa detik dan database diperbarui otomatis. Jika gagal, versi lama dipulihkan.",
+    note: "Kode diambil lalu di-build di server (pertama kali sekitar 11 menit, berikutnya beberapa menit). Server API dimulai ulang beberapa detik dan database diperbarui otomatis. Jika gagal, versi lama dipulihkan.",
   },
 };
 

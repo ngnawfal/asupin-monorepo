@@ -38,7 +38,9 @@ export function JobStatePill({ state }: { state: DeployJobState }) {
   const s = JOB_STATE[state];
   return (
     <Pill tone={s.tone} className="gap-1.5">
-      {state === "running" && <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+      {state === "running" && (
+        <Loader2 className="mr-1.5 inline-block h-3 w-3 animate-spin align-[-2px] motion-reduce:animate-none" aria-hidden="true" />
+      )}
       {s.label}
     </Pill>
   );

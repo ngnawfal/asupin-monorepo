@@ -58,7 +58,7 @@ function Frame({ sidebar, children }: { sidebar?: ReactNode; children: ReactNode
   return (
     <div className="flex min-h-dvh min-w-0 bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80">
       {sidebar}
-      <div className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">{children}</div>
+      <div className="relative flex min-w-0 flex-1 flex-col lg:overflow-y-auto">{children}</div>
     </div>
   );
 }
