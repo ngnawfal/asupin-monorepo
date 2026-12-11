@@ -326,6 +326,161 @@ body {
   );
 }
 
+/* ---- Mascot ("Mangkok Asupin") animations ----------------------------------------------- */
+
+@keyframes bowl-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(1deg);
+  }
+}
+
+@keyframes bowl-think-sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  25% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(4deg);
+  }
+  75% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+}
+
+@keyframes bowl-arm-think {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes bowl-arm-search {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate(2px, -3px) rotate(-12deg);
+  }
+  66% {
+    transform: translate(-1px, -1px) rotate(8deg);
+  }
+}
+
+@keyframes bowl-foot-tap-l {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-8deg);
+  }
+}
+
+@keyframes bowl-foot-tap-r {
+  0%,
+  100% {
+    transform: translateY(-3px) rotate(8deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes bowl-eye-search {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.5px) translateY(-0.5px);
+  }
+  75% {
+    transform: translateX(1.5px) translateY(-0.5px);
+  }
+}
+
+@keyframes bowl-thought-float {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.1);
+  }
+}
+
+@keyframes bowl-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scaleY(0.8);
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mascot-idle-body {
+    animation: bowl-bob 3.2s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+  .mascot-think-body {
+    animation: bowl-think-sway 1.6s ease-in-out infinite;
+    transform-origin: center 70%;
+  }
+  .mascot-arm-think {
+    animation: bowl-arm-think 1.2s ease-in-out infinite;
+    transform-origin: 22px 54px;
+  }
+  .mascot-arm-search {
+    animation: bowl-arm-search 1.4s ease-in-out infinite;
+    transform-origin: 76px 54px;
+  }
+  .mascot-foot-l {
+    animation: bowl-foot-tap-l 0.7s ease-in-out infinite;
+    transform-origin: 38px 79px;
+  }
+  .mascot-foot-r {
+    animation: bowl-foot-tap-r 0.7s ease-in-out infinite;
+    transform-origin: 62px 79px;
+  }
+  .mascot-eyes-search {
+    animation: bowl-eye-search 1.6s ease-in-out infinite;
+  }
+  .mascot-thought-1 {
+    animation: bowl-thought-float 1.2s ease-in-out infinite;
+  }
+  .mascot-thought-2 {
+    animation: bowl-thought-float 1.2s ease-in-out 0.25s infinite;
+  }
+  .mascot-thought-3 {
+    animation: bowl-thought-float 1.2s ease-in-out 0.5s infinite;
+  }
+  .mascot-steam-1 {
+    animation: bowl-steam 2.2s ease-out infinite;
+  }
+  .mascot-steam-2 {
+    animation: bowl-steam 2.2s ease-out 0.9s infinite;
+  }
+}
+
 /* Inner highlight that makes white cards read as raised glass on the canvas. */
 .card-raise {
   box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.9);
