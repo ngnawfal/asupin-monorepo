@@ -180,7 +180,7 @@ const STEPS = [
 const FACTS = [
   { value: 300, suffix: "+", label: "tempat makan di Semarang", source: "Google Maps, OpenStreetMap, katalog" },
   { value: 1140, suffix: "+", label: "data pangan lokal", source: "Tabel Komposisi Pangan Indonesia (TKPI)" },
-  { value: 9, suffix: "", label: "kondisi dan alergi dijaga", source: "13 aturan Medical Guard" },
+  { value: 14, suffix: "", label: "kondisi dan alergi dijaga", source: "23 aturan Medical Guard" },
   { value: 23, suffix: "", label: "resep hemat anak kos", source: "untuk Mode Tanggal Tua" },
 ];
 
@@ -232,6 +232,10 @@ const FAQ = [
   {
     q: "Di mana saja Asupin bisa dipakai?",
     a: "Saat ini di Semarang, terutama sekitar Tembalang dan pusat kota. Warung di area baru dilengkapi otomatis dari peta saat kamu mencari.",
+  },
+  {
+    q: "Penyakitku tidak ada di daftar?",
+    a: "Tulis di kolom Kondisi lain agar Asisten AI memahaminya, dan isi Makanan yang kamu hindari (misalnya udang atau santan). Menu yang nama atau bahannya memuat kata itu tidak akan direkomendasikan.",
   },
   {
     q: "Seberapa akurat data gizinya?",
