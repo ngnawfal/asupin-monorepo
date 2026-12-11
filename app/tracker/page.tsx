@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  Bot,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -12,9 +11,11 @@ import {
   Drumstick,
   Edit3,
   Flame,
+  Info,
   Loader2,
   Moon,
   Plus,
+  Sparkles,
   Sun,
   Sunrise,
   Trash2,
@@ -26,7 +27,6 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import {
   Button,
-  ButtonLink,
   Card,
   CardHeader,
   IconButton,
@@ -36,6 +36,11 @@ import {
   StatCard,
   TONE,
 } from "@/components/ds";
+import {
+  MedicalDisclaimer,
+  MedicalSafeBadge,
+  MedicalWarningsList,
+} from "@/components/ui/MedicalBadge";
 import { useApp } from "@/components/providers/AppProvider";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -44,7 +49,7 @@ import {
   formatTimeID,
   getTodayISO,
 } from "@/lib/format";
-import type { TrackerLog, TrackerLogsResponse } from "@/lib/types";
+import type { AiFoodTextResponse, TrackerLog, TrackerLogsResponse } from "@/lib/types";
 
 const SOURCE_LABELS: Record<string, string> = {
   menu: "Menu warung",
@@ -258,6 +263,15 @@ export default function TrackerPage() {
   const [newFat, setNewFat] = useState("12");
   const [savingAdd, setSavingAdd] = useState(false);
 
+  // Auto-log (food-text AI) modal
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [foodText, setFoodText] = useState("");
+  const [textResult, setTextResult] = useState<AiFoodTextResponse | null>(null);
+  const [textPrice, setTextPrice] = useState("15000");
+  const [textLoading, setTextLoading] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
+  const [savingTextLog, setSavingTextLog] = useState(false);
+
   // Edit modal
   const [editLog, setEditLog] = useState<TrackerLog | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -321,6 +335,55 @@ export default function TrackerPage() {
       );
     } finally {
       setSavingAdd(false);
+    }
+  }
+
+  async function handleAnalyzeText(e: React.FormEvent) {
+    e.preventDefault();
+    if (!foodText.trim()) return;
+    setTextLoading(true);
+    setTextError(null);
+    setTextResult(null);
+    try {
+      const res = await api.aiFoodText(foodText.trim());
+      setTextResult(res);
+    } catch (err) {
+      setTextError(
+        err instanceof ApiError
+          ? err.status === 503
+            ? "Fitur urai teks AI belum aktif di server (503). Gunakan Catat manual."
+            : err.message
+          : "Gagal menganalisis teks makanan."
+      );
+    } finally {
+      setTextLoading(false);
+    }
+  }
+
+  async function handleConfirmFoodText() {
+    if (!textResult) return;
+    setSavingTextLog(true);
+    try {
+      const title = textResult.items.map((i) => i.name).join(" + ") || foodText;
+      await api.logMeal({
+        source: "manual",
+        title: title.slice(0, 120),
+        price_idr: Number(textPrice) || 0,
+        nutrition: textResult.total_nutrition,
+      });
+      toast("Catatan otomatis berhasil disimpan!", "success");
+      setAutoOpen(false);
+      setTextResult(null);
+      setFoodText("");
+      setTextError(null);
+      fetchLogs();
+    } catch (err) {
+      toast(
+        err instanceof ApiError ? err.message : "Gagal menyimpan catatan.",
+        "error"
+      );
+    } finally {
+      setSavingTextLog(false);
     }
   }
 
@@ -498,10 +561,10 @@ export default function TrackerPage() {
       subtitle="Catat apa yang kamu makan hari ini."
       action={
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href="/asisten?tab=text" variant="secondary">
-            <Bot className="h-4 w-4 text-brand" aria-hidden="true" />
-            Catat lewat teks
-          </ButtonLink>
+          <Button variant="secondary" onClick={() => setAutoOpen(true)}>
+            <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
+            Catat otomatis
+          </Button>
           <Button variant="primary" onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Catat manual
@@ -944,6 +1007,132 @@ export default function TrackerPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* Auto-log (Food Text AI) Modal */}
+      {autoOpen && (
+        <Modal
+          id="auto-log-title"
+          title="Catat otomatis dari teks"
+          description="Tulis makanan yang baru kamu makan, lalu Asupin menghitung gizinya otomatis."
+          onClose={() => setAutoOpen(false)}
+        >
+          <div className="space-y-4 p-6">
+            <form onSubmit={handleAnalyzeText} className="space-y-3">
+              <div>
+                <label htmlFor="tracker-food-text" className={LABEL}>
+                  Makanan yang kamu makan
+                </label>
+                <textarea
+                  id="tracker-food-text"
+                  rows={3}
+                  required
+                  value={foodText}
+                  onChange={(e) => setFoodText(e.target.value)}
+                  placeholder='Contoh: "1 piring nasi goreng pakai telur ceplok, sambal, dan es teh manis"'
+                  className="w-full resize-none rounded-2xl bg-ink-50 px-4 py-3 text-sm leading-relaxed text-ink-950 ring-1 ring-inset ring-ink-100 placeholder:text-ink-500 transition focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={textLoading || !foodText.trim()} className="w-full sm:w-auto">
+                  {textLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Urai Gizi &amp; Cek Medis
+                </Button>
+              </div>
+            </form>
+
+            {textError && (
+              <div className="flex items-start gap-2 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+                <span>{textError}</span>
+              </div>
+            )}
+
+            {textResult && (
+              <div className="space-y-3 border-t border-ink-100 pt-4">
+                <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-950 ring-1 ring-amber-200/80">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                  {textResult.notice}
+                </p>
+
+                <ul className="space-y-2">
+                  {textResult.items.map((it, idx) => (
+                    <li key={idx} className="space-y-1.5 rounded-2xl bg-ink-50 p-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-ink-950">
+                            {it.name}{" "}
+                            <span className="num font-normal text-ink-500">({it.grams} g)</span>
+                          </p>
+                          <p className="num text-[12px] text-ink-600">
+                            {Math.round(it.nutrition.calories)} kkal · P{" "}
+                            {it.nutrition.protein_g.toFixed(1)}g · K{" "}
+                            {it.nutrition.carbs_g.toFixed(1)}g · L{" "}
+                            {it.nutrition.fat_g.toFixed(1)}g
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span
+                            className={`inline-flex h-6 items-center rounded-full px-2 text-[11px] font-medium ${
+                              it.source === "database"
+                                ? "bg-brand-soft text-brand-deep"
+                                : "bg-lime-soft text-ink-800 ring-1 ring-lime-deep/40"
+                            }`}
+                          >
+                            {it.source === "database" ? "TKPI" : "Estimasi"}
+                          </span>
+                          <MedicalSafeBadge safe={it.medical_safe} compact />
+                        </div>
+                      </div>
+                      <MedicalWarningsList warnings={it.medical_warnings} />
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="tint-mint rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[12px] font-medium text-ink-600">Total estimasi</span>
+                    <span className="num text-base font-semibold text-ink-950">
+                      {Math.round(textResult.total_nutrition.calories)} kkal · P{" "}
+                      {textResult.total_nutrition.protein_g.toFixed(1)}g
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <label className="flex items-center gap-2 text-[12px] font-medium text-ink-600">
+                      Harga Rp
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={textPrice}
+                        onChange={(e) => setTextPrice(e.target.value)}
+                        className="num h-10 w-28 rounded-full bg-white px-3 text-[13px] font-medium text-ink-950 ring-1 ring-ink-200 focus:outline-none focus:ring-2 focus:ring-brand"
+                      />
+                    </label>
+                    <Button
+                      disabled={savingTextLog}
+                      onClick={handleConfirmFoodText}
+                      className="sm:ml-auto"
+                    >
+                      {savingTextLog ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      Konfirmasi &amp; Catat
+                    </Button>
+                  </div>
+                </div>
+
+                <MedicalDisclaimer text={textResult.disclaimer} />
+              </div>
+            )}
+          </div>
         </Modal>
       )}
     </AppShell>
