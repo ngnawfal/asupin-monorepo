@@ -3,6 +3,7 @@
 import { AlertCircle, Loader2, Search, ShieldAlert } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { api } from "@/lib/api";
+import { foodName } from "@/lib/format";
 import type { AiFoodChoice } from "@/lib/types";
 
 const CORAL_TEXT = "text-[color-mix(in_oklab,var(--coral),black_38%)]";
@@ -16,7 +17,7 @@ function Choice({ choice, onPick }: { choice: AiFoodChoice; onPick: (c: AiFoodCh
       className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-surface px-3.5 py-1.5 text-left text-[13px] font-medium text-ink-800 ring-1 ring-ink-200 transition-colors hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
       {blocked && <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${CORAL_TEXT}`} strokeWidth={2} aria-label="Tidak cocok untukmu" />}
-      <span>{choice.name}</span>
+      <span>{foodName(choice.name)}</span>
       {typeof choice.confidence === "number" && (
         <span className="num text-[11px] font-normal text-ink-500">{Math.round(choice.confidence * 100)}%</span>
       )}

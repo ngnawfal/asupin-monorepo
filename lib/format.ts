@@ -139,3 +139,8 @@ export function displayEmail(email?: string | null): string {
   if (!email) return "";
   return isGuestEmail(email) ? "Akun tamu · dihapus otomatis dalam 24 jam" : email;
 }
+
+/** TKPI names carry an English gloss: "Wortel, segar (Carrot, fresh)" → "Wortel, segar". */
+export function foodName(name: string): string {
+  return name.replace(/\s*\([^)]*\)/g, "").trim() || name;
+}

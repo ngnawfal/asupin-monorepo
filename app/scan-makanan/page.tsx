@@ -18,6 +18,7 @@ import { useApp } from "@/components/providers/AppProvider";
 import { MedicalDisclaimer } from "@/components/ui/MedicalBadge";
 import { ScanCorrection } from "@/components/ui/ScanCorrection";
 import { api, ApiError } from "@/lib/api";
+import { foodName } from "@/lib/format";
 import type { AiFoodChoice, AiFoodScanResponse } from "@/lib/types";
 
 const NUM_INPUT =
@@ -258,7 +259,7 @@ export default function ScanMakananPage() {
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
                               <p className="text-sm font-semibold text-ink-950">
-                                {it.name}{" "}
+                                {foodName(it.name)}{" "}
                                 <span className="num text-[12px] font-normal text-ink-500">
                                   {it.label ? `(porsi ${it.portion} · yakin ${Math.round(it.confidence * 100)}%)` : "(pilihanmu)"}
                                 </span>
