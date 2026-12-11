@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ds/LogoMark";
 import { CalendarClock, Check, CircleAlert, ShieldCheck, Wind, type LucideIcon } from "lucide-react";
@@ -68,15 +69,25 @@ export function AuthLayout({
         <div
           className={
             compact
-              ? "flex flex-1 items-center justify-center px-4 py-4 sm:px-6 lg:py-4"
-              : "flex flex-1 items-center justify-center px-4 py-8 sm:px-8 lg:py-8"
+              ? "flex flex-1 flex-col items-center justify-center px-4 py-4 sm:px-6 lg:py-4"
+              : "flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:py-8"
           }
         >
+          {/* Mobile: the story panel is hidden, so keep the brand above the card. */}
+          <div className="mb-4 w-full max-w-[560px] lg:hidden">
+            <Link
+              href="/"
+              aria-label="Asupin, ke halaman utama"
+              className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <Logo />
+            </Link>
+          </div>
           <div
             className={
               compact
-                ? "anim-rise card-raise w-full max-w-full rounded-3xl bg-surface p-5 sm:p-6"
-                : "anim-rise card-raise w-full max-w-full rounded-3xl bg-surface p-6 sm:p-8"
+                ? "anim-rise card-raise w-full max-w-[560px] rounded-3xl bg-surface p-5 sm:p-6"
+                : "anim-rise card-raise w-full max-w-[560px] rounded-3xl bg-surface p-6 sm:p-8"
             }
           >
             <h1
