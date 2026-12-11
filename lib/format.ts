@@ -89,6 +89,17 @@ export const RULE_KEY_LABELS: Record<string, string> = {
   exclude_seafood: "Bebas Seafood",
   exclude_egg: "Bebas Telur",
   exclude_milk: "Bebas Susu",
+  limit_sodium_heart: "Batasi Garam (Jantung)",
+  limit_satfat_heart: "Batasi Lemak Jenuh (Jantung)",
+  limit_fried_heart: "Batasi Gorengan (Jantung)",
+  limit_sodium_kidney: "Batasi Garam (Ginjal)",
+  limit_fried_liver: "Batasi Gorengan (Hati)",
+  limit_sugar_liver: "Batasi Gula (Hati)",
+  limit_satfat_liver: "Batasi Lemak Jenuh (Hati)",
+  avoid_spicy_ibs: "Hindari Pedas (Pencernaan)",
+  limit_fried_ibs: "Batasi Gorengan (Pencernaan)",
+  limit_milk_lactose: "Batasi Susu (Laktosa)",
+  avoid_food: "Makanan yang Kamu Hindari",
   estimate_allergy_check: "Cek Alergi (Menu Estimasi)",
 };
 

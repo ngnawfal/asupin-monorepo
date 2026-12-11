@@ -24,6 +24,7 @@ import type {
   RegisterOptionsResponse,
 } from "@/lib/types";
 import { useApp } from "@/components/providers/AppProvider";
+import { FoodTagInput } from "@/components/ui/FoodTagInput";
 import { formatRupiah, getTodayISO } from "@/lib/format";
 import { buttonClass } from "@/components/ds";
 import {
@@ -69,7 +70,7 @@ const STEPS = ["Tubuh", "Aktivitas & tujuan", "Kesehatan"];
 const STEP_FIELDS = [
   ["birth_date", "gender", "height_cm", "weight_kg"],
   ["activity_level", "goal", "daily_budget_idr"],
-  ["medical_conditions", "allergies", "other_conditions_note"],
+  ["medical_conditions", "allergies", "avoid_foods", "other_conditions_note"],
 ];
 
 const STEP_TITLES = ["Tentang tubuhmu", "Aktivitas dan tujuan", "Kesehatan"];
@@ -136,6 +137,7 @@ export default function OnboardingPage() {
   const [dailyBudget, setDailyBudget] = useState("30000");
   const [medicalConditions, setMedicalConditions] = useState<string[]>([]);
   const [allergies, setAllergies] = useState<string[]>([]);
+  const [avoidFoods, setAvoidFoods] = useState<string[]>([]);
   const [otherNote, setOtherNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -215,6 +217,7 @@ export default function OnboardingPage() {
         daily_budget_idr: Number(dailyBudget) || 30000,
         medical_conditions: medicalConditions,
         allergies,
+        avoid_foods: avoidFoods,
         other_conditions_note: otherNote.trim() || undefined,
       });
       await refreshProfile();
@@ -487,7 +490,7 @@ export default function OnboardingPage() {
             <>
               <ChipGroup
                 legend="Riwayat penyakit"
-                hint="Opsional. Pilih yang pernah didiagnosis dokter."
+                hint="Opsional. Pilih yang pernah didiagnosis dokter. Tidak ada di daftar? Tulis di kolom Kondisi lain di bawah."
                 items={options.medical_conditions}
                 selected={medicalConditions}
                 onToggle={(code) => setMedicalConditions((p) => toggleItem(p, code))}
@@ -504,9 +507,25 @@ export default function OnboardingPage() {
                 error={errors.allergies}
               />
               <AuthField
+                id="ob-avoid_foods"
+                label="Makanan yang kamu hindari (opsional)"
+                error={errors.avoid_foods}
+                hint="Menu yang nama atau bahannya memuat kata ini tidak akan direkomendasikan."
+              >
+                <FoodTagInput
+                  id="ob-avoid_foods"
+                  value={avoidFoods}
+                  onChange={(next) => {
+                    setAvoidFoods(next);
+                    clearError("avoid_foods");
+                  }}
+                />
+              </AuthField>
+              <AuthField
                 id="ob-other_conditions_note"
-                label="Catatan lain (opsional)"
+                label="Kondisi lain yang tidak ada di daftar (opsional)"
                 error={errors.other_conditions_note}
+                hint="Dicatat untuk Asisten AI. Kolom ini tidak menyaring menu, jadi tulis makanan pantanganmu di kolom atas."
               >
                 <input
                   id="ob-other_conditions_note"
@@ -516,7 +535,7 @@ export default function OnboardingPage() {
                     setOtherNote(e.target.value);
                     clearError("other_conditions_note");
                   }}
-                  placeholder="Misal: sering pusing kalau telat makan"
+                  placeholder="Misal: anemia, sedang pemulihan tifus"
                   {...invalid("other_conditions_note")}
                   className={authInputClass}
                 />

@@ -23,6 +23,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
 import { PushToggle } from "@/components/ui/PushToggle";
+import { FoodTagInput } from "@/components/ui/FoodTagInput";
 import { Button, Card, CardHeader, Eyebrow, StatCard, TONE, SLOT_TONE } from "@/components/ds";
 import { api, ApiError, clearAuthSession } from "@/lib/api";
 import { GOAL_LABELS, RULE_KEY_LABELS, displayEmail } from "@/lib/format";
@@ -149,6 +150,7 @@ export default function ProfilPage() {
     useState<MedicalOptionsResponse | null>(null);
   const [medicalConditions, setMedicalConditions] = useState<string[]>([]);
   const [allergies, setAllergies] = useState<string[]>([]);
+  const [avoidFoods, setAvoidFoods] = useState<string[]>([]);
   const [savingMedical, setSavingMedical] = useState(false);
 
   // Reminders
@@ -195,6 +197,7 @@ export default function ProfilPage() {
     setConsentTraining(profile.consent_training);
     setMedicalConditions(profile.medical_conditions);
     setAllergies(profile.allergies);
+    setAvoidFoods(profile.avoid_foods ?? []);
   }, [profile]);
 
   useEffect(() => {
@@ -251,6 +254,7 @@ export default function ProfilPage() {
       await api.updateMedical({
         medical_conditions: medicalConditions,
         allergies,
+        avoid_foods: avoidFoods,
       });
       await refreshProfile();
       toast("Aturan Medical Guard diperbarui!", "success");
@@ -516,15 +520,19 @@ export default function ProfilPage() {
                     />
                   </div>
                 </Field>
-                <Field id="pf-note" label="Catatan kondisi lainnya" className="sm:col-span-2">
+                <Field id="pf-note" label="Kondisi lain yang tidak ada di daftar" className="sm:col-span-2">
                   <input
                     id="pf-note"
                     type="text"
                     value={otherNote}
                     onChange={(e) => setOtherNote(e.target.value)}
-                    placeholder="Disimpan sebagai catatan pribadi"
+                    placeholder="Misal: anemia, sedang pemulihan tifus"
+                    aria-describedby="pf-note-hint"
                     className={INPUT}
                   />
+                  <p id="pf-note-hint" className="mt-2 text-[13px] text-ink-500">
+                    Dicatat untuk Asisten AI. Untuk menyaring menu, isi Makanan yang dihindari di Medical Guard.
+                  </p>
                 </Field>
               </div>
 
@@ -617,6 +625,14 @@ export default function ProfilPage() {
                   );
                 })}
               </div>
+
+              <p className="mb-2 mt-5 text-[12px] font-medium text-ink-600">
+                <label htmlFor="pf-avoid">Makanan yang dihindari</label>
+              </p>
+              <FoodTagInput id="pf-avoid" value={avoidFoods} onChange={setAvoidFoods} describedBy="pf-avoid-hint" />
+              <p id="pf-avoid-hint" className="mt-2 text-[13px] text-ink-500">
+                Menu yang nama atau bahannya memuat kata ini tidak akan direkomendasikan.
+              </p>
 
               {profile && profile.medical_guard_rules.length > 0 && (
                 <div className="mt-5 rounded-2xl bg-ink-50 p-3.5">
