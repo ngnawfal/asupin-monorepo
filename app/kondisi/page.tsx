@@ -1,66 +1,171 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
-  Activity,
   Flame,
-  HeartPulse,
+  Hand,
+  Music,
+  Palette,
   RefreshCw,
-  ShieldAlert,
-  Smile,
+  RotateCcw,
+  RotateCw,
+  Shuffle,
   Sparkles,
-  Utensils,
   Wallet,
+  X,
+  Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, ButtonLink, Card, CardHeader } from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import {
+  DEFAULT_CUSTOMIZATION,
   Panda3DAvatar,
+  type BackdropTheme,
+  type EyewearType,
+  type HeadAccessory,
+  type OutfitType,
+  type PandaActionType,
   type PandaCondition,
+  type PandaCustomization,
 } from "@/components/ui/Panda3DAvatar";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import type { DashboardSummary } from "@/lib/types";
+
+const STORAGE_KEY = "asupin_panda_customization";
 
 const CONDITION_META: Record<
   PandaCondition,
   {
     label: string;
     badgeClass: string;
-    title: string;
-    description: string;
   }
 > = {
   happy: {
     label: "Sehat & Aman",
     badgeClass: "bg-brand-soft text-brand-deep",
-    title: "Panda lagi ceria & bertenaga!",
-    description:
-      "Asupan kalori dan sisa budget hari ini aman terkendali, tanpa keluhan medis aktif.",
   },
   broke: {
     label: "Uang Tipis",
     badgeClass: "bg-amber-100 text-amber-900",
-    title: "Dompet lagi tipis nih...",
-    description:
-      "Sisa budget makan hari ini menipis. Panda lagi ngecek dompet kosong — coba Mode Tanggal Tua!",
   },
   hungry: {
     label: "Sedang Lapar",
     badgeClass: "bg-lime-soft text-ink-900 ring-1 ring-lime-deep/40",
-    title: "Perut panda lagi keroncongan!",
-    description:
-      "Asupan kalori hari ini masih jauh dari target. Yuk cari makan terdekat yang pas sama budgetmu.",
   },
   sick: {
-    label: "Kurang Fit / Medis",
+    label: "Tidur / Sakit",
     badgeClass: "bg-coral-soft text-ink-900",
-    title: "Lagi butuh perhatian khusus",
-    description:
-      "Kamu punya catatan kondisi medis aktif. Panda lagi tiduran pakai selimut & kompres — pastikan pilih menu yang aman Medical Guard.",
   },
 };
+
+const HEAD_OPTIONS: { value: HeadAccessory; label: string }[] = [
+  { value: "auto", label: "Gender" },
+  { value: "none", label: "Polos" },
+  { value: "cap", label: "Topi" },
+  { value: "ribbon", label: "Pita" },
+  { value: "crown", label: "Mahkota" },
+  { value: "headband", label: "Bandana" },
+];
+
+const EYEWEAR_OPTIONS: { value: EyewearType; label: string }[] = [
+  { value: "none", label: "Polos" },
+  { value: "round", label: "Bulat" },
+  { value: "cool", label: "Hitam" },
+];
+
+const OUTFIT_OPTIONS: { value: OutfitType; label: string }[] = [
+  { value: "auto", label: "Gender" },
+  { value: "none", label: "Polos" },
+  { value: "bowtie", label: "Dasi" },
+  { value: "skirt", label: "Rok Mini" },
+  { value: "scarf", label: "Syal" },
+  { value: "skirt_bowtie", label: "Rok+Dasi" },
+];
+
+const BACKDROP_OPTIONS: { value: BackdropTheme; label: string }[] = [
+  { value: "mint", label: "Mint" },
+  { value: "sky", label: "Langit" },
+  { value: "sunset", label: "Senja" },
+  { value: "night", label: "Malam" },
+  { value: "clean", label: "Minimal" },
+];
+
+type CustomizerTab = "warna" | "kepala" | "outfit" | "latar";
+
+function ColorPickerRow({
+  label,
+  value,
+  onChange,
+  presets,
+  allowNone,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+  presets: string[];
+  allowNone?: boolean;
+}) {
+  const isNone = value === "none";
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-ink-700">{label}</span>
+        <span className="num text-[10px] font-medium uppercase text-ink-500">
+          {isNone ? "Tanpa" : value}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <label
+          title="Pilih warna bebas"
+          className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-2 ring-ink-200 transition-transform hover:scale-105"
+          style={{
+            backgroundColor: isNone ? "#f4f6f5" : value,
+          }}
+        >
+          <input
+            type="color"
+            value={isNone ? "#ef7656" : value}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label={label}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+          <Palette className="h-3.5 w-3.5 text-ink-900/60 mix-blend-difference invert" />
+        </label>
+
+        {presets.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            onClick={() => onChange(hex)}
+            aria-label={`Pilih warna ${hex}`}
+            className={`h-6 w-6 rounded-full transition-transform hover:scale-110 cursor-pointer ${
+              value.toLowerCase() === hex.toLowerCase()
+                ? "ring-2 ring-brand ring-offset-1"
+                : "ring-1 ring-ink-200"
+            }`}
+            style={{ backgroundColor: hex }}
+          />
+        ))}
+
+        {allowNone && (
+          <button
+            type="button"
+            onClick={() => onChange("none")}
+            className={`h-6 rounded-full px-2 text-[10px] font-semibold cursor-pointer ${
+              isNone
+                ? "bg-forest text-white"
+                : "bg-ink-100 text-ink-700 hover:bg-ink-200"
+            }`}
+          >
+            Tanpa
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function KondisiPage() {
   const { profile, isAuthenticated, authReady, getFreshLocation } = useApp();
@@ -70,6 +175,74 @@ export default function KondisiPage() {
   const [error, setError] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<"auto" | PandaCondition>("auto");
   const [pokeCount, setPokeCount] = useState(0);
+
+  const [custom, setCustom] = useState<PandaCustomization>(DEFAULT_CUSTOMIZATION);
+  const [decorOpen, setDecorOpen] = useState(false);
+  const [customTab, setCustomTab] = useState<CustomizerTab>("warna");
+
+  useEffect(() => {
+    // Open decorator automatically on desktop, keep unobstructed on mobile
+    if (window.innerWidth >= 640) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDecorOpen(true);
+    }
+  }, []);
+  const [actionTrigger, setActionTrigger] = useState<{
+    type: PandaActionType;
+    seq: number;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PandaCustomization>;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setCustom((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {
+      // ignore invalid storage
+    }
+  }, []);
+
+  const updateCustom = useCallback((patch: Partial<PandaCustomization>) => {
+    setCustom((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  function randomizeCustom() {
+    const randHex = () =>
+      `#${Math.floor(Math.random() * 0xffffff)
+        .toString(16)
+        .padStart(6, "0")}`;
+    const pick = <T,>(arr: T[]): T =>
+      arr[Math.floor(Math.random() * arr.length)];
+    updateCustom({
+      furColor: pick(["#ffffff", "#fff6e5", "#e4f7ee", "#ffeaf0", randHex()]),
+      accentColor: pick(["#16221c", "#5c3d2e", "#174a35", "#4b345d", randHex()]),
+      outfitColor: randHex(),
+      blushColor: pick(["#ef7656", "#f472b6", "#fb923c"]),
+      headAccessory: pick(HEAD_OPTIONS.filter((o) => o.value !== "auto")).value,
+      eyewear: pick(EYEWEAR_OPTIONS).value,
+      outfit: pick(OUTFIT_OPTIONS.filter((o) => o.value !== "auto")).value,
+      backdrop: pick(BACKDROP_OPTIONS).value,
+    });
+  }
+
+  function resetCustom() {
+    updateCustom(DEFAULT_CUSTOMIZATION);
+  }
+
+  function triggerAction(type: PandaActionType) {
+    setActionTrigger((prev) => ({ type, seq: (prev?.seq ?? 0) + 1 }));
+  }
 
   const fetchSummary = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -95,300 +268,388 @@ export default function KondisiPage() {
   }, [authReady, isAuthenticated, fetchSummary]);
 
   const gender = profile?.body.gender ?? "male";
-  const medicalList = profile?.medical_conditions ?? [];
 
-  const remainingBudget = summary?.budget.remaining_today_idr ?? profile?.daily_budget_idr ?? 0;
-  const dailyBudget = summary?.budget.daily_budget_idr ?? profile?.daily_budget_idr ?? 30000;
-  const isBroke = remainingBudget <= 10000 || (dailyBudget > 0 && remainingBudget < dailyBudget * 0.25);
+  const remainingBudget =
+    summary?.budget.remaining_today_idr ?? profile?.daily_budget_idr ?? 0;
+  const dailyBudget =
+    summary?.budget.daily_budget_idr ?? profile?.daily_budget_idr ?? 30000;
+  const isBroke =
+    remainingBudget <= 10000 ||
+    (dailyBudget > 0 && remainingBudget < dailyBudget * 0.25);
 
   const consumedCal = summary?.consumed.calories ?? 0;
-  const targetCal = summary?.targets.calories ?? profile?.nutrition_targets.target_kcal ?? 2000;
+  const targetCal =
+    summary?.targets.calories ?? profile?.nutrition_targets.target_kcal ?? 2000;
   const isHungry =
     summary !== null
       ? summary.consumed.entries === 0 || consumedCal < targetCal * 0.4
       : false;
 
-  const isSick = medicalList.length > 0;
-
-  // Determine live condition priority: sick -> broke -> hungry -> happy
-  const liveCondition: PandaCondition = isSick
-    ? "sick"
+  const liveCondition: PandaCondition = isHungry
+    ? "hungry"
     : isBroke
       ? "broke"
-      : isHungry
-        ? "hungry"
-        : "happy";
+      : "happy";
 
   const activeCondition: PandaCondition =
     previewMode === "auto" ? liveCondition : previewMode;
   const meta = CONDITION_META[activeCondition];
 
   return (
-    <AppShell
-      title="Kondisi Kamu"
-      subtitle="Wujud panda 3D interaktif yang mencerminkan kondisi dompet, rasa lapar, dan kesehatanmu saat ini."
-      action={
-        <Button variant="secondary" onClick={fetchSummary} disabled={loading}>
-          <RefreshCw
-            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Segarkan Kondisi
-        </Button>
-      }
-    >
-      <div className="space-y-6">
-        {error && (
-          <div className="rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-800">
-            {error}
-          </div>
-        )}
-
-        <div className="grid items-start gap-6 lg:grid-cols-12">
-          {/* Left: Interactive 3D Panda */}
-          <Card className="lg:col-span-6 space-y-4">
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <span>Panda {profile?.name || "Kamu"}</span>
+    <AppShell fitScreen>
+      {/* Full-page interactive Panda Stage */}
+      <div className="relative min-h-0 w-full flex-1">
+        <Panda3DAvatar
+          gender={gender}
+          condition={activeCondition}
+          customization={custom}
+          userName={profile?.name}
+          actionTrigger={actionTrigger}
+          onPoke={() => setPokeCount((c) => c + 1)}
+          className="h-full w-full"
+        >
+          {/* TOP-LEFT HUD: Identity + Live Food & Budget */}
+          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:top-4 sm:left-4 sm:max-w-sm">
+            <div className="glass-light flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 shadow-card">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate text-sm font-bold text-ink-950">
+                    {profile?.name ? `Panda ${profile.name}` : "Kondisi Kamu"}
+                  </h1>
                   <span
-                    className={`inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                    className={`inline-flex h-5 items-center rounded-full px-2 text-[10px] font-semibold ${meta.badgeClass}`}
                   >
                     {meta.label}
                   </span>
-                </span>
-              }
-              description={`Wujud ${gender === "female" ? "Panda Betina (Pita)" : "Panda Jantan (Dasi Hijau)"} · ${
-                previewMode === "auto" ? "Mengikuti data live" : "Mode pratinjau ekspresi"
-              }`}
-            />
-
-            <Panda3DAvatar
-              gender={gender}
-              condition={activeCondition}
-              userName={profile?.name}
-              onPoke={() => setPokeCount((c) => c + 1)}
-            />
-
-            <div className="rounded-2xl bg-ink-50 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink-950">{meta.title}</p>
-                {pokeCount > 0 && (
-                  <span className="num text-[11px] font-medium text-brand">
-                    Disapa {pokeCount}×
-                  </span>
-                )}
+                </div>
+                <p className="text-[11px] text-ink-600">
+                  {gender === "female" ? "Betina" : "Jantan"}
+                  {pokeCount > 0 ? ` · Disapa ${pokeCount}×` : ""}
+                </p>
               </div>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-600">
-                {meta.description}
-              </p>
+              <button
+                type="button"
+                onClick={fetchSummary}
+                disabled={loading}
+                title="Segarkan kondisi"
+                aria-label="Segarkan kondisi"
+                className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-ink-700 ring-1 ring-ink-100 hover:bg-white cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
 
-            {/* Condition Preview Switcher */}
-            <div className="space-y-2 pt-1">
-              <p className="text-[12px] font-medium text-ink-500">
-                Coba lihat ekspresi kondisi lain:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              <Link
+                href="/rekomendasi"
+                className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white"
+              >
+                <Flame className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                <span className="num">
+                  {Math.round(consumedCal)} / {Math.round(targetCal)} kkal
+                </span>
+              </Link>
+              <Link
+                href={isBroke ? "/tanggal-tua" : "/tracker"}
+                className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white"
+              >
+                <Wallet className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                <span className="num">{formatRupiah(remainingBudget)}</span>
+              </Link>
+            </div>
+
+            {error && (
+              <div className="rounded-xl bg-coral-soft/95 px-3 py-1.5 text-[11px] font-medium text-ink-900 shadow-xs">
+                {error}
+              </div>
+            )}
+          </div>
+
+          {/* TOP-RIGHT HUD: Toggle Decorator + Quick Actions */}
+          <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-4">
+            <button
+              type="button"
+              onClick={randomizeCustom}
+              title="Acak gaya panda"
+              className="glass-light inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer"
+            >
+              <Shuffle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              <span className="hidden sm:inline">Acak</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetCustom}
+              title="Reset ke bawaan"
+              className="glass-light inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDecorOpen((v) => !v)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer ${
+                decorOpen
+                  ? "bg-forest text-white"
+                  : "glass-light text-ink-900 hover:bg-white"
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Dekorasi</span>
+            </button>
+          </div>
+
+          {/* FLOATING DECORATOR PANEL (inside stage) */}
+          {decorOpen && (
+            <div className="pointer-events-auto absolute right-3 bottom-20 z-20 w-[calc(100%-1.5rem)] max-h-[52%] overflow-y-auto rounded-3xl glass-light p-4 shadow-float sm:top-16 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-8.5rem)] sm:w-80">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-ink-950">
+                  <Palette className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  Dekorasi Panda
+                </p>
                 <button
                   type="button"
-                  onClick={() => setPreviewMode("auto")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                    previewMode === "auto"
-                      ? "bg-forest text-white"
-                      : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                  }`}
+                  onClick={() => setDecorOpen(false)}
+                  aria-label="Tutup panel dekorasi"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-ink-600 hover:bg-white cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Live Otomatis
+                  <X className="h-3.5 w-3.5" />
                 </button>
-                {(["happy", "broke", "hungry", "sick"] as PandaCondition[]).map(
-                  (c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setPreviewMode(c)}
-                      className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                        previewMode === c
-                          ? "bg-brand text-white"
-                          : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                      }`}
-                    >
-                      {CONDITION_META[c].label}
-                    </button>
-                  )
-                )}
               </div>
+
+              <div className="mb-3 flex flex-wrap gap-1 border-b border-ink-200/60 pb-2.5">
+                {(
+                  [
+                    { id: "warna", label: "Warna" },
+                    { id: "kepala", label: "Kepala" },
+                    { id: "outfit", label: "Outfit" },
+                    { id: "latar", label: "Latar" },
+                  ] as { id: CustomizerTab; label: string }[]
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setCustomTab(t.id)}
+                    className={`h-7 rounded-full px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      customTab === t.id
+                        ? "bg-forest text-white"
+                        : "bg-white/75 text-ink-700 hover:bg-white"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {customTab === "warna" && (
+                <div className="space-y-3">
+                  <ColorPickerRow
+                    label="Warna Bulu Utama"
+                    value={custom.furColor}
+                    onChange={(hex) => updateCustom({ furColor: hex })}
+                    presets={["#ffffff", "#fff6e5", "#e4f7ee", "#ffeaf0"]}
+                  />
+                  <ColorPickerRow
+                    label="Warna Corak (Telinga, Mata, Tangan)"
+                    value={custom.accentColor}
+                    onChange={(hex) => updateCustom({ accentColor: hex })}
+                    presets={["#16221c", "#5c3d2e", "#174a35", "#4b345d"]}
+                  />
+                  <ColorPickerRow
+                    label="Warna Outfit & Aksesori"
+                    value={custom.outfitColor}
+                    onChange={(hex) => updateCustom({ outfitColor: hex })}
+                    presets={["#1b7a56", "#ef7656", "#9fc12a", "#3c8fb3"]}
+                  />
+                  <ColorPickerRow
+                    label="Warna Pipi Merona"
+                    value={custom.blushColor}
+                    onChange={(hex) => updateCustom({ blushColor: hex })}
+                    presets={["#ef7656", "#f472b6", "#fb923c"]}
+                    allowNone
+                  />
+                </div>
+              )}
+
+              {customTab === "kepala" && (
+                <div className="space-y-3">
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-ink-700">
+                      Aksesori Kepala
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {HEAD_OPTIONS.map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          onClick={() => updateCustom({ headAccessory: o.value })}
+                          className={`h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            custom.headAccessory === o.value
+                              ? "bg-brand text-white"
+                              : "bg-white/80 text-ink-700 hover:bg-white"
+                          }`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-ink-700">
+                      Kacamata
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {EYEWEAR_OPTIONS.map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          onClick={() => updateCustom({ eyewear: o.value })}
+                          className={`h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            custom.eyewear === o.value
+                              ? "bg-brand text-white"
+                              : "bg-white/80 text-ink-700 hover:bg-white"
+                          }`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {customTab === "outfit" && (
+                <div className="space-y-3">
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-ink-700">
+                      Model Baju / Rok / Syal
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {OUTFIT_OPTIONS.map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          onClick={() => updateCustom({ outfit: o.value })}
+                          className={`h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            custom.outfit === o.value
+                              ? "bg-brand text-white"
+                              : "bg-white/80 text-ink-700 hover:bg-white"
+                          }`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <ColorPickerRow
+                    label="Warna Outfit"
+                    value={custom.outfitColor}
+                    onChange={(hex) => updateCustom({ outfitColor: hex })}
+                    presets={["#1b7a56", "#ef7656", "#9fc12a", "#3c8fb3"]}
+                  />
+                </div>
+              )}
+
+              {customTab === "latar" && (
+                <div>
+                  <p className="mb-1.5 text-[11px] font-semibold text-ink-700">
+                    Suasana Panggung 3D
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BACKDROP_OPTIONS.map((b) => (
+                      <button
+                        key={b.value}
+                        type="button"
+                        onClick={() => updateCustom({ backdrop: b.value })}
+                        className={`h-7 rounded-full px-3 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          custom.backdrop === b.value
+                            ? "bg-brand text-white"
+                            : "bg-white/80 text-ink-700 hover:bg-white"
+                        }`}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </Card>
+          )}
 
-          {/* Right: Live Condition Breakdown */}
-          <div className="lg:col-span-6 space-y-4">
-            {/* Gender & Identity */}
-            <Card>
-              <CardHeader
-                title="Profil Wujud Panda"
-                description="Jenis kelamin avatar diambil otomatis dari profil tubuhmu."
-                action={
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand">
-                    <Smile className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                }
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-ink-50 p-3.5">
-                  <p className="text-[11px] font-medium text-ink-500">
-                    Jenis Kelamin
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-ink-950">
-                    {gender === "female"
-                      ? "Perempuan (Panda Betina)"
-                      : "Laki-laki (Panda Jantan)"}
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-ink-50 p-3.5">
-                  <p className="text-[11px] font-medium text-ink-500">
-                    Aksesori Avatar
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-ink-950">
-                    {gender === "female"
-                      ? "Pita Coral & Bulu Mata"
-                      : "Dasi Kupu-Kupu Hijau"}
-                  </p>
-                </div>
-              </div>
-            </Card>
+          {/* BOTTOM DOCK: Interactive Actions + Condition Expression Switcher */}
+          <div className="pointer-events-auto absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4">
+            {/* Interactive Action Buttons */}
+            <div className="glass-light flex items-center gap-1 rounded-full p-1 shadow-card">
+              <button
+                type="button"
+                onClick={() => triggerAction("jump")}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-white/80 px-2.5 text-[11px] font-semibold text-ink-800 hover:bg-white cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                Lompat
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerAction("wave")}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-white/80 px-2.5 text-[11px] font-semibold text-ink-800 hover:bg-white cursor-pointer"
+              >
+                <Hand className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                Sapa
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerAction("spin")}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-white/80 px-2.5 text-[11px] font-semibold text-ink-800 hover:bg-white cursor-pointer"
+              >
+                <RotateCw className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                Putar
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerAction("dance")}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-white/80 px-2.5 text-[11px] font-semibold text-ink-800 hover:bg-white cursor-pointer"
+              >
+                <Music className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                Joget
+              </button>
+            </div>
 
-            {/* Wallet Status */}
-            <Card>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                      isBroke
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-brand-soft text-brand"
+            {/* Condition Expression Switcher */}
+            <div className="glass-light flex flex-wrap items-center gap-1 rounded-full p-1 shadow-card">
+              <button
+                type="button"
+                onClick={() => setPreviewMode("auto")}
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  previewMode === "auto"
+                    ? "bg-forest text-white"
+                    : "text-ink-700 hover:bg-white/70"
+                }`}
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Live
+              </button>
+              {(["happy", "hungry", "broke", "sick"] as PandaCondition[]).map(
+                (c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setPreviewMode(c)}
+                    className={`h-8 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      previewMode === c
+                        ? "bg-brand text-white"
+                        : "text-ink-700 hover:bg-white/70"
                     }`}
                   >
-                    <Wallet className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink-950">
-                      Kondisi Dompet Hari Ini
-                    </h3>
-                    <p className="num mt-0.5 text-lg font-semibold text-brand">
-                      {formatRupiah(remainingBudget)}{" "}
-                      <span className="text-xs font-normal text-ink-500">
-                        tersisa dari {formatRupiah(dailyBudget)}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-xs text-ink-600">
-                      {isBroke
-                        ? "Uang makan hari ini menipis — panda menampilkan ekspresi dompet kosong."
-                        : "Budget harianmu masih aman untuk makan hari ini."}
-                    </p>
-                  </div>
-                </div>
-                {isBroke && (
-                  <ButtonLink href="/tanggal-tua" size="sm" variant="secondary">
-                    Tanggal Tua
-                  </ButtonLink>
-                )}
-              </div>
-            </Card>
-
-            {/* Hunger / Nutrition Status */}
-            <Card>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                      isHungry
-                        ? "bg-lime-soft text-ink-900"
-                        : "bg-brand-soft text-brand"
-                    }`}
-                  >
-                    {isHungry ? (
-                      <Utensils className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <Flame className="h-5 w-5" aria-hidden="true" />
-                    )}
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink-950">
-                      Kondisi Lapar &amp; Energi
-                    </h3>
-                    <p className="num mt-0.5 text-lg font-semibold text-ink-950">
-                      {Math.round(consumedCal)}{" "}
-                      <span className="text-xs font-normal text-ink-500">
-                        / {Math.round(targetCal)} kkal hari ini
-                      </span>
-                    </p>
-                    <p className="mt-1 text-xs text-ink-600">
-                      {isHungry
-                        ? "Asupan masih rendah — mangkok panda masih kosong nih!"
-                        : "Energi tubuhmu sudah mulai terisi hari ini."}
-                    </p>
-                  </div>
-                </div>
-                <ButtonLink href="/rekomendasi" size="sm" variant="secondary">
-                  Cari Makan
-                </ButtonLink>
-              </div>
-            </Card>
-
-            {/* Health / Medical Guard Status */}
-            <Card>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                      isSick
-                        ? "bg-coral-soft text-coral"
-                        : "bg-brand-soft text-brand"
-                    }`}
-                  >
-                    {isSick ? (
-                      <HeartPulse className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <Activity className="h-5 w-5" aria-hidden="true" />
-                    )}
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink-950">
-                      Kondisi Kesehatan &amp; Medical Guard
-                    </h3>
-                    {isSick ? (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {medicalList.map((mc) => (
-                          <span
-                            key={mc}
-                            className="inline-flex items-center gap-1 rounded-full bg-coral-soft px-2.5 py-0.5 text-[11px] font-semibold text-ink-900"
-                          >
-                            <ShieldAlert className="h-3 w-3 text-coral" aria-hidden="true" />
-                            {mc.toUpperCase()}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-1 text-xs text-ink-600">
-                        Tidak ada riwayat penyakit aktif yang tercatat.
-                      </p>
-                    )}
-                    <p className="mt-1.5 text-xs text-ink-500">
-                      {isSick
-                        ? "Panda memakai kompres es & termometer sebagai pengingat menjaga pola makan."
-                        : "Tetap jaga pola makan teratur dan hidrasi ya!"}
-                    </p>
-                  </div>
-                </div>
-                <ButtonLink href="/profil" size="sm" variant="secondary">
-                  Atur Medis
-                </ButtonLink>
-              </div>
-            </Card>
+                    {CONDITION_META[c].label}
+                  </button>
+                )
+              )}
+            </div>
           </div>
-        </div>
+        </Panda3DAvatar>
       </div>
     </AppShell>
   );
