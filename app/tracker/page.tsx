@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CalendarDays,
@@ -11,6 +12,7 @@ import {
   Drumstick,
   Edit3,
   Flame,
+  Footprints,
   Info,
   Loader2,
   Moon,
@@ -641,6 +643,35 @@ export default function TrackerPage() {
             Hari ini
           </button>
         </div>
+
+        {/* Surplus Gizi -> Rekomendasi Lari prompt */}
+        {isToday &&
+          totals &&
+          profile?.nutrition_targets &&
+          (totals.calories > profile.nutrition_targets.target_kcal + 80 ||
+            totals.carbs_g >
+              profile.nutrition_targets.target_macros.carbs_g + 35) && (
+            <div className="card-raise rounded-3xl bg-forest text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-lime">
+                  {totals.calories > profile.nutrition_targets.target_kcal + 80
+                    ? `Surplus +${Math.round(totals.calories - profile.nutrition_targets.target_kcal)} kkal hari ini`
+                    : `Asupan karbo +${Math.round(totals.carbs_g - profile.nutrition_targets.target_macros.carbs_g)} g dari target`}
+                </p>
+                <p className="text-sm text-white/90">
+                  Yuk seimbangkan dengan jalan cepat atau jogging santai — bisa
+                  sekalian rekam jalur GPS &amp; kartu foto ala Strava!
+                </p>
+              </div>
+              <Link
+                href="/aktivitas"
+                className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95"
+              >
+                <Footprints className="h-4 w-4" aria-hidden="true" />
+                Lihat saran lari
+              </Link>
+            </div>
+          )}
 
         {/* Day totals */}
         {totals ? (

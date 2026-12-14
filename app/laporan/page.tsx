@@ -257,6 +257,9 @@ function WeekChart({ report }: { report: WeeklyReportResponse }) {
                   {" "}
                   · {grams(focus.data.protein_g)} g protein ·{" "}
                   {formatRupiah(focus.data.spent_idr)} · {focus.data.entries}× makan
+                  {focus.data.burned_calories && focus.data.burned_calories > 0
+                    ? ` · −${kcal(focus.data.burned_calories)} kkal aktivitas`
+                    : ""}
                 </span>
               </>
             ) : (

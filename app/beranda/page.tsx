@@ -551,6 +551,65 @@ export default function DashboardPage() {
                 </Card>
 
                 <Card>
+                  <CardHeader
+                    eyebrow={
+                      summary.exercise_recommendation?.calorie_surplus_kcal &&
+                      summary.exercise_recommendation.calorie_surplus_kcal > 0
+                        ? `Surplus +${summary.exercise_recommendation.calorie_surplus_kcal} kkal`
+                        : "Aktivitas & Lari"
+                    }
+                    title="Kalori terbakar & gerak"
+                    description={
+                      summary.activity_today && summary.activity_today.sessions > 0
+                        ? `${summary.activity_today.sessions} sesi • ${summary.activity_today.distance_km} km hari ini`
+                        : "Rekam lari GPS ala Strava & seimbangkan gizi."
+                    }
+                    action={
+                      <Link
+                        href="/aktivitas"
+                        aria-label="Buka Aktivitas dan Lari"
+                        title="Buka Aktivitas & Lari"
+                        className={OPEN_LINK}
+                      >
+                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    }
+                  />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-2xl bg-brand-soft/60 px-3.5 py-2.5">
+                      <p className="text-[11px] font-medium text-ink-600">Terbakar hari ini</p>
+                      <p className="num mt-0.5 text-lg font-semibold text-forest">
+                        {fmt(summary.activity_today?.calories_burned ?? 0)}{" "}
+                        <span className="text-xs font-normal text-ink-600">kkal</span>
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-ink-50 px-3.5 py-2.5">
+                      <p className="text-[11px] font-medium text-ink-600">Net kalori</p>
+                      <p className="num mt-0.5 text-lg font-semibold text-ink-950">
+                        {fmt(summary.net_calories ?? summary.consumed.calories)}{" "}
+                        <span className="text-xs font-normal text-ink-500">
+                          / {fmt(summary.targets.calories)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  {summary.exercise_recommendation && (
+                    <p className="mt-3 text-xs leading-relaxed text-ink-600">
+                      {summary.exercise_recommendation.summary}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <ButtonLink href="/aktivitas" size="sm">
+                      <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
+                      {summary.exercise_recommendation?.calorie_surplus_kcal &&
+                      summary.exercise_recommendation.calorie_surplus_kcal > 0
+                        ? "Yuk Rekam Lari"
+                        : "Buka Rekam Lari"}
+                    </ButtonLink>
+                  </div>
+                </Card>
+
+                <Card>
                   <CardHeader title="Budget hari ini" description="Uang makan yang sudah terpakai hari ini." />
                   <Gauge
                     value={summary.budget.spent_today_idr}

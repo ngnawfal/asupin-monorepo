@@ -1,4 +1,7 @@
 import type {
+  ActivityListResponse,
+  ActivityRecommendation,
+  ActivitySession,
   AdminAuditEntry,
   AdminBroadcastInput,
   AdminBroadcastResult,
@@ -22,6 +25,7 @@ import type {
   AdminVendorDetail,
   AdminVendorPatch,
   AdminVendorsQuery,
+  CreateActivityRequest,
   DeployJob,
   DeployJobLog,
   DeployTarget,
@@ -696,4 +700,29 @@ export const api = {
     deployLog: (jobId: string) =>
       request<DeployJobLog>(`/admin/deploy/jobs/${encodeURIComponent(jobId)}/log`),
   },
+
+  // Activity / Strava-style Run Recorder & Exercise Recommender
+  getActivityRecommendation: () =>
+    request<ActivityRecommendation>("/activity/recommendation"),
+
+  getActivitySessions: (params?: {
+    from?: string;
+    to?: string;
+    limit?: number;
+  }) =>
+    request<ActivityListResponse>("/activity/sessions", { query: params }),
+
+  getActivitySession: (id: string) =>
+    request<ActivitySession>(`/activity/sessions/${id}`),
+
+  createActivitySession: (payload: CreateActivityRequest) =>
+    request<ActivitySession>("/activity/sessions", {
+      method: "POST",
+      body: payload,
+    }),
+
+  deleteActivitySession: (id: string) =>
+    request<{ deleted: boolean; id: string }>(`/activity/sessions/${id}`, {
+      method: "DELETE",
+    }),
 };

@@ -233,6 +233,13 @@ export interface EducationTip {
   relevance: number;
 }
 
+export interface TodayActivitySummary {
+  sessions: number;
+  calories_burned: number;
+  distance_km: number;
+  duration_sec: number;
+}
+
 export interface DashboardSummary {
   date: string;
   name: string;
@@ -242,6 +249,10 @@ export interface DashboardSummary {
     spent_idr: number;
   };
   remaining: Nutrition;
+  activity_today?: TodayActivitySummary;
+  net_calories?: number;
+  net_remaining_calories?: number;
+  exercise_recommendation?: ActivityRecommendation | null;
   budget: {
     daily_budget_idr: number;
     spent_today_idr: number;
@@ -515,6 +526,8 @@ export interface WeeklyReportDay {
   calories: number;
   protein_g: number;
   spent_idr: number;
+  burned_calories?: number;
+  distance_km?: number;
 }
 
 export interface WeeklyReportResponse {
@@ -528,10 +541,124 @@ export interface WeeklyReportResponse {
   avg_calories_pct_of_target: number;
   total_spent_idr: number;
   weekly_budget_idr: number;
+  total_burned_calories?: number;
+  total_distance_km?: number;
+  total_activity_sessions?: number;
   consistency_score: number;
   logged_days: number;
   advice: string[];
   wellbeing: Wellbeing;
+}
+
+// ---- Activity / Strava-style Run Recorder & Exercise Recommender ------------------------------
+
+export type ActivityType =
+  | "run"
+  | "jog"
+  | "brisk_walk"
+  | "walk"
+  | "cycle"
+  | "workout";
+
+export interface TrackPoint {
+  lat: number;
+  lng: number;
+  alt?: number | null;
+  acc?: number | null;
+  ts: number;
+}
+
+export interface KmSplit {
+  km: number;
+  distance_m: number;
+  duration_sec: number;
+  pace_sec_per_km: number;
+}
+
+export interface ExerciseOption {
+  activity_type: ActivityType;
+  label: string;
+  duration_min: number;
+  estimated_distance_km: number;
+  estimated_kcal: number;
+  target_pace_label: string;
+  intensity: string;
+  recommended: boolean;
+  reason: string;
+}
+
+export interface ActivityRecommendation {
+  date: string;
+  status: "surplus_calories" | "surplus_macro" | "daily_active" | "balanced";
+  headline: string;
+  summary: string;
+  consumed_kcal: number;
+  burned_today_kcal: number;
+  net_kcal: number;
+  target_kcal: number;
+  calorie_surplus_kcal: number;
+  carbs_surplus_g: number;
+  fat_surplus_g: number;
+  burn_target_kcal: number;
+  today_sessions: number;
+  today_distance_km: number;
+  today_duration_sec: number;
+  medical_notes: string[];
+  options: ExerciseOption[];
+  disclaimer: string;
+}
+
+export interface ActivitySession {
+  id: string;
+  local_date: string;
+  activity_type: ActivityType;
+  activity_label: string;
+  source: "gps" | "manual" | "strava";
+  title: string;
+  started_at: string;
+  ended_at: string;
+  duration_sec: number;
+  moving_sec: number;
+  distance_m: number;
+  distance_km: number;
+  elevation_gain_m: number;
+  avg_pace_sec_per_km: number | null;
+  avg_speed_kmh: number | null;
+  calories_burned: number;
+  route_points: TrackPoint[];
+  splits: KmSplit[];
+  location_label: string | null;
+  notes: string | null;
+}
+
+export interface ActivityAggregate {
+  total_sessions: number;
+  total_distance_km: number;
+  total_calories_burned: number;
+  total_duration_sec: number;
+  today_sessions: number;
+  today_distance_km: number;
+  today_calories_burned: number;
+}
+
+export interface ActivityListResponse {
+  items: ActivitySession[];
+  summary: ActivityAggregate;
+}
+
+export interface CreateActivityRequest {
+  activity_type: ActivityType;
+  source?: "gps" | "manual";
+  title?: string;
+  started_at?: string;
+  ended_at?: string;
+  duration_sec: number;
+  moving_sec?: number;
+  distance_m?: number;
+  elevation_gain_m?: number;
+  route_points?: TrackPoint[];
+  location_label?: string;
+  notes?: string;
 }
 
 // ---- Digital wellbeing ----------------------------------------------------------------------

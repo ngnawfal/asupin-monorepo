@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Compass,
   Ellipsis,
+  Footprints,
   HelpCircle,
   HeartPulse,
   LayoutDashboard,
@@ -53,6 +54,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/kondisi", label: "Kondisi Kamu", icon: HeartPulse },
       { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed, tour: "nav-tracker" },
+      { href: "/aktivitas", label: "Aktivitas & Lari", icon: Footprints },
       { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
     ],
   },
