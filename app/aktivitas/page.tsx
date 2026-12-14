@@ -13,18 +13,22 @@ import {
   Loader2,
   MapPin,
   Mountain,
+  Navigation,
   Pause,
   Play,
   Plus,
   Radio,
+  Route as RouteIcon,
   ShieldAlert,
   Sparkles,
   Square,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { RouteBuilderPanel } from "@/components/activity/RouteBuilderPanel";
 import { RouteMiniPreview } from "@/components/activity/RouteMiniPreview";
 import { ShareCardStudio } from "@/components/activity/ShareCardStudio";
 import { api, ApiError } from "@/lib/api";
@@ -39,8 +43,10 @@ import {
 import type {
   ActivityListResponse,
   ActivityRecommendation,
+  ActivityRoute,
   ActivitySession,
   ActivityType,
+  RouteCoord,
   TrackPoint,
 } from "@/lib/types";
 
@@ -56,7 +62,7 @@ const RunMap = dynamic(
   }
 );
 
-type TabKey = "record" | "manual" | "history";
+type TabKey = "record" | "routes" | "manual" | "history";
 type RecorderState = "idle" | "recording" | "paused";
 
 const RECORDABLE_TYPES: ActivityType[] = [
@@ -86,6 +92,13 @@ export default function AktivitasPage() {
   const [tab, setTab] = useState<TabKey>("record");
   const [rec, setRec] = useState<ActivityRecommendation | null>(null);
   const [history, setHistory] = useState<ActivityListResponse | null>(null);
+  const [savedRoutes, setSavedRoutes] = useState<ActivityRoute[]>([]);
+  const [guideRoute, setGuideRoute] = useState<{
+    name: string;
+    activityType: ActivityType;
+    distanceKm: number;
+    points: RouteCoord[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Live GPS Recorder state
@@ -142,12 +155,14 @@ export default function AktivitasPage() {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [recData, listData] = await Promise.all([
+      const [recData, listData, routesData] = await Promise.all([
         api.getActivityRecommendation(),
         api.getActivitySessions({ limit: 30 }),
+        api.getActivityRoutes().catch(() => ({ items: [] as ActivityRoute[] })),
       ]);
       setRec(recData);
       setHistory(listData);
+      setSavedRoutes(routesData.items);
     } catch (err) {
       toast(
         err instanceof ApiError
@@ -166,11 +181,13 @@ export default function AktivitasPage() {
     Promise.all([
       api.getActivityRecommendation(),
       api.getActivitySessions({ limit: 30 }),
+      api.getActivityRoutes().catch(() => ({ items: [] as ActivityRoute[] })),
     ])
-      .then(([recData, listData]) => {
+      .then(([recData, listData, routesData]) => {
         if (cancelled) return;
         setRec(recData);
         setHistory(listData);
+        setSavedRoutes(routesData.items);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -725,10 +742,15 @@ export default function AktivitasPage() {
         )}
 
         {/* Mode Tabs */}
-        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-emerald-100 w-full sm:w-fit">
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-emerald-100 w-full sm:w-fit">
           {(
             [
               { key: "record", label: "Rekam GPS Live", icon: Radio },
+              {
+                key: "routes",
+                label: `Buat Rute${savedRoutes.length > 0 ? ` (${savedRoutes.length})` : ""}`,
+                icon: RouteIcon,
+              },
               { key: "manual", label: "Catat Manual", icon: Plus },
               {
                 key: "history",
@@ -744,7 +766,7 @@ export default function AktivitasPage() {
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
-                className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   active
                     ? "bg-[#1b7a56] text-white shadow-xs"
                     : "text-emerald-900/75 hover:bg-emerald-50"
@@ -807,9 +829,31 @@ export default function AktivitasPage() {
               </div>
             )}
 
+            {guideRoute && (
+              <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-sky-950">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Navigation className="h-4 w-4 text-sky-600 shrink-0" />
+                  <span className="truncate">
+                    Panduan Rute Aktif: <strong>{guideRoute.name}</strong> (
+                    {guideRoute.distanceKm.toFixed(2)} km — garis putus-putus
+                    biru)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGuideRoute(null)}
+                  className="p-1 rounded-lg text-sky-700 hover:bg-sky-100 cursor-pointer shrink-0"
+                  title="Lepas panduan rute"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Live Map */}
             <RunMap
               points={points}
+              guidePoints={guideRoute?.points}
               center={[location.lat, location.lng]}
               live={recState === "recording"}
             />
@@ -958,7 +1002,41 @@ export default function AktivitasPage() {
           </section>
         )}
 
-        {/* TAB 2: QUICK MANUAL / INDOOR LOG */}
+        {/* TAB 2: CUSTOM ROUTE BUILDER */}
+        {tab === "routes" && (
+          <RouteBuilderPanel
+            center={[location.lat, location.lng]}
+            locationLabel={location.label}
+            weightKg={weightKg}
+            burnTargetKcal={rec?.burn_target_kcal || 0}
+            savedRoutes={savedRoutes}
+            onRoutesChanged={async () => {
+              const r = await api
+                .getActivityRoutes()
+                .catch(() => ({ items: [] as ActivityRoute[] }));
+              setSavedRoutes(r.items);
+            }}
+            onFollowRoute={(r) => {
+              setGuideRoute(r);
+              setActivityType(r.activityType);
+              setSessionTitle(r.name);
+              setTab("record");
+              toast(
+                `Rute "${r.name}" dipasang di peta live! Klik Mulai Rekam saat siap berlari.`,
+                "success"
+              );
+            }}
+            onRouteLoggedAsSession={async (saved) => {
+              setJustSavedSession(saved);
+              setShareSession(saved);
+              setTab("history");
+              await fetchAll();
+            }}
+            onNotify={toast}
+          />
+        )}
+
+        {/* TAB 3: QUICK MANUAL / INDOOR LOG */}
         {tab === "manual" && (
           <section className="bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs max-w-2xl">
             <h3 className="font-bold text-emerald-950 text-base mb-1">

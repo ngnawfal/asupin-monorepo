@@ -3,10 +3,11 @@
 import React, { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { TrackPoint } from "@/lib/types";
+import type { RouteCoord, TrackPoint } from "@/lib/types";
 
 interface RunMapProps {
   points: TrackPoint[];
+  guidePoints?: RouteCoord[];
   center?: [number, number];
   live?: boolean;
   heightClass?: string;
@@ -14,12 +15,15 @@ interface RunMapProps {
 
 export function RunMap({
   points,
+  guidePoints,
   center = [-6.9932, 110.4203],
   live = false,
   heightClass = "h-72 sm:h-80",
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const guideBgRef = useRef<L.Polyline | null>(null);
+  const guideFgRef = useRef<L.Polyline | null>(null);
   const bgPolylineRef = useRef<L.Polyline | null>(null);
   const fgPolylineRef = useRef<L.Polyline | null>(null);
   const startMarkerRef = useRef<L.CircleMarker | null>(null);
@@ -38,6 +42,23 @@ export function RunMap({
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap",
       maxZoom: 19,
+    }).addTo(map);
+
+    guideBgRef.current = L.polyline([], {
+      color: "#ffffff",
+      weight: 7,
+      opacity: 0.75,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+
+    guideFgRef.current = L.polyline([], {
+      color: "#0284c7",
+      weight: 4,
+      opacity: 0.85,
+      dashArray: "9 8",
+      lineCap: "round",
+      lineJoin: "round",
     }).addTo(map);
 
     bgPolylineRef.current = L.polyline([], {
@@ -61,6 +82,8 @@ export function RunMap({
     return () => {
       map.remove();
       mapRef.current = null;
+      guideBgRef.current = null;
+      guideFgRef.current = null;
       bgPolylineRef.current = null;
       fgPolylineRef.current = null;
       startMarkerRef.current = null;
@@ -72,6 +95,13 @@ export function RunMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
+    const guideLatLngs: [number, number][] = (guidePoints || []).map((p) => [
+      p.lat,
+      p.lng,
+    ]);
+    guideBgRef.current?.setLatLngs(guideLatLngs);
+    guideFgRef.current?.setLatLngs(guideLatLngs);
 
     const latLngs: [number, number][] = points.map((p) => [p.lat, p.lng]);
     bgPolylineRef.current?.setLatLngs(latLngs);
@@ -116,10 +146,13 @@ export function RunMap({
       } else {
         map.setView(first, 16);
       }
+    } else if (guideLatLngs.length >= 2) {
+      const bounds = L.latLngBounds(guideLatLngs);
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
     } else if (center) {
       map.setView(center, 15);
     }
-  }, [points, center, live]);
+  }, [points, guidePoints, center, live]);
 
   return (
     <div

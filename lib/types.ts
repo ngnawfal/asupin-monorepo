@@ -661,6 +661,44 @@ export interface CreateActivityRequest {
   notes?: string;
 }
 
+export interface RouteCoord {
+  lat: number;
+  lng: number;
+}
+
+export interface RouteSnapResponse {
+  snapped: boolean;
+  distance_m: number;
+  route_points: RouteCoord[];
+}
+
+export interface ActivityRoute {
+  id: string;
+  name: string;
+  activity_type: ActivityType;
+  activity_label: string;
+  routing_mode: "road" | "freehand";
+  distance_m: number;
+  distance_km: number;
+  estimated_sec: number;
+  estimated_kcal: number;
+  waypoints: RouteCoord[];
+  route_points: RouteCoord[];
+  location_label: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface CreateActivityRouteRequest {
+  name: string;
+  activity_type: ActivityType;
+  routing_mode?: "road" | "freehand";
+  waypoints: RouteCoord[];
+  route_points?: RouteCoord[];
+  location_label?: string;
+  notes?: string;
+}
+
 // ---- Digital wellbeing ----------------------------------------------------------------------
 
 export type WellbeingLevel = "seimbang" | "cukup" | "perlu_perhatian";

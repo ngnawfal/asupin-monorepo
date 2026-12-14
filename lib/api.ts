@@ -1,6 +1,7 @@
 import type {
   ActivityListResponse,
   ActivityRecommendation,
+  ActivityRoute,
   ActivitySession,
   AdminAuditEntry,
   AdminBroadcastInput,
@@ -26,9 +27,12 @@ import type {
   AdminVendorPatch,
   AdminVendorsQuery,
   CreateActivityRequest,
+  CreateActivityRouteRequest,
   DeployJob,
   DeployJobLog,
   DeployTarget,
+  RouteCoord,
+  RouteSnapResponse,
   UserRole,
   AiChatHistoryResponse,
   AiChatResponse,
@@ -723,6 +727,26 @@ export const api = {
 
   deleteActivitySession: (id: string) =>
     request<{ deleted: boolean; id: string }>(`/activity/sessions/${id}`, {
+      method: "DELETE",
+    }),
+
+  snapActivityRoute: (waypoints: RouteCoord[], profile: "foot" | "bike" = "foot") =>
+    request<RouteSnapResponse>("/activity/route-snap", {
+      method: "POST",
+      body: { waypoints, profile },
+    }),
+
+  getActivityRoutes: () =>
+    request<{ items: ActivityRoute[] }>("/activity/routes"),
+
+  createActivityRoute: (payload: CreateActivityRouteRequest) =>
+    request<ActivityRoute>("/activity/routes", {
+      method: "POST",
+      body: payload,
+    }),
+
+  deleteActivityRoute: (id: string) =>
+    request<{ deleted: boolean; id: string }>(`/activity/routes/${id}`, {
       method: "DELETE",
     }),
 };
