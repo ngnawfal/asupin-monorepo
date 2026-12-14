@@ -352,9 +352,10 @@ export default function TrackerPage() {
     } catch (err) {
       setTextError(
         err instanceof ApiError
-          ? err.status === 503
-            ? "Fitur urai teks AI belum aktif di server (503). Gunakan Catat manual."
-            : err.message
+          ? err.message ||
+              (err.status === 503
+                ? "Layanan urai teks AI sedang sibuk, coba lagi sebentar atau gunakan Catat manual."
+                : "Gagal menganalisis teks makanan.")
           : "Gagal menganalisis teks makanan."
       );
     } finally {

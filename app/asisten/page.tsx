@@ -321,9 +321,10 @@ function AsistenContent() {
     } catch (err) {
       const errMsg =
         err instanceof ApiError
-          ? err.status === 503
-            ? "Fitur Asisten AI sedang tidak aktif di server (503 UNAVAILABLE). Kamu tetap bisa menggunakan halaman Rekomendasi & LokaMakan."
-            : err.message
+          ? err.message ||
+              (err.status === 503
+                ? "Asisten AI sedang sibuk, coba lagi sebentar atau gunakan halaman Rekomendasi & LokaMakan."
+                : "Gagal menghubungi Asisten AI.")
           : "Gagal menghubungi Asisten AI.";
       setChatError(errMsg);
     } finally {
