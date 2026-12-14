@@ -1,11 +1,19 @@
 "use client";
 
-import { Check, Compass, PartyPopper } from "lucide-react";
-import { Button, ButtonLink, Card, Eyebrow, ProgressBar } from "@/components/ds";
+import { useEffect } from "react";
+import { Check, Compass, PartyPopper, X } from "lucide-react";
+import { Button, ButtonLink, Card, Eyebrow, IconButton, ProgressBar } from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import type { DashboardSummary } from "@/lib/types";
 import { revealTarget } from "./dom";
-import { PICK_TRIED_KEY, checklistHiddenKey, useStoredFlag, writeFlag } from "./storage";
+import {
+  PICK_TRIED_KEY,
+  checklistHiddenKey,
+  checklistMealDoneKey,
+  checklistMoodDoneKey,
+  useStoredFlag,
+  writeFlag,
+} from "./storage";
 import { startTour } from "./Tour";
 
 export { FirstRunTour, startTour } from "./Tour";
@@ -18,7 +26,11 @@ interface ChecklistStep {
   action: { label: string; href: string } | { label: string; reveal: string };
 }
 
-/** "Mulai di sini": four first steps with real progress. Hides itself once completed and dismissed. */
+/**
+ * "Mulai di sini": temporary first-run checklist with real progress.
+ * Can be dismissed at any time (and stays hidden permanently once dismissed),
+ * and remembers completed steps across days so progress never resets each morning.
+ */
 export function StartChecklist({
   summary,
   moodCheckedIn,
@@ -30,8 +42,25 @@ export function StartChecklist({
 }) {
   const { user } = useApp();
   const hiddenKey = checklistHiddenKey(user?.id);
+  const mealDoneKey = checklistMealDoneKey(user?.id);
+  const moodDoneKey = checklistMoodDoneKey(user?.id);
   const hidden = useStoredFlag(hiddenKey);
   const pickTried = useStoredFlag(PICK_TRIED_KEY) === true;
+  const mealEverDone = useStoredFlag(mealDoneKey) === true;
+  const moodEverDone = useStoredFlag(moodDoneKey) === true;
+
+  const hasMealToday = (summary?.consumed.entries ?? 0) > 0;
+
+  useEffect(() => {
+    if (hasMealToday && !mealEverDone) writeFlag(mealDoneKey);
+  }, [hasMealToday, mealEverDone, mealDoneKey]);
+
+  useEffect(() => {
+    if (moodCheckedIn && !moodEverDone) writeFlag(moodDoneKey);
+  }, [moodCheckedIn, moodEverDone, moodDoneKey]);
+
+  // Wait for hydration (`null`) so we never flash, and respect dismissal at any progress level.
+  if (hidden !== false) return null;
 
   const steps: ChecklistStep[] = [
     {
@@ -49,20 +78,18 @@ export function StartChecklist({
     {
       title: "Catat makan pertama",
       why: "Asupin belajar dari apa yang kamu makan.",
-      done: (summary?.consumed.entries ?? 0) > 0,
+      done: hasMealToday || mealEverDone,
       action: { label: "Catat", href: "/tracker" },
     },
     {
       title: "Check-in mood",
       why: "Satu ketuk, dipakai di laporan mingguan.",
-      done: moodCheckedIn,
+      done: moodCheckedIn || moodEverDone,
       action: { label: "Check-in", reveal: "mood" },
     },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const nextIndex = steps.findIndex((s) => !s.done);
-
-  if (hidden && doneCount === steps.length) return null;
 
   if (doneCount === steps.length) {
     return (
@@ -83,20 +110,28 @@ export function StartChecklist({
 
   return (
     <Card className={className} aria-labelledby="start-checklist-title">
-      <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <Eyebrow className="mb-1">Panduan</Eyebrow>
+          <Eyebrow className="mb-1">Panduan awal</Eyebrow>
           <h2 id="start-checklist-title" className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
             Mulai di sini
           </h2>
           <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
-            Empat langkah kecil supaya Asupin benar-benar pas untukmu.
+            Empat langkah singkat untuk pengguna baru. Bisa ditutup kapan saja.
           </p>
         </div>
-        <Button variant="ghost" size="sm" className="shrink-0" onClick={startTour} title="Tur singkat tentang halaman ini">
-          <Compass size={16} aria-hidden="true" />
-          Lihat tur
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={startTour} title="Tur singkat tentang halaman ini">
+            <Compass size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">Lihat tur</span>
+          </Button>
+          <IconButton
+            label="Tutup panduan"
+            onClick={() => writeFlag(hiddenKey)}
+          >
+            <X size={16} aria-hidden="true" />
+          </IconButton>
+        </div>
       </div>
 
       <ProgressBar

@@ -7,6 +7,8 @@ export const GUIDE_EVENT = "asupin:guide";
 
 export const PICK_TRIED_KEY = "asupin_tried_pick";
 export const checklistHiddenKey = (userId: string | null | undefined) => `asupin_checklist_hidden_${userId || "anon"}`;
+export const checklistMealDoneKey = (userId: string | null | undefined) => `asupin_checklist_meal_${userId || "anon"}`;
+export const checklistMoodDoneKey = (userId: string | null | undefined) => `asupin_checklist_mood_${userId || "anon"}`;
 export const tourDoneKey = (userId: string | null | undefined) => `asupin_tour_done_${userId || "anon"}`;
 
 export function readFlag(key: string): boolean {
