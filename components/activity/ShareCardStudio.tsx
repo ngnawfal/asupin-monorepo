@@ -11,6 +11,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { Button, Eyebrow, IconButton } from "@/components/ds";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { ActivitySession, TrackPoint } from "@/lib/types";
 import {
   ACTIVITY_META,
@@ -28,6 +30,9 @@ const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; label: string }> = 
   "4:5": { w: 1080, h: 1350, label: "4:5 Feed" },
   "1:1": { w: 1080, h: 1080, label: "1:1 Square" },
 };
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 interface ShareCardStudioProps {
   session: ActivitySession;
@@ -109,8 +114,11 @@ export function ShareCardStudio({
   surplusKcal = 0,
   onNotify,
 }: ShareCardStudioProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useFocusTrap(open, dialogRef, onClose);
 
   const [aspect, setAspect] = useState<AspectKey>("9:16");
   const [bgMode, setBgMode] = useState<BgMode>("gradient");
@@ -172,29 +180,27 @@ export function ShareCardStudio({
       drawCoverImage(ctx, photoImg, w, h);
     } else if (bgMode === "gradient") {
       const grad = ctx.createLinearGradient(0, 0, w * 0.4, h);
-      grad.addColorStop(0, "#0b241c");
-      grad.addColorStop(0.5, "#113d2e");
-      grad.addColorStop(1, "#071812");
+      grad.addColorStop(0, "#0f2a1d");
+      grad.addColorStop(0.5, "#173b2a");
+      grad.addColorStop(1, "#091b12");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle editorial light glow
       const rad = ctx.createRadialGradient(
-        w * 0.78,
-        h * 0.28,
+        w * 0.8,
+        h * 0.24,
         40,
-        w * 0.78,
-        h * 0.28,
-        w * 0.75
+        w * 0.8,
+        h * 0.24,
+        w * 0.72
       );
-      rad.addColorStop(0, "rgba(52, 211, 153, 0.22)");
-      rad.addColorStop(1, "rgba(52, 211, 153, 0)");
+      rad.addColorStop(0, "rgba(212, 243, 106, 0.22)");
+      rad.addColorStop(1, "rgba(212, 243, 106, 0)");
       ctx.fillStyle = rad;
       ctx.fillRect(0, 0, w, h);
     }
-    // bgMode === "transparent" leaves alpha = 0
 
-    // 2. Vertical anchor matching the editorial floating style (top / center / bottom)
+    // 2. Vertical anchor (top / center / bottom)
     const blockH = aspect === "9:16" ? 560 : aspect === "4:5" ? 500 : 470;
     const bandY =
       position === "top"
@@ -203,7 +209,6 @@ export function ShareCardStudio({
           ? Math.round((h - blockH) / 2)
           : Math.round(h - blockH - h * (aspect === "9:16" ? 0.12 : 0.09));
 
-    // Soft invisible scrim ONLY on photo mode (never a boxy card!) so white/light text is readable on bright sky/trees
     if (bgMode === "photo" && photoImg && inkTheme !== "dark") {
       const scrim = ctx.createLinearGradient(
         0,
@@ -219,29 +224,26 @@ export function ShareCardStudio({
       ctx.fillRect(0, bandY - 140, w, blockH + 280);
     }
 
-    // Ink palette
     const primaryColor =
       inkTheme === "white"
         ? "#FFFFFF"
         : inkTheme === "emerald"
-          ? "#6EE7B7"
-          : "#0F172A";
+          ? "#D4F36A"
+          : "#0E1511";
     const labelColor =
       inkTheme === "white"
         ? "rgba(255,255,255,0.82)"
         : inkTheme === "emerald"
-          ? "rgba(236,253,245,0.88)"
-          : "rgba(15,23,42,0.72)";
+          ? "rgba(242,251,210,0.90)"
+          : "rgba(14,21,17,0.74)";
     const routeStroke =
       inkTheme === "white"
         ? "rgba(255,255,255,0.95)"
         : inkTheme === "emerald"
-          ? "#34D399"
-          : "#0F172A";
+          ? "#D4F36A"
+          : "#0E1511";
     const shadowColor =
-      inkTheme === "dark"
-        ? "rgba(255,255,255,0.45)"
-        : "rgba(0,0,0,0.58)";
+      inkTheme === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.58)";
 
     ctx.save();
     ctx.shadowColor = shadowColor;
@@ -249,7 +251,7 @@ export function ShareCardStudio({
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 3;
 
-    // 3. Build Left 2-Column Stat Grid (exact Strava editorial hierarchy from reference image)
+    // 3. Left 2-Column Stat Grid
     const isCycle = session.activity_type === "cycle";
     const distanceVal =
       session.distance_km > 0 ? `${session.distance_km.toFixed(2)} km` : "—";
@@ -331,7 +333,7 @@ export function ShareCardStudio({
     drawStatColumn(col1, col1X);
     drawStatColumn(col2, col2X);
 
-    // 4. Right Side — Floating Route Polyline (just like reference image!)
+    // 4. Right Side Floating Route Polyline
     if (hasRoute) {
       const routeBoxX = padSide + statsAreaW + 20;
       const routeBoxY = bandY + 12;
@@ -347,7 +349,6 @@ export function ShareCardStudio({
       );
 
       if (pts.length >= 2) {
-        // Subtle glow under route line
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
@@ -360,25 +361,22 @@ export function ShareCardStudio({
         ctx.lineJoin = "round";
         ctx.stroke();
 
-        // Start dot (subtle filled dot)
         const startPt = pts[0];
         const endPt = pts[pts.length - 1];
 
         ctx.beginPath();
         ctx.arc(startPt.x, startPt.y, 8, 0, Math.PI * 2);
-        ctx.fillStyle = inkTheme === "dark" ? "#1b7a56" : "#34D399";
+        ctx.fillStyle = inkTheme === "dark" ? "#1b7a56" : "#d4f36a";
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = primaryColor;
         ctx.stroke();
 
-        // End dot
         ctx.beginPath();
         ctx.arc(endPt.x, endPt.y, 7, 0, Math.PI * 2);
         ctx.fillStyle = primaryColor;
         ctx.fill();
 
-        // Optional clean tiny route labels like reference image (Thônes / Faverges style)
         if (showLocation) {
           ctx.font = "500 24px Inter, system-ui, -apple-system, sans-serif";
           ctx.fillStyle = labelColor;
@@ -405,7 +403,7 @@ export function ShareCardStudio({
       }
     }
 
-    // 5. Minimalist Brand & Date Footer/Header
+    // 5. Minimalist Brand & Date
     if (showBrand) {
       const dateStr = new Date(session.started_at).toLocaleDateString("id-ID", {
         day: "numeric",
@@ -422,11 +420,7 @@ export function ShareCardStudio({
       ctx.fillStyle = labelColor;
       ctx.font = "500 24px Inter, system-ui, -apple-system, sans-serif";
       ctx.textAlign = "right";
-      const metaRight =
-        showLocation && session.location_label
-          ? `${session.title} • ${dateStr}`
-          : `${session.title} • ${dateStr}`;
-      ctx.fillText(metaRight.slice(0, 42), w - padSide, brandY);
+      ctx.fillText(`${session.title} • ${dateStr}`.slice(0, 42), w - padSide, brandY);
     }
 
     ctx.restore();
@@ -446,9 +440,7 @@ export function ShareCardStudio({
   ]);
 
   useEffect(() => {
-    if (open) {
-      renderCanvas();
-    }
+    if (open) renderCanvas();
   }, [open, renderCanvas]);
 
   if (!open) return null;
@@ -509,7 +501,7 @@ export function ShareCardStudio({
       }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        onNotify?.("Fitur share tidak didukung browser ini, file diunduh.", "info");
+        onNotify?.("Browser belum mendukung share langsung — file diunduh.", "info");
         await handleDownload();
       }
     } finally {
@@ -517,72 +509,89 @@ export function ShareCardStudio({
     }
   };
 
+  const optionPill = (active: boolean) =>
+    `press inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
+      active
+        ? "bg-forest text-white shadow-xs"
+        : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+    }`;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
-      <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-emerald-100 overflow-hidden my-auto max-h-[94vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div
+        className="fixed inset-0 bg-ink-950/50 backdrop-blur-[2px]"
+        aria-hidden="true"
+        onClick={onClose}
+      />
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-studio-title"
+        className="anim-rise relative flex max-h-[93dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-surface shadow-float outline-none pb-[env(safe-area-inset-bottom)] sm:max-h-[90dvh] sm:rounded-3xl"
+      >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
+
         {/* Header */}
-        <div className="px-5 py-4 border-b border-emerald-100 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-[#1b7a56] text-white flex items-center justify-center">
-              <Camera className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-bold text-emerald-950 text-base leading-tight">
-                Studio Kartu Foto &amp; Jalur Lari
-              </h3>
-              <p className="text-xs text-emerald-700/80">
-                Foto diproses 100% di perangkatmu — aman &amp; langsung HD PNG
-              </p>
-            </div>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink-100 px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <Eyebrow className="mb-1">Bagikan aktivitas</Eyebrow>
+            <h2
+              id="share-studio-title"
+              className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
+            >
+              Studio Kartu Foto &amp; Jalur Lari
+            </h2>
+            <p className="mt-0.5 text-[12px] text-ink-500">
+              Foto diproses 100% di perangkatmu — aman &amp; langsung HD PNG.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-emerald-800 hover:bg-emerald-50 cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <IconButton label="Tutup studio foto" onClick={onClose}>
+            <X className="h-[18px] w-[18px]" aria-hidden="true" />
+          </IconButton>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5 p-5">
+        <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 md:grid-cols-12 sm:p-6">
           {/* Live Canvas Preview */}
-          <div className="md:col-span-6 flex flex-col items-center justify-center">
+          <div className="flex flex-col items-center justify-center md:col-span-6">
             <div
-              className="relative rounded-2xl overflow-hidden border border-emerald-200 shadow-lg flex items-center justify-center"
+              className="relative flex items-center justify-center overflow-hidden rounded-2xl ring-1 ring-ink-200 shadow-card"
               style={{
                 backgroundImage:
                   bgMode === "transparent"
-                    ? "linear-gradient(45deg, #d1d5db 25%, transparent 25%), linear-gradient(-45deg, #d1d5db 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d1d5db 75%), linear-gradient(-45deg, transparent 75%, #d1d5db 75%)"
+                    ? "linear-gradient(45deg, #d7dfda 25%, transparent 25%), linear-gradient(-45deg, #d7dfda 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d7dfda 75%), linear-gradient(-45deg, transparent 75%, #d7dfda 75%)"
                     : undefined,
                 backgroundSize: "18px 18px",
                 backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0px",
-                backgroundColor: bgMode === "transparent" ? "#f3f4f6" : "#0b241c",
+                backgroundColor: bgMode === "transparent" ? "#f4f6f5" : "#0f2a1d",
               }}
             >
               <canvas
                 ref={canvasRef}
-                className="block max-h-[58vh] w-auto max-w-full object-contain"
+                aria-label="Pratinjau kartu foto lari"
+                className="block max-h-[54dvh] w-auto max-w-full object-contain"
               />
             </div>
-            <p className="text-[11px] text-emerald-700/75 mt-2 text-center">
+            <p className="mt-2.5 text-center text-[12px] text-ink-500">
               {bgMode === "transparent"
-                ? "Mode Stiker Transparan: tempel langsung di atas foto/video IG Story!"
-                : "Tips: pakai tombol Posisi Overlay agar teks & rute pas di area kosong fotomu."}
+                ? "Mode Stiker Transparan: tempel langsung di atas foto/video IG Story."
+                : "Geser Posisi Overlay agar teks & rute pas di area kosong fotomu."}
             </p>
           </div>
 
           {/* Controls */}
-          <div className="md:col-span-6 space-y-4">
-            {/* Background Photo Picker */}
-            <div className="rounded-2xl bg-emerald-50/60 border border-emerald-100 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <ImageIcon className="h-3.5 w-3.5 text-[#1b7a56]" />
+          <div className="space-y-4 md:col-span-6">
+            {/* Background Picker */}
+            <div className="space-y-2.5 rounded-2xl bg-canvas p-3.5 ring-1 ring-ink-100">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-900">
+                  <ImageIcon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                   Background Foto / Stiker
                 </span>
                 {photoName && (
-                  <span className="text-[11px] text-emerald-700 truncate max-w-[140px]">
+                  <span className="max-w-[140px] truncate text-[11px] text-ink-500">
                     {photoName}
                   </span>
                 )}
@@ -600,36 +609,24 @@ export function ShareCardStudio({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                    bgMode === "photo"
-                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                  }`}
+                  className={optionPill(bgMode === "photo")}
                 >
-                  <Camera className="h-3.5 w-3.5" />
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                   Pilih Foto
                 </button>
                 <button
                   type="button"
                   onClick={() => setBgMode("gradient")}
-                  className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                    bgMode === "gradient"
-                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                  }`}
+                  className={optionPill(bgMode === "gradient")}
                 >
                   Gelap Elegan
                 </button>
                 <button
                   type="button"
                   onClick={() => setBgMode("transparent")}
-                  className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                    bgMode === "transparent"
-                      ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                      : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                  }`}
+                  className={optionPill(bgMode === "transparent")}
                 >
-                  <Layers className="h-3.5 w-3.5" />
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                   Stiker PNG
                 </button>
               </div>
@@ -637,20 +634,15 @@ export function ShareCardStudio({
 
             {/* Aspect Ratio */}
             <div>
-              <label className="block text-xs font-bold text-emerald-950 mb-1.5">
-                Rasio Gambar
-              </label>
+              <p className="mb-1.5 text-[12px] font-semibold text-ink-900">Rasio Gambar</p>
               <div className="grid grid-cols-3 gap-2">
                 {(Object.keys(ASPECT_DIMS) as AspectKey[]).map((key) => (
                   <button
                     key={key}
                     type="button"
+                    aria-pressed={aspect === key}
                     onClick={() => setAspect(key)}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                      aspect === key
-                        ? "bg-emerald-950 text-white border-emerald-950"
-                        : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                    }`}
+                    className={optionPill(aspect === key)}
                   >
                     {ASPECT_DIMS[key].label}
                   </button>
@@ -658,15 +650,15 @@ export function ShareCardStudio({
               </div>
             </div>
 
-            {/* Overlay Vertical Position */}
+            {/* Vertical Position */}
             <div>
-              <label className="block text-xs font-bold text-emerald-950 mb-1.5">
+              <p className="mb-1.5 text-[12px] font-semibold text-ink-900">
                 Posisi Statistik &amp; Jalur
-              </label>
+              </p>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    { key: "top", label: "Atas (Ala Strava)" },
+                    { key: "top", label: "Atas" },
                     { key: "center", label: "Tengah" },
                     { key: "bottom", label: "Bawah" },
                   ] as const
@@ -674,12 +666,9 @@ export function ShareCardStudio({
                   <button
                     key={item.key}
                     type="button"
+                    aria-pressed={position === item.key}
                     onClick={() => setPosition(item.key)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                      position === item.key
-                        ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                        : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                    }`}
+                    className={optionPill(position === item.key)}
                   >
                     {item.label}
                   </button>
@@ -689,26 +678,23 @@ export function ShareCardStudio({
 
             {/* Ink Theme */}
             <div>
-              <label className="block text-xs font-bold text-emerald-950 mb-1.5">
+              <p className="mb-1.5 text-[12px] font-semibold text-ink-900">
                 Warna Teks &amp; Garis Rute
-              </label>
+              </p>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    { key: "white", label: "Putih Klasik" },
-                    { key: "emerald", label: "Hijau Asupin" },
-                    { key: "dark", label: "Gelap (Langit Terang)" },
+                    { key: "white", label: "Putih" },
+                    { key: "emerald", label: "Lime Asupin" },
+                    { key: "dark", label: "Gelap" },
                   ] as const
                 ).map((item) => (
                   <button
                     key={item.key}
                     type="button"
+                    aria-pressed={inkTheme === item.key}
                     onClick={() => setInkTheme(item.key)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                      inkTheme === item.key
-                        ? "bg-emerald-950 text-white border-emerald-950"
-                        : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                    }`}
+                    className={optionPill(inkTheme === item.key)}
                   >
                     {item.label}
                   </button>
@@ -716,13 +702,13 @@ export function ShareCardStudio({
               </div>
             </div>
 
-            {/* Toggles */}
+            {/* Optional Toggles */}
             <div className="flex flex-wrap gap-2">
               {[
                 {
                   active: showLocation,
                   toggle: () => setShowLocation((v) => !v),
-                  label: "Label Lokasi Rute",
+                  label: "Label lokasi rute",
                 },
                 {
                   active: showBrand,
@@ -732,56 +718,57 @@ export function ShareCardStudio({
                 {
                   active: showNutritionTag,
                   toggle: () => setShowNutritionTag((v) => !v),
-                  label: "Target Bakar Gizi",
+                  label: "Target bakar gizi",
                 },
               ].map((t) => (
                 <button
                   key={t.label}
                   type="button"
+                  aria-pressed={t.active}
                   onClick={t.toggle}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                  className={`press inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
                     t.active
-                      ? "bg-emerald-50 text-[#1b7a56] border-[#1b7a56]"
-                      : "bg-white text-emerald-800/70 border-emerald-200"
+                      ? "bg-brand-soft text-brand-deep ring-1 ring-brand/40"
+                      : "bg-surface text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50"
                   }`}
                 >
-                  {t.active && <Check className="h-3 w-3" />}
+                  {t.active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                   {t.label}
                 </button>
               ))}
             </div>
 
             {!hasRoute && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 rounded-2xl bg-lime-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-800">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden="true" />
                 <span>
-                  Sesi ini dicatat manual tanpa jalur GPS, jadi kartu menampilkan
-                  statistik lengkap saja. Rekam pakai GPS Live untuk menampilkan
-                  jalur rute otomatis!
+                  Sesi manual tidak punya jalur GPS, jadi kartu menampilkan statistik lengkap.
+                  Rekam GPS Live atau Buat Rute untuk memunculkan garis jalur!
                 </span>
               </div>
             )}
 
-            {/* Download / Share Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
+            {/* Export Actions */}
+            <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+              <Button
+                variant="primary"
+                size="md"
                 disabled={exporting}
                 onClick={handleDownload}
-                className="flex-1 py-3 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#156546] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
+                className="flex-1"
               >
-                <Download className="h-4 w-4" />
+                <Download className="h-4 w-4" aria-hidden="true" />
                 {bgMode === "transparent" ? "Unduh Stiker PNG" : "Unduh Foto HD"}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
                 disabled={exporting}
                 onClick={handleShare}
-                className="py-3 px-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-4 w-4" aria-hidden="true" />
                 Bagikan
-              </button>
+              </Button>
             </div>
           </div>
         </div>

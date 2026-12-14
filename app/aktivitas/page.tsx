@@ -6,6 +6,8 @@ import {
   Activity,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Flame,
   Footprints,
@@ -18,6 +20,7 @@ import {
   Play,
   Plus,
   Radio,
+  RefreshCw,
   Route as RouteIcon,
   ShieldAlert,
   Sparkles,
@@ -28,6 +31,15 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import {
+  Button,
+  Card,
+  CardHeader,
+  Eyebrow,
+  IconButton,
+  Segmented,
+  StatCard,
+} from "@/components/ds";
 import { RouteBuilderPanel } from "@/components/activity/RouteBuilderPanel";
 import { RouteMiniPreview } from "@/components/activity/RouteMiniPreview";
 import { ShareCardStudio } from "@/components/activity/ShareCardStudio";
@@ -55,9 +67,7 @@ const RunMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-72 sm:h-80 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xs text-emerald-800">
-        Memuat peta jalur...
-      </div>
+      <div className="skeleton h-72 sm:h-80 !rounded-2xl" aria-hidden="true" />
     ),
   }
 );
@@ -82,6 +92,12 @@ const MANUAL_TYPES: ActivityType[] = [
   "workout",
 ];
 
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
+const FIELD =
+  "h-11 w-full rounded-full bg-ink-50 px-4 text-sm text-ink-950 ring-1 ring-inset ring-ink-100 transition-colors placeholder:text-ink-500 hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
 }
@@ -100,6 +116,8 @@ export default function AktivitasPage() {
     points: RouteCoord[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   // Live GPS Recorder state
   const [activityType, setActivityType] = useState<ActivityType>("jog");
@@ -126,11 +144,12 @@ export default function AktivitasPage() {
   const [manualNotes, setManualNotes] = useState("");
   const [savingManual, setSavingManual] = useState(false);
 
-  // History detail & Share Card Studio
+  // History detail, 2-step delete & Share Card Studio
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [shareSession, setShareSession] = useState<ActivitySession | null>(
     null
   );
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Refs for stable GPS callbacks
@@ -154,6 +173,7 @@ export default function AktivitasPage() {
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [recData, listData, routesData] = await Promise.all([
         api.getActivityRecommendation(),
@@ -164,12 +184,12 @@ export default function AktivitasPage() {
       setHistory(listData);
       setSavedRoutes(routesData.items);
     } catch (err) {
-      toast(
+      const msg =
         err instanceof ApiError
           ? err.message
-          : "Gagal memuat data aktivitas.",
-        "error"
-      );
+          : "Gagal memuat data aktivitas.";
+      setLoadError(msg);
+      toast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -188,15 +208,22 @@ export default function AktivitasPage() {
         setRec(recData);
         setHistory(listData);
         setSavedRoutes(routesData.items);
+        setLoadError(null);
+        // Auto-expand exercise options only when user actually has a nutrition surplus
+        if (
+          recData.status === "surplus_calories" ||
+          recData.status === "surplus_macro"
+        ) {
+          setShowSuggestions(true);
+        }
       })
       .catch((err) => {
         if (cancelled) return;
-        toast(
+        const msg =
           err instanceof ApiError
             ? err.message
-            : "Gagal memuat data aktivitas.",
-          "error"
-        );
+            : "Gagal memuat data aktivitas.";
+        setLoadError(msg);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -204,7 +231,7 @@ export default function AktivitasPage() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, isAuthenticated, toast]);
+  }, [authReady, isAuthenticated]);
 
   // Live 1-second timer while recording/paused
   useEffect(() => {
@@ -234,7 +261,9 @@ export default function AktivitasPage() {
   const acquireWakeLock = useCallback(async () => {
     try {
       const nav = navigator as Navigator & {
-        wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
+        wakeLock?: {
+          request: (type: "screen") => Promise<WakeLockSentinelLike>;
+        };
       };
       if (nav.wakeLock) {
         wakeLockRef.current = await nav.wakeLock.request("screen");
@@ -246,13 +275,16 @@ export default function AktivitasPage() {
   }, []);
 
   const stopGpsWatch = useCallback(() => {
-    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+    if (
+      watchIdRef.current !== null &&
+      typeof navigator !== "undefined" &&
+      navigator.geolocation
+    ) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
   }, []);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopGpsWatch();
@@ -298,7 +330,10 @@ export default function AktivitasPage() {
         const pt: TrackPoint = {
           lat: latitude,
           lng: longitude,
-          alt: typeof altitude === "number" && Number.isFinite(altitude) ? altitude : null,
+          alt:
+            typeof altitude === "number" && Number.isFinite(altitude)
+              ? altitude
+              : null,
           acc: accuracy,
           ts: pos.timestamp || Date.now(),
         };
@@ -314,11 +349,11 @@ export default function AktivitasPage() {
         }
 
         const segM = haversineMeters(prev.lat, prev.lng, pt.lat, pt.lng);
-        if (segM < 2.5) return; // stationary jitter filter
+        if (segM < 2.5) return;
 
         const dtSec = Math.max(0.5, (pt.ts - prev.ts) / 1000);
         const maxSpeed = ACTIVITY_META[activityTypeRef.current].maxSpeedMps;
-        if (segM / dtSec > maxSpeed && segM > 25) return; // teleport jump filter
+        if (segM / dtSec > maxSpeed && segM > 25) return;
 
         lastKeptPointRef.current = pt;
         setDistanceM((d) => d + segM);
@@ -344,7 +379,7 @@ export default function AktivitasPage() {
             "Izin lokasi ditolak. Aktifkan izin GPS di browser untuk merekam jalur lari."
           );
         } else {
-          setGpsError("Mencari sinyal GPS... pastikan berada di area terbuka.");
+          setGpsError("Mencari sinyal GPS… pastikan berada di area terbuka.");
         }
       },
       {
@@ -469,6 +504,7 @@ export default function AktivitasPage() {
     setDeletingId(id);
     try {
       await api.deleteActivitySession(id);
+      setConfirmDeleteId(null);
       toast("Sesi aktivitas dihapus.", "info");
       if (justSavedSession?.id === id) setJustSavedSession(null);
       await fetchAll();
@@ -514,7 +550,6 @@ export default function AktivitasPage() {
     setShareSession(sample);
   };
 
-  // Live computed metrics
   const liveDistanceKm = distanceM / 1000;
   const livePaceSecPerKm =
     distanceM >= 30 && movingSec > 0 ? movingSec / liveDistanceKm : null;
@@ -540,317 +575,366 @@ export default function AktivitasPage() {
     );
   }, [manualType, manualMinutes, manualKm, weightKg]);
 
-  const statusTone =
-    rec?.status === "surplus_calories"
-      ? "from-amber-500 via-orange-500 to-emerald-700"
-      : rec?.status === "surplus_macro"
-        ? "from-teal-600 via-[#1b7a56] to-emerald-800"
-        : "from-[#1b7a56] via-[#156949] to-[#0f4c34]";
+  const hasSurplus =
+    rec?.status === "surplus_calories" || rec?.status === "surplus_macro";
 
   return (
     <AppShell
       title="Aktivitas & Lari"
-      subtitle="Seimbangkan surplus gizi dengan rekam lari GPS ala Strava & kartu foto rute"
+      subtitle="Rekam lari GPS, gambar rute sendiri, dan seimbangkan surplus kalori."
       action={
-        <button
-          type="button"
-          onClick={openSampleStudio}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 cursor-pointer"
-        >
-          <Camera className="h-4 w-4 text-[#1b7a56]" />
-          Coba Studio Foto
-        </button>
+        <Button variant="secondary" size="md" onClick={openSampleStudio}>
+          <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
+          Coba studio foto
+        </Button>
       }
     >
-      <div className="space-y-6">
-        {/* Nutrition-Surplus Exercise Recommendation Banner */}
-        {loading && !rec ? (
-          <div className="rounded-3xl bg-white border border-emerald-100 p-8 flex items-center justify-center gap-3 text-emerald-800">
-            <Loader2 className="h-5 w-5 animate-spin text-[#1b7a56]" />
-            <span className="text-sm font-medium">
-              Menganalisis keseimbangan gizi hari ini...
-            </span>
+      <div className="space-y-5">
+        {/* Inline Error Retry State */}
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-3xl bg-coral-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:pl-5"
+          >
+            <p className="text-sm text-ink-900">{loadError}</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={fetchAll}
+              className="self-start sm:self-auto"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Coba lagi
+            </Button>
           </div>
+        )}
+
+        {/* Compact Forest Hero Strip — keeps Primary Tabs + Map near top on mobile */}
+        {loading && !rec ? (
+          <div className="skeleton h-36 !rounded-3xl" aria-hidden="true" />
         ) : (
           rec && (
-            <section className="space-y-4">
-              <div
-                className={`rounded-3xl bg-gradient-to-br ${statusTone} text-white p-5 sm:p-6 shadow-sm relative overflow-hidden`}
-              >
-                <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-                <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-                  <div className="max-w-xl space-y-2">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">
-                      <Zap className="h-3.5 w-3.5" />
-                      <span>
+            <section className="space-y-3" aria-label="Keseimbangan kalori dan saran gerak">
+              <Card tone="forest">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="min-w-0 max-w-xl space-y-1.5">
+                    <Eyebrow className="!text-lime">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                         {rec.calorie_surplus_kcal > 0
-                          ? `Surplus Kalori +${rec.calorie_surplus_kcal} kkal`
+                          ? `Surplus kalori +${rec.calorie_surplus_kcal} kkal`
                           : rec.carbs_surplus_g >= 35
-                            ? `Surplus Karbo +${Math.round(rec.carbs_surplus_g)} g`
-                            : "Keseimbangan Gizi & Gerak"}
+                            ? `Surplus karbo +${Math.round(rec.carbs_surplus_g)} g`
+                            : "Keseimbangan gizi & gerak"}
                       </span>
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                    </Eyebrow>
+                    <h2 className="text-[20px] font-semibold leading-snug tracking-[-0.02em] text-white sm:text-[22px]">
                       {rec.headline}
                     </h2>
-                    <p className="text-sm text-white/90 leading-relaxed">
+                    <p className="text-[13px] leading-relaxed text-white/80">
                       {rec.summary}
                     </p>
                   </div>
 
-                  {/* Net Calorie Snapshot */}
-                  <div className="grid grid-cols-3 gap-2.5 shrink-0">
-                    <div className="rounded-2xl bg-white/15 backdrop-blur-xs px-3.5 py-2.5 text-center">
-                      <p className="text-[11px] text-white/80">Asupan</p>
-                      <p className="text-base sm:text-lg font-bold">
-                        {rec.consumed_kcal}
-                      </p>
-                      <p className="text-[10px] text-white/75">kkal</p>
-                    </div>
-                    <div className="rounded-2xl bg-white/15 backdrop-blur-xs px-3.5 py-2.5 text-center">
-                      <p className="text-[11px] text-white/80">Terbakar</p>
-                      <p className="text-base sm:text-lg font-bold text-emerald-200">
-                        −{rec.burned_today_kcal}
-                      </p>
-                      <p className="text-[10px] text-white/75">kkal</p>
-                    </div>
-                    <div className="rounded-2xl bg-white/20 backdrop-blur-xs px-3.5 py-2.5 text-center border border-white/20">
-                      <p className="text-[11px] text-white/85">Net Kalori</p>
-                      <p className="text-base sm:text-lg font-bold">
-                        {rec.net_kcal}
-                      </p>
-                      <p className="text-[10px] text-white/80">
-                        / {rec.target_kcal}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Exercise Medical Guard Notes */}
-              {rec.medical_notes.length > 0 && (
-                <div className="rounded-2xl bg-amber-50 border border-amber-200/80 p-4 space-y-1.5">
-                  <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
-                    Exercise Medical Guard (Sesuai Profil Medismu)
-                  </p>
-                  <ul className="space-y-1 text-xs text-amber-900/90 list-disc pl-5">
-                    {rec.medical_notes.map((note, idx) => (
-                      <li key={idx}>{note}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* 3 Recommended Exercise Options */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                {rec.options.map((opt) => (
-                  <div
-                    key={opt.activity_type}
-                    className={`rounded-2xl bg-white p-4 border transition-all flex flex-col justify-between gap-3 ${
-                      opt.recommended
-                        ? "border-[#1b7a56] ring-1 ring-[#1b7a56]/20 shadow-xs"
-                        : "border-emerald-100"
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-emerald-950 text-sm">
-                          {opt.label}
-                        </span>
-                        {opt.recommended ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-[#1b7a56] text-[10px] font-bold">
-                            Paling Pas
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-emerald-700/75 font-medium">
-                            {opt.intensity}
-                          </span>
-                        )}
+                  {/* Compact Net Calories + Toggle Suggestions */}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+                    <dl className="grid grid-cols-3 gap-2">
+                      <div className="glass rounded-2xl px-3 py-2 text-center">
+                        <dt className="text-[11px] text-white/75">Asupan</dt>
+                        <dd className="num text-[15px] font-semibold text-white sm:text-[17px]">
+                          {rec.consumed_kcal}
+                        </dd>
                       </div>
-
-                      <div className="flex items-baseline gap-3 text-emerald-950">
-                        <span className="text-xl font-bold">
-                          {opt.duration_min} mnt
-                        </span>
-                        {opt.estimated_distance_km > 0 && (
-                          <span className="text-xs font-semibold text-emerald-700">
-                            ≈ {opt.estimated_distance_km} km
-                          </span>
-                        )}
-                        <span className="ml-auto text-xs font-bold text-orange-600">
-                          ~{opt.estimated_kcal} kkal
-                        </span>
+                      <div className="glass rounded-2xl px-3 py-2 text-center">
+                        <dt className="text-[11px] text-white/75">Terbakar</dt>
+                        <dd className="num text-[15px] font-semibold text-lime sm:text-[17px]">
+                          −{rec.burned_today_kcal}
+                        </dd>
                       </div>
-
-                      <p className="text-xs text-emerald-800/80 leading-relaxed">
-                        {opt.reason}
-                      </p>
-                      <p className="text-[11px] text-emerald-700/70">
-                        Target ritme: {opt.target_pace_label}
-                      </p>
-                    </div>
+                      <div className="glass rounded-2xl px-3 py-2 text-center">
+                        <dt className="text-[11px] text-white/80">Net</dt>
+                        <dd className="num text-[15px] font-semibold text-white sm:text-[17px]">
+                          {rec.net_kcal}
+                          <span className="block text-[10px] font-normal text-white/70">
+                            /{rec.target_kcal}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
 
                     <button
                       type="button"
-                      disabled={recState !== "idle"}
-                      onClick={() => startRecording(opt.activity_type)}
-                      className={`w-full py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
-                        opt.recommended
-                          ? "bg-[#1b7a56] hover:bg-[#156546] text-white"
-                          : "bg-emerald-50 hover:bg-emerald-100 text-[#1b7a56]"
+                      aria-expanded={showSuggestions}
+                      onClick={() => setShowSuggestions((v) => !v)}
+                      className={`press inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-[12px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime ${
+                        hasSurplus
+                          ? "bg-lime text-forest hover:brightness-95"
+                          : "bg-white/15 text-white ring-1 ring-inset ring-white/25 hover:bg-white/25"
                       }`}
                     >
-                      <Play className="h-3.5 w-3.5" />
-                      Mulai Rekam {opt.label}
+                      <span>
+                        {showSuggestions
+                          ? "Sembunyikan saran olahraga"
+                          : `Lihat ${rec.options.length} saran olahraga`}
+                      </span>
+                      {showSuggestions ? (
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
-                ))}
-              </div>
+                </div>
+              </Card>
+
+              {/* Expandable Medical Guard + 3 Recommended Options */}
+              {showSuggestions && (
+                <div className="anim-rise space-y-3">
+                  {rec.medical_notes.length > 0 && (
+                    <div className="rounded-3xl bg-coral-soft p-4">
+                      <p className="flex items-center gap-1.5 text-[12px] font-semibold text-coral-deep">
+                        <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Exercise Medical Guard (sesuai profil medismu)
+                      </p>
+                      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[12px] leading-relaxed text-ink-800">
+                        {rec.medical_notes.map((note, idx) => (
+                          <li key={idx}>{note}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {rec.options.map((opt) => (
+                      <Card
+                        key={opt.activity_type}
+                        tight
+                        className={`flex flex-col justify-between gap-3 ${
+                          opt.recommended ? "ring-2 ring-brand" : ""
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[15px] font-semibold text-ink-950">
+                              {opt.label}
+                            </span>
+                            {opt.recommended ? (
+                              <span className="rounded-full bg-lime px-2.5 py-0.5 text-[11px] font-semibold text-forest">
+                                Paling pas
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-ink-500">
+                                {opt.intensity}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="num flex items-baseline gap-2.5 text-ink-950">
+                            <span className="text-[20px] font-semibold">
+                              {opt.duration_min} mnt
+                            </span>
+                            {opt.estimated_distance_km > 0 && (
+                              <span className="text-[12px] font-medium text-ink-600">
+                                ≈ {opt.estimated_distance_km} km
+                              </span>
+                            )}
+                            <span className="ml-auto text-[12px] font-semibold text-brand-deep">
+                              ~{opt.estimated_kcal} kkal
+                            </span>
+                          </p>
+
+                          <p className="text-[12px] leading-relaxed text-ink-600">
+                            {opt.reason}
+                          </p>
+                          <p className="text-[11px] text-ink-500">
+                            Target ritme: {opt.target_pace_label}
+                          </p>
+                        </div>
+
+                        <Button
+                          variant={opt.recommended ? "primary" : "secondary"}
+                          size="sm"
+                          disabled={recState !== "idle"}
+                          onClick={() => startRecording(opt.activity_type)}
+                          className="w-full"
+                        >
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          Mulai rekam {opt.label}
+                        </Button>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )
         )}
 
-        {/* Just Saved Banner with 1-Tap Share Card Studio CTA */}
+        {/* Just Saved Session Banner */}
         {justSavedSession && (
-          <div className="rounded-2xl bg-emerald-950 text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
-            <div className="flex items-center gap-3.5">
-              <div className="h-11 w-11 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="font-bold text-sm sm:text-base">
+          <div
+            role="status"
+            className="surface-forest flex flex-col justify-between gap-3 rounded-3xl p-4 shadow-float sm:flex-row sm:items-center sm:p-5"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-lime">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white sm:text-base">
                   {justSavedSession.title} tersimpan!
                 </p>
-                <p className="text-xs text-emerald-200/90 mt-0.5">
-                  {justSavedSession.distance_km.toFixed(2)} km •{" "}
-                  {formatDurationClock(justSavedSession.moving_sec)} •{" "}
-                  {formatPaceWithUnit(justSavedSession.avg_pace_sec_per_km)} •{" "}
+                <p className="num mt-0.5 text-[12px] text-white/80">
+                  {justSavedSession.distance_km.toFixed(2)} km ·{" "}
+                  {formatDurationClock(justSavedSession.moving_sec)} ·{" "}
+                  {formatPaceWithUnit(justSavedSession.avg_pace_sec_per_km)} ·{" "}
                   {justSavedSession.calories_burned} kkal
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="lime"
+              size="md"
               onClick={() => setShareSession(justSavedSession)}
-              className="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              className="shrink-0"
             >
-              <Camera className="h-4 w-4" />
-              Buat Kartu Foto &amp; Jalur
-            </button>
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              Buat kartu foto
+            </Button>
           </div>
         )}
 
-        {/* Mode Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-emerald-100 w-full sm:w-fit">
-          {(
-            [
-              { key: "record", label: "Rekam GPS Live", icon: Radio },
+        {/* Primary Mode Switcher (Soft Future Segmented Control) */}
+        <div className="overflow-x-auto pb-1">
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            label="Mode aktivitas"
+            className="w-max min-w-full sm:w-auto sm:min-w-0"
+            options={[
               {
-                key: "routes",
-                label: `Buat Rute${savedRoutes.length > 0 ? ` (${savedRoutes.length})` : ""}`,
-                icon: RouteIcon,
+                value: "record",
+                label: (
+                  <>
+                    <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                    Rekam GPS
+                  </>
+                ),
               },
-              { key: "manual", label: "Catat Manual", icon: Plus },
               {
-                key: "history",
-                label: `Riwayat (${history?.items.length ?? 0})`,
-                icon: History,
+                value: "routes",
+                label: (
+                  <>
+                    <RouteIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    Buat rute
+                  </>
+                ),
+                count: savedRoutes.length > 0 ? savedRoutes.length : undefined,
               },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setTab(item.key)}
-                className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#1b7a56] text-white shadow-xs"
-                    : "text-emerald-900/75 hover:bg-emerald-50"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+              {
+                value: "manual",
+                label: (
+                  <>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Manual
+                  </>
+                ),
+              },
+              {
+                value: "history",
+                label: (
+                  <>
+                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    Riwayat
+                  </>
+                ),
+                count: history?.items.length ?? 0,
+              },
+            ]}
+          />
         </div>
 
         {/* TAB 1: LIVE GPS RUN RECORDER */}
         {tab === "record" && (
-          <section className="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-6 shadow-xs space-y-5">
-            {/* Activity Type Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-1.5">
-                {RECORDABLE_TYPES.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    disabled={recState !== "idle"}
-                    onClick={() => setActivityType(t)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-55 ${
-                      activityType === t
-                        ? "bg-emerald-950 text-white border-emerald-950"
-                        : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                    }`}
-                  >
-                    {ACTIVITY_META[t].label}
-                  </button>
-                ))}
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Pilih jenis olahraga"
+              >
+                {RECORDABLE_TYPES.map((t) => {
+                  const active = activityType === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      disabled={recState !== "idle"}
+                      aria-pressed={active}
+                      onClick={() => setActivityType(t)}
+                      className={`press inline-flex h-9 items-center rounded-full px-3.5 text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-55 ${FOCUS} ${
+                        active
+                          ? "bg-forest text-white"
+                          : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+                      }`}
+                    >
+                      {ACTIVITY_META[t].label}
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* GPS & WakeLock Status */}
-              <div className="flex items-center gap-2 text-[11px] font-medium">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                 {gpsAccuracy !== null && (
                   <span
-                    className={`px-2.5 py-1 rounded-full border ${
+                    className={`rounded-full px-2.5 py-1 ${
                       gpsAccuracy <= 20
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                        : "bg-amber-50 text-amber-800 border-amber-200"
+                        ? "bg-brand-soft text-brand-deep"
+                        : "bg-coral-soft text-coral-deep"
                     }`}
                   >
                     GPS ±{gpsAccuracy}m
                   </span>
                 )}
                 {wakeLockActive && (
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-[#1b7a56] border border-emerald-200">
-                    Layar Aktif
+                  <span className="rounded-full bg-mint-soft px-2.5 py-1 text-forest">
+                    Layar aktif
                   </span>
                 )}
               </div>
             </div>
 
             {gpsError && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
+              <p
+                role="alert"
+                className="rounded-2xl bg-coral-soft px-4 py-2.5 text-[13px] text-ink-900"
+              >
                 {gpsError}
-              </div>
+              </p>
             )}
 
             {guideRoute && (
-              <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-sky-950">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Navigation className="h-4 w-4 text-sky-600 shrink-0" />
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-telang-soft px-4 py-2.5 text-[12px] text-ink-900">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Navigation
+                    className="h-4 w-4 shrink-0 text-telang"
+                    aria-hidden="true"
+                  />
                   <span className="truncate">
-                    Panduan Rute Aktif: <strong>{guideRoute.name}</strong> (
-                    {guideRoute.distanceKm.toFixed(2)} km — garis putus-putus
-                    biru)
+                    Panduan rute: <strong>{guideRoute.name}</strong> (
+                    {guideRoute.distanceKm.toFixed(2)} km · garis biru)
                   </span>
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  label="Lepas panduan rute"
                   onClick={() => setGuideRoute(null)}
-                  className="p-1 rounded-lg text-sky-700 hover:bg-sky-100 cursor-pointer shrink-0"
-                  title="Lepas panduan rute"
+                  className="!h-8 !w-8"
                 >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </IconButton>
               </div>
             )}
 
-            {/* Live Map */}
             <RunMap
               points={points}
               guidePoints={guideRoute?.points}
@@ -858,148 +942,164 @@ export default function AktivitasPage() {
               live={recState === "recording"}
             />
 
-            {/* Live Strava-style Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3.5">
-                <p className="text-[11px] font-medium text-emerald-800/75 flex items-center gap-1">
-                  <Footprints className="h-3.5 w-3.5 text-[#1b7a56]" />
+            {/* Live Strava-style Stats */}
+            <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-2xl bg-ink-50 px-3.5 py-3">
+                <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-600">
+                  <Footprints className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                   Jarak
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums mt-0.5">
+                </dt>
+                <dd className="num mt-0.5 text-[22px] font-semibold text-ink-950 sm:text-[26px]">
                   {liveDistanceKm.toFixed(2)}
-                  <span className="text-xs font-semibold text-emerald-700 ml-1">
+                  <span className="ml-1 text-[12px] font-normal text-ink-600">
                     km
                   </span>
-                </p>
+                </dd>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3.5">
-                <p className="text-[11px] font-medium text-emerald-800/75 flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-[#1b7a56]" />
-                  Waktu Gerak
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums mt-0.5">
+              <div className="rounded-2xl bg-ink-50 px-3.5 py-3">
+                <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-600">
+                  <Clock className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  Waktu gerak
+                </dt>
+                <dd className="num mt-0.5 text-[22px] font-semibold text-ink-950 sm:text-[26px]">
                   {formatDurationClock(movingSec)}
-                </p>
+                </dd>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3.5">
-                <p className="text-[11px] font-medium text-emerald-800/75 flex items-center gap-1">
-                  <Activity className="h-3.5 w-3.5 text-[#1b7a56]" />
-                  {activityType === "cycle" ? "Kecepatan" : "Pace Rata-rata"}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums mt-0.5">
+              <div className="rounded-2xl bg-ink-50 px-3.5 py-3">
+                <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-600">
+                  <Activity className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  {activityType === "cycle" ? "Kecepatan" : "Pace"}
+                </dt>
+                <dd className="num mt-0.5 text-[22px] font-semibold text-ink-950 sm:text-[26px]">
                   {activityType === "cycle"
                     ? liveSpeedKmh
-                      ? `${liveSpeedKmh.toFixed(1)}`
+                      ? liveSpeedKmh.toFixed(1)
                       : "--.-"
                     : formatPaceWithUnit(livePaceSecPerKm).replace(" /km", "")}
-                  <span className="text-xs font-semibold text-emerald-700 ml-1">
+                  <span className="ml-1 text-[12px] font-normal text-ink-600">
                     {activityType === "cycle" ? "km/j" : "/km"}
                   </span>
-                </p>
+                </dd>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3.5">
-                <p className="text-[11px] font-medium text-emerald-800/75 flex items-center gap-1">
-                  <Flame className="h-3.5 w-3.5 text-orange-500" />
-                  Kalori Terbakar
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums mt-0.5">
+              <div className="rounded-2xl bg-brand-soft/65 px-3.5 py-3">
+                <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-700">
+                  <Flame className="h-3.5 w-3.5 text-brand-deep" aria-hidden="true" />
+                  Terbakar
+                </dt>
+                <dd className="num mt-0.5 text-[22px] font-semibold text-forest sm:text-[26px]">
                   {liveCalories}
-                  <span className="text-xs font-semibold text-emerald-700 ml-1">
+                  <span className="ml-1 text-[12px] font-normal text-ink-700">
                     kkal
                   </span>
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            {/* Optional title & notes when recording/paused */}
             {recState !== "idle" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label htmlFor="live-session-title" className="sr-only">
+                  Judul aktivitas
+                </label>
                 <input
+                  id="live-session-title"
                   type="text"
                   value={sessionTitle}
                   onChange={(e) => setSessionTitle(e.target.value)}
                   placeholder="Judul aktivitas (opsional, mis. Lari Sore Simpang Lima)"
-                  className="rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                  className={FIELD}
                 />
+                <label htmlFor="live-session-notes" className="sr-only">
+                  Catatan singkat
+                </label>
                 <input
+                  id="live-session-notes"
                   type="text"
                   value={sessionNotes}
                   onChange={(e) => setSessionNotes(e.target.value)}
                   placeholder="Catatan singkat (opsional)"
-                  className="rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                  className={FIELD}
                 />
               </div>
             )}
 
-            {/* Recorder Controls */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {recState === "idle" ? (
-                <button
-                  type="button"
-                  disabled={savingSession}
-                  onClick={() => startRecording()}
-                  className="flex-1 sm:flex-initial px-7 py-3.5 rounded-2xl bg-[#1b7a56] hover:bg-[#156546] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  Mulai Rekam {ACTIVITY_META[activityType].label}
-                </button>
+                <>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={savingSession}
+                    onClick={() => startRecording()}
+                    className="flex-1 sm:flex-initial"
+                  >
+                    <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                    Mulai rekam {ACTIVITY_META[activityType].label}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setTab("routes")}
+                  >
+                    <RouteIcon className="h-4 w-4 text-brand" aria-hidden="true" />
+                    Buat rute dulu
+                  </Button>
+                </>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant={recState === "recording" ? "secondary" : "brand"}
+                    size="lg"
                     onClick={togglePause}
-                    className={`px-5 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 cursor-pointer ${
-                      recState === "recording"
-                        ? "bg-amber-500 hover:bg-amber-600 text-white"
-                        : "bg-[#1b7a56] hover:bg-[#156546] text-white"
-                    }`}
                   >
                     {recState === "recording" ? (
                       <>
-                        <Pause className="h-4 w-4" /> Jeda
+                        <Pause className="h-4 w-4" aria-hidden="true" /> Jeda
                       </>
                     ) : (
                       <>
-                        <Play className="h-4 w-4" /> Lanjut
+                        <Play className="h-4 w-4" aria-hidden="true" /> Lanjut
                       </>
                     )}
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="lg"
                     disabled={savingSession}
                     onClick={finishAndSave}
-                    className="flex-1 sm:flex-initial px-6 py-3.5 rounded-2xl bg-emerald-950 hover:bg-emerald-900 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="flex-1 sm:flex-initial"
                   >
                     {savingSession ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2
+                        className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <Square className="h-4 w-4 fill-current" />
+                      <Square className="h-4 w-4 fill-current" aria-hidden="true" />
                     )}
-                    Selesai &amp; Simpan
-                  </button>
+                    Selesai &amp; simpan
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="lg"
                     onClick={discardRecording}
-                    className="px-4 py-3.5 rounded-2xl border border-red-200 text-red-600 hover:bg-red-50 font-semibold text-sm cursor-pointer"
                   >
                     Batal
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
 
-            <p className="text-[11px] text-emerald-700/75 leading-relaxed">
-              Tips GPS Web: biarkan layar browser tetap terbuka saat berlari
-              agar sinyal GPS &amp; jalur terekam mulus ({points.length} titik
-              rute terekam, elevasi +{Math.round(elevationGainM)} m).{" "}
-              {rec?.disclaimer}
+            <p className="text-[12px] leading-relaxed text-ink-500">
+              Tips GPS: biarkan browser tetap terbuka saat berlari agar jalur
+              terekam mulus ({points.length} titik, elevasi +
+              {Math.round(elevationGainM)} m). {rec?.disclaimer}
             </p>
-          </section>
+          </Card>
         )}
 
         {/* TAB 2: CUSTOM ROUTE BUILDER */}
@@ -1022,7 +1122,7 @@ export default function AktivitasPage() {
               setSessionTitle(r.name);
               setTab("record");
               toast(
-                `Rute "${r.name}" dipasang di peta live! Klik Mulai Rekam saat siap berlari.`,
+                `Rute "${r.name}" dipasang di peta live! Klik Mulai rekam saat siap.`,
                 "success"
               );
             }}
@@ -1038,31 +1138,28 @@ export default function AktivitasPage() {
 
         {/* TAB 3: QUICK MANUAL / INDOOR LOG */}
         {tab === "manual" && (
-          <section className="bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs max-w-2xl">
-            <h3 className="font-bold text-emerald-950 text-base mb-1">
-              Catat Aktivitas Manual / Indoor
-            </h3>
-            <p className="text-xs text-emerald-700/80 mb-5">
-              Cocok untuk treadmill, gym, sepeda statis, atau olahraga yang lupa
-              direkam GPS. Kalori dihitung otomatis pakai standar MET &amp;
-              berat badan profilmu ({Math.round(weightKg)} kg).
-            </p>
+          <Card className="max-w-2xl">
+            <CardHeader
+              title="Catat aktivitas manual / indoor"
+              description={`Untuk treadmill, gym, atau aktivitas tanpa GPS. Dihitung otomatis sesuai berat profil (${Math.round(weightKg)} kg).`}
+            />
 
             <form onSubmit={handleSaveManual} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-emerald-950 mb-1.5">
-                  Jenis Olahraga
-                </label>
-                <div className="flex flex-wrap gap-2">
+                <p className="mb-2 text-[12px] font-semibold text-ink-700">
+                  Jenis olahraga
+                </p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis olahraga manual">
                   {MANUAL_TYPES.map((t) => (
                     <button
                       key={t}
                       type="button"
+                      aria-pressed={manualType === t}
                       onClick={() => setManualType(t)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
+                      className={`press inline-flex h-9 items-center rounded-full px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
                         manualType === t
-                          ? "bg-[#1b7a56] text-white border-[#1b7a56]"
-                          : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                          ? "bg-forest text-white"
+                          : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
                       }`}
                     >
                       {ACTIVITY_META[t].label}
@@ -1071,26 +1168,34 @@ export default function AktivitasPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-emerald-950 mb-1">
+                  <label
+                    htmlFor="manual-duration"
+                    className="mb-1.5 block text-[12px] font-semibold text-ink-700"
+                  >
                     Durasi (menit)
                   </label>
                   <input
+                    id="manual-duration"
                     type="number"
                     min={1}
                     max={720}
                     required
                     value={manualMinutes}
                     onChange={(e) => setManualMinutes(e.target.value)}
-                    className="w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                    className={`num ${FIELD}`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-emerald-950 mb-1">
+                  <label
+                    htmlFor="manual-distance"
+                    className="mb-1.5 block text-[12px] font-semibold text-ink-700"
+                  >
                     Jarak (km, opsional)
                   </label>
                   <input
+                    id="manual-distance"
                     type="number"
                     min={0}
                     max={250}
@@ -1098,161 +1203,169 @@ export default function AktivitasPage() {
                     value={manualKm}
                     onChange={(e) => setManualKm(e.target.value)}
                     placeholder="mis. 3.5"
-                    className="w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                    className={`num ${FIELD}`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-emerald-950 mb-1">
-                  Judul Aktivitas (opsional)
+                <label
+                  htmlFor="manual-title"
+                  className="mb-1.5 block text-[12px] font-semibold text-ink-700"
+                >
+                  Judul aktivitas (opsional)
                 </label>
                 <input
+                  id="manual-title"
                   type="text"
                   value={manualTitle}
                   onChange={(e) => setManualTitle(e.target.value)}
                   placeholder="mis. Treadmill sore habis makan nasi padang"
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                  className={FIELD}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-emerald-950 mb-1">
+                <label
+                  htmlFor="manual-notes"
+                  className="mb-1.5 block text-[12px] font-semibold text-ink-700"
+                >
                   Catatan (opsional)
                 </label>
                 <input
+                  id="manual-notes"
                   type="text"
                   value={manualNotes}
                   onChange={(e) => setManualNotes(e.target.value)}
-                  placeholder="mis. Badan terasa jauh lebih enteng"
-                  className="w-full rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+                  placeholder="mis. Badan terasa jauh lebih segar"
+                  className={FIELD}
                 />
               </div>
 
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-3.5 flex items-center justify-between">
-                <span className="text-xs font-medium text-emerald-900">
-                  Estimasi Kalori Terbakar
+              <div className="flex items-center justify-between rounded-2xl bg-brand-soft/65 px-4 py-3">
+                <span className="text-[13px] font-medium text-ink-800">
+                  Estimasi kalori terbakar
                 </span>
-                <span className="text-lg font-bold text-[#1b7a56]">
+                <span className="num text-[18px] font-semibold text-forest">
                   ~{manualEstimatedKcal} kkal
                 </span>
               </div>
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="lg"
                 disabled={savingManual}
-                className="w-full py-3 rounded-xl bg-[#1b7a56] hover:bg-[#156546] text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full"
               >
                 {savingManual ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                 )}
-                Simpan Aktivitas
-              </button>
+                Simpan aktivitas
+              </Button>
             </form>
-          </section>
+          </Card>
         )}
 
-        {/* TAB 3: ACTIVITY HISTORY & SHARE STUDIO */}
+        {/* TAB 4: ACTIVITY HISTORY & SHARE STUDIO */}
         {tab === "history" && (
-          <section className="space-y-4">
+          <section className="space-y-4" aria-label="Riwayat aktivitas">
             {history && history.summary.total_sessions > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white rounded-2xl border border-emerald-100 p-3.5">
-                  <p className="text-[11px] text-emerald-700/80">Total Sesi</p>
-                  <p className="text-xl font-bold text-emerald-950">
-                    {history.summary.total_sessions}
-                  </p>
-                </div>
-                <div className="bg-white rounded-2xl border border-emerald-100 p-3.5">
-                  <p className="text-[11px] text-emerald-700/80">Total Jarak</p>
-                  <p className="text-xl font-bold text-emerald-950">
-                    {history.summary.total_distance_km.toFixed(2)} km
-                  </p>
-                </div>
-                <div className="bg-white rounded-2xl border border-emerald-100 p-3.5">
-                  <p className="text-[11px] text-emerald-700/80">
-                    Total Terbakar
-                  </p>
-                  <p className="text-xl font-bold text-[#1b7a56]">
-                    {history.summary.total_calories_burned.toLocaleString("id-ID")}{" "}
-                    kkal
-                  </p>
-                </div>
-                <div className="bg-white rounded-2xl border border-emerald-100 p-3.5">
-                  <p className="text-[11px] text-emerald-700/80">
-                    Total Durasi
-                  </p>
-                  <p className="text-xl font-bold text-emerald-950">
-                    {Math.round(history.summary.total_duration_sec / 60)} mnt
-                  </p>
-                </div>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <StatCard
+                  icon={Activity}
+                  tint="mint"
+                  label="Total sesi"
+                  value={history.summary.total_sessions}
+                  unit="sesi"
+                />
+                <StatCard
+                  icon={Footprints}
+                  tint="lime"
+                  label="Total jarak"
+                  value={history.summary.total_distance_km.toFixed(2)}
+                  unit="km"
+                />
+                <StatCard
+                  icon={Flame}
+                  tint="teal"
+                  label="Total terbakar"
+                  value={history.summary.total_calories_burned.toLocaleString("id-ID")}
+                  unit="kkal"
+                />
+                <StatCard
+                  icon={Clock}
+                  tint="sky"
+                  label="Total durasi"
+                  value={Math.round(history.summary.total_duration_sec / 60)}
+                  unit="mnt"
+                />
               </div>
             )}
 
-            {!history || history.items.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-emerald-100 p-10 text-center space-y-3">
-                <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-[#1b7a56] flex items-center justify-center mx-auto">
-                  <Footprints className="h-6 w-6" />
-                </div>
-                <h3 className="font-bold text-emerald-950 text-base">
+            {loading && !history ? (
+              <div className="space-y-3" aria-hidden="true">
+                <div className="skeleton h-28 !rounded-3xl" />
+                <div className="skeleton h-28 !rounded-3xl" />
+              </div>
+            ) : !history || history.items.length === 0 ? (
+              <Card className="py-10 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-deep">
+                  <Footprints className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-3 text-base font-semibold text-ink-950">
                   Belum ada aktivitas terekam
                 </h3>
-                <p className="text-xs text-emerald-800/75 max-w-md mx-auto">
-                  Mulai rekam lari GPS atau catat jalan cepat pertamamu untuk
-                  menyeimbangkan asupan harian dan bikin kartu foto rute ala
-                  Strava!
+                <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">
+                  Mulai rekam lari GPS, gambar rute sendiri, atau catat jalan
+                  cepat pertamamu untuk menyeimbangkan asupan harian.
                 </p>
-                <div className="flex flex-wrap justify-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setTab("record")}
-                    className="px-4 py-2 rounded-xl bg-[#1b7a56] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Rekam GPS Sekarang
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openSampleStudio}
-                    className="px-4 py-2 rounded-xl bg-emerald-50 text-[#1b7a56] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Lihat Pratinjau Kartu Foto
-                  </button>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <Button variant="primary" size="sm" onClick={() => setTab("record")}>
+                    Rekam GPS sekarang
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={openSampleStudio}>
+                    <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    Pratinjau kartu foto
+                  </Button>
                 </div>
-              </div>
+              </Card>
             ) : (
               <div className="space-y-3">
                 {history.items.map((item) => {
                   const isExpanded = expandedId === item.id;
                   const hasPts = item.route_points && item.route_points.length >= 2;
+                  const confirming = confirmDeleteId === item.id;
+                  const busy = deletingId === item.id;
+
                   return (
-                    <div
-                      key={item.id}
-                      className="bg-white rounded-2xl border border-emerald-100 p-4 sm:p-5 shadow-xs space-y-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3.5 min-w-0">
+                    <Card key={item.id} tight className="space-y-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 items-start gap-3">
                           {hasPts ? (
-                            <div className="rounded-xl bg-emerald-50/80 border border-emerald-100 p-1 shrink-0">
+                            <div className="shrink-0 rounded-2xl bg-canvas p-1 ring-1 ring-ink-100">
                               <RouteMiniPreview
                                 points={item.route_points}
-                                className="w-16 h-16"
+                                className="h-16 w-16"
                               />
                             </div>
                           ) : (
-                            <div className="h-14 w-14 rounded-xl bg-emerald-50 text-[#1b7a56] flex items-center justify-center shrink-0">
-                              <Footprints className="h-6 w-6" />
-                            </div>
+                            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-deep">
+                              <Footprints className="h-6 w-6" aria-hidden="true" />
+                            </span>
                           )}
 
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#1b7a56] text-[10px] font-bold">
+                              <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-deep">
                                 {item.activity_label}
                               </span>
-                              <span className="text-[11px] text-emerald-700/75">
+                              <span className="text-[12px] text-ink-500">
                                 {new Date(item.started_at).toLocaleDateString(
                                   "id-ID",
                                   {
@@ -1265,103 +1378,125 @@ export default function AktivitasPage() {
                                 )}
                               </span>
                               {item.location_label && (
-                                <span className="text-[11px] text-emerald-700/75 inline-flex items-center gap-0.5">
-                                  <MapPin className="h-3 w-3" />
+                                <span className="inline-flex items-center gap-0.5 text-[12px] text-ink-500">
+                                  <MapPin className="h-3 w-3" aria-hidden="true" />
                                   {item.location_label}
                                 </span>
                               )}
                             </div>
 
-                            <h4 className="font-bold text-emerald-950 text-base truncate mt-0.5">
+                            <h3 className="mt-1 truncate text-base font-semibold text-ink-950">
                               {item.title}
-                            </h4>
+                            </h3>
 
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-900 mt-1.5">
+                            <div className="num mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-ink-700">
                               {item.distance_km > 0 && (
-                                <span className="font-bold">
+                                <span className="font-semibold text-ink-950">
                                   {item.distance_km.toFixed(2)} km
                                 </span>
                               )}
-                              <span>
-                                {formatDurationClock(item.moving_sec)}
-                              </span>
+                              <span>{formatDurationClock(item.moving_sec)}</span>
                               {item.avg_pace_sec_per_km && (
-                                <span className="font-semibold text-[#1b7a56]">
+                                <span className="font-semibold text-brand-deep">
                                   {formatPaceWithUnit(item.avg_pace_sec_per_km)}
                                 </span>
                               )}
-                              <span className="font-bold text-orange-600">
+                              <span className="font-semibold text-ink-950">
                                 {item.calories_burned} kkal
                               </span>
                               {item.elevation_gain_m > 0 && (
-                                <span className="inline-flex items-center gap-0.5 text-emerald-700/80">
-                                  <Mountain className="h-3 w-3" />+
-                                  {Math.round(item.elevation_gain_m)} m
+                                <span className="inline-flex items-center gap-0.5 text-ink-500">
+                                  <Mountain className="h-3.5 w-3.5" aria-hidden="true" />
+                                  +{Math.round(item.elevation_gain_m)} m
                                 </span>
                               )}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
+                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                          <Button
+                            variant="primary"
+                            size="sm"
                             onClick={() => setShareSession(item)}
-                            className="px-3 py-2 rounded-xl bg-[#1b7a56] hover:bg-[#156546] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Camera className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Kartu Foto</span>
-                          </button>
+                            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                            Kartu foto
+                          </Button>
                           {hasPts && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() =>
                                 setExpandedId(isExpanded ? null : item.id)
                               }
-                              className="px-2.5 py-2 rounded-xl border border-emerald-200 text-emerald-900 hover:bg-emerald-50 text-xs font-semibold cursor-pointer"
                             >
-                              {isExpanded ? "Tutup" : "Peta"}
-                            </button>
+                              {isExpanded ? "Tutup peta" : "Lihat peta"}
+                            </Button>
                           )}
-                          <button
-                            type="button"
-                            disabled={deletingId === item.id}
-                            onClick={() => handleDeleteSession(item.id)}
-                            title="Hapus sesi"
-                            className="p-2 rounded-xl text-emerald-700 hover:bg-red-50 hover:text-red-600 cursor-pointer disabled:opacity-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {confirming ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleDeleteSession(item.id)}
+                                aria-label={`Ya, hapus ${item.title}`}
+                                className="press inline-flex h-9 items-center rounded-full bg-coral-deep px-3 text-[12px] font-semibold text-white hover:brightness-95 cursor-pointer disabled:opacity-60"
+                              >
+                                {busy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                                ) : (
+                                  "Ya, hapus"
+                                )}
+                              </button>
+                              <IconButton
+                                label="Batal hapus"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="!h-9 !w-9"
+                              >
+                                <X className="h-4 w-4" aria-hidden="true" />
+                              </IconButton>
+                            </div>
+                          ) : (
+                            <IconButton
+                              label={`Hapus ${item.title}`}
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              className="hover:text-coral-deep"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </IconButton>
+                          )}
                         </div>
                       </div>
 
                       {item.notes && (
-                        <p className="text-xs text-emerald-800/80 bg-emerald-50/50 rounded-xl px-3 py-2">
+                        <p className="rounded-2xl bg-ink-50 px-3.5 py-2 text-[12px] text-ink-700">
                           {item.notes}
                         </p>
                       )}
 
                       {isExpanded && hasPts && (
-                        <div className="pt-2 space-y-3 border-t border-emerald-100">
+                        <div className="space-y-3 border-t border-ink-100 pt-3">
                           <RunMap
                             points={item.route_points}
                             heightClass="h-64"
                           />
                           {item.splits && item.splits.length > 0 && (
                             <div className="space-y-1.5">
-                              <p className="text-xs font-bold text-emerald-950">
-                                Split per Kilometer
+                              <p className="text-[12px] font-semibold text-ink-900">
+                                Split per kilometer
                               </p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 {item.splits.map((sp) => (
                                   <div
                                     key={sp.km}
-                                    className="rounded-xl bg-emerald-50/70 px-3 py-2 text-xs flex items-center justify-between"
+                                    className="flex items-center justify-between rounded-2xl bg-ink-50 px-3 py-2 text-[12px]"
                                   >
-                                    <span className="font-semibold text-emerald-800">
+                                    <span className="font-medium text-ink-600">
                                       KM {sp.km}
                                     </span>
-                                    <span className="font-bold text-emerald-950">
+                                    <span className="num font-semibold text-ink-950">
                                       {formatPaceWithUnit(sp.pace_sec_per_km)}
                                     </span>
                                   </div>
@@ -1371,7 +1506,7 @@ export default function AktivitasPage() {
                           )}
                         </div>
                       )}
-                    </div>
+                    </Card>
                   );
                 })}
               </div>
@@ -1380,7 +1515,6 @@ export default function AktivitasPage() {
         )}
       </div>
 
-      {/* Strava-style Share Card Studio Modal */}
       {shareSession && (
         <ShareCardStudio
           session={shareSession}

@@ -14,10 +14,11 @@ import {
   Navigation,
   Play,
   RotateCcw,
-  Route as RouteIcon,
   Trash2,
   Undo2,
+  X,
 } from "lucide-react";
+import { Button, Card, CardHeader, IconButton, Segmented } from "@/components/ds";
 import { RouteMiniPreview } from "@/components/activity/RouteMiniPreview";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -42,9 +43,7 @@ const RouteBuilderMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-80 sm:h-96 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xs text-emerald-800">
-        Memuat peta Route Builder...
-      </div>
+      <div className="skeleton h-80 sm:h-96 !rounded-2xl" aria-hidden="true" />
     ),
   }
 );
@@ -65,6 +64,9 @@ const TYPICAL_SPEED_KMH: Record<ActivityType, number> = {
   cycle: 17.0,
   workout: 5.0,
 };
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 function totalDistanceM(pts: RouteCoord[]): number {
   let sum = 0;
@@ -125,6 +127,7 @@ export function RouteBuilderPanel({
   const [routeName, setRouteName] = useState("");
   const [savingRoute, setSavingRoute] = useState(false);
   const [loggingComplete, setLoggingComplete] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const snapProfile: "foot" | "bike" =
@@ -137,7 +140,6 @@ export function RouteBuilderPanel({
     [routingMode, snapProfile, waypoints]
   );
 
-  // Async OSRM snap only when in road mode with >= 2 waypoints
   useEffect(() => {
     if (!snapKey) return;
     let cancelled = false;
@@ -171,8 +173,10 @@ export function RouteBuilderPanel({
     };
   }, [snapKey, snapProfile, waypoints]);
 
-  const snapping = Boolean(snapKey) && snappedResult?.key !== snapKey && snappingKey === snapKey;
-  const activeSnap = snapKey && snappedResult?.key === snapKey ? snappedResult : null;
+  const snapping =
+    Boolean(snapKey) && snappedResult?.key !== snapKey && snappingKey === snapKey;
+  const activeSnap =
+    snapKey && snappedResult?.key === snapKey ? snappedResult : null;
   const activePolyline =
     activeSnap && activeSnap.points.length >= 2 ? activeSnap.points : waypoints;
   const distanceM = useMemo(() => {
@@ -182,34 +186,38 @@ export function RouteBuilderPanel({
   }, [waypoints, activeSnap]);
   const snapFallbackNotice = Boolean(activeSnap && !activeSnap.snapped);
 
-  const handleAddPoint = useCallback((coord: RouteCoord) => {
-    setWaypoints((prev) => {
-      if (prev.length >= 40) return prev;
-      const next = [...prev, coord];
-      if (routingMode === "road" && next.length >= 2) {
-        setSnappingKey(
-          `${snapProfile}:${next.map((w) => `${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join(";")}`
-        );
-      }
-      return next;
-    });
-  }, [routingMode, snapProfile]);
+  const handleAddPoint = useCallback(
+    (coord: RouteCoord) => {
+      setWaypoints((prev) => {
+        if (prev.length >= 40) return prev;
+        const next = [...prev, coord];
+        if (routingMode === "road" && next.length >= 2) {
+          setSnappingKey(
+            `${snapProfile}:${next.map((w) => `${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join(";")}`
+          );
+        }
+        return next;
+      });
+    },
+    [routingMode, snapProfile]
+  );
 
-  const handleMovePoint = useCallback((idx: number, coord: RouteCoord) => {
-    setWaypoints((prev) => {
-      const next = prev.map((p, i) => (i === idx ? coord : p));
-      if (routingMode === "road" && next.length >= 2) {
-        setSnappingKey(
-          `${snapProfile}:${next.map((w) => `${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join(";")}`
-        );
-      }
-      return next;
-    });
-  }, [routingMode, snapProfile]);
+  const handleMovePoint = useCallback(
+    (idx: number, coord: RouteCoord) => {
+      setWaypoints((prev) => {
+        const next = prev.map((p, i) => (i === idx ? coord : p));
+        if (routingMode === "road" && next.length >= 2) {
+          setSnappingKey(
+            `${snapProfile}:${next.map((w) => `${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join(";")}`
+          );
+        }
+        return next;
+      });
+    },
+    [routingMode, snapProfile]
+  );
 
-  const handleUndo = () => {
-    setWaypoints((prev) => prev.slice(0, -1));
-  };
+  const handleUndo = () => setWaypoints((prev) => prev.slice(0, -1));
 
   const handleCloseLoop = () => {
     if (waypoints.length < 2) return;
@@ -285,7 +293,10 @@ export function RouteBuilderPanel({
     setLoggingComplete(true);
     try {
       const now = Date.now();
-      const stepMs = Math.max(1000, Math.round((sec * 1000) / Math.max(1, pts.length - 1)));
+      const stepMs = Math.max(
+        1000,
+        Math.round((sec * 1000) / Math.max(1, pts.length - 1))
+      );
       const startedMs = now - sec * 1000;
       const trackPts: TrackPoint[] = pts.map((p, i) => ({
         lat: p.lat,
@@ -324,6 +335,7 @@ export function RouteBuilderPanel({
     setDeletingId(id);
     try {
       await api.deleteActivityRoute(id);
+      setConfirmDeleteId(null);
       onNotify("Rute tersimpan dihapus.", "info");
       await onRoutesChanged();
     } catch (err) {
@@ -337,7 +349,8 @@ export function RouteBuilderPanel({
   };
 
   const loadRouteIntoBuilder = (r: ActivityRoute) => {
-    const pts = r.waypoints.length >= 2 ? r.waypoints : r.route_points.slice(0, 20);
+    const pts =
+      r.waypoints.length >= 2 ? r.waypoints : r.route_points.slice(0, 20);
     const prof = r.activity_type === "cycle" ? "bike" : "foot";
     const key =
       r.routing_mode === "road" && pts.length >= 2
@@ -361,64 +374,46 @@ export function RouteBuilderPanel({
   };
 
   return (
-    <div className="space-y-6">
-      <section className="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-bold text-emerald-950 text-base flex items-center gap-2">
-              <RouteIcon className="h-4 w-4 text-[#1b7a56]" />
-              Buat Rute Lari Sendiri
-            </h3>
-            <p className="text-xs text-emerald-700/80 mt-0.5">
-              Tap titik di peta untuk bikin rute (pin bisa digeser). Bisa ikuti
-              jalan otomatis atau bebas di lapangan/taman.
-            </p>
-          </div>
-
-          {/* Routing mode toggle */}
-          <div className="inline-flex rounded-xl bg-emerald-50 p-1 border border-emerald-100 shrink-0">
-            <button
-              type="button"
-              onClick={() => setRoutingMode("road")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                routingMode === "road"
-                  ? "bg-[#1b7a56] text-white shadow-xs"
-                  : "text-emerald-900 hover:bg-emerald-100/70"
-              }`}
-            >
-              Ikuti Jalan
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoutingMode("freehand")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                routingMode === "freehand"
-                  ? "bg-[#1b7a56] text-white shadow-xs"
-                  : "text-emerald-900 hover:bg-emerald-100/70"
-              }`}
-            >
-              Garis Bebas
-            </button>
-          </div>
-        </div>
+    <div className="space-y-5">
+      <Card>
+        <CardHeader
+          title="Buat rute lari sendiri"
+          description="Tap titik di peta untuk membentuk jalur (pin bisa digeser)."
+          action={
+            <Segmented
+              value={routingMode}
+              onChange={setRoutingMode}
+              label="Mode jalur peta"
+              size="sm"
+              options={[
+                { value: "road", label: "Ikuti jalan" },
+                { value: "freehand", label: "Garis bebas" },
+              ]}
+            />
+          }
+        />
 
         {/* Activity Type Pills + Map Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {ROUTE_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setActivityType(t)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                  activityType === t
-                    ? "bg-emerald-950 text-white border-emerald-950"
-                    : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
-                }`}
-              >
-                {ACTIVITY_META[t].label}
-              </button>
-            ))}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jenis olahraga rute">
+            {ROUTE_TYPES.map((t) => {
+              const active = activityType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActivityType(t)}
+                  className={`press inline-flex h-9 items-center rounded-full px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
+                    active
+                      ? "bg-forest text-white"
+                      : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
+                  }`}
+                >
+                  {ACTIVITY_META[t].label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -426,33 +421,32 @@ export function RouteBuilderPanel({
               type="button"
               disabled={waypoints.length === 0}
               onClick={handleUndo}
-              className="px-2.5 py-1.5 rounded-xl border border-emerald-200 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              className={`press inline-flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[12px] font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 cursor-pointer disabled:opacity-40 ${FOCUS}`}
             >
-              <Undo2 className="h-3.5 w-3.5" />
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               Undo
             </button>
             <button
               type="button"
               disabled={waypoints.length < 2}
               onClick={handleCloseLoop}
-              className="px-2.5 py-1.5 rounded-xl border border-emerald-200 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              className={`press inline-flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[12px] font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 cursor-pointer disabled:opacity-40 ${FOCUS}`}
             >
-              <CornerUpLeft className="h-3.5 w-3.5" />
-              Tutup Loop
+              <CornerUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Tutup loop
             </button>
             <button
               type="button"
               disabled={waypoints.length === 0}
               onClick={handleReset}
-              className="px-2.5 py-1.5 rounded-xl border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              className={`press inline-flex h-9 items-center gap-1 rounded-full bg-coral-soft px-3 text-[12px] font-semibold text-coral-deep hover:brightness-95 cursor-pointer disabled:opacity-40 ${FOCUS}`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
             </button>
           </div>
         </div>
 
-        {/* Interactive Map */}
         <RouteBuilderMap
           center={center}
           waypoints={waypoints}
@@ -462,90 +456,93 @@ export function RouteBuilderPanel({
         />
 
         {snapping && (
-          <p className="text-xs text-[#1b7a56] flex items-center gap-1.5">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Menyesuaikan jalur mengikuti jalan...
+          <p role="status" className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-brand">
+            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            Menyesuaikan jalur mengikuti jalan…
           </p>
         )}
         {snapFallbackNotice && !snapping && (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            Server routing jalan sedang sibuk — rute sementara memakai garis
-            lurus antar titik (tetap bisa disimpan &amp; dipakai).
+          <p className="mt-3 rounded-2xl bg-lime-soft px-3.5 py-2.5 text-[12px] text-ink-800">
+            Server routing jalan sedang sibuk — rute sementara memakai garis lurus antar titik
+            (tetap bisa disimpan &amp; dipakai).
           </p>
         )}
 
         {/* Live Route Stats */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3">
-            <p className="text-[11px] text-emerald-800/75 flex items-center gap-1">
-              <Footprints className="h-3.5 w-3.5 text-[#1b7a56]" />
-              Jarak Rute
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-emerald-950 tabular-nums mt-0.5">
+        <dl className="mt-4 grid grid-cols-3 gap-2.5">
+          <div className="rounded-2xl bg-ink-50 px-3.5 py-3">
+            <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-600">
+              <Footprints className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              Jarak rute
+            </dt>
+            <dd className="num mt-0.5 text-[18px] font-semibold text-ink-950 sm:text-[22px]">
               {distanceKm.toFixed(2)}{" "}
-              <span className="text-xs font-semibold text-emerald-700">km</span>
-            </p>
+              <span className="text-[12px] font-normal text-ink-600">km</span>
+            </dd>
           </div>
-          <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3">
-            <p className="text-[11px] text-emerald-800/75">Est. Durasi</p>
-            <p className="text-xl sm:text-2xl font-bold text-emerald-950 tabular-nums mt-0.5">
+          <div className="rounded-2xl bg-ink-50 px-3.5 py-3">
+            <dt className="text-[11px] font-medium text-ink-600">Est. durasi</dt>
+            <dd className="num mt-0.5 text-[18px] font-semibold text-ink-950 sm:text-[22px]">
               {estSec > 0 ? formatDurationClock(estSec) : "--:--"}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3">
-            <p className="text-[11px] text-emerald-800/75 flex items-center gap-1">
-              <Flame className="h-3.5 w-3.5 text-orange-500" />
-              Est. Kalori
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-[#1b7a56] tabular-nums mt-0.5">
+          <div className="rounded-2xl bg-brand-soft/65 px-3.5 py-3">
+            <dt className="flex items-center gap-1 text-[11px] font-medium text-ink-700">
+              <Flame className="h-3.5 w-3.5 text-brand-deep" aria-hidden="true" />
+              Est. kalori
+            </dt>
+            <dd className="num mt-0.5 text-[18px] font-semibold text-forest sm:text-[22px]">
               ~{estKcal}{" "}
-              <span className="text-xs font-semibold text-emerald-700">
-                kkal
-              </span>
-            </p>
+              <span className="text-[12px] font-normal text-ink-700">kkal</span>
+            </dd>
           </div>
-        </div>
+        </dl>
 
-        {/* Nutrition Target Match Banner */}
         {estKcal > 0 && burnTargetKcal > 0 && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200/70 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-[#1b7a56] shrink-0" />
+          <div className="mt-3 flex items-center gap-2 rounded-2xl bg-mint-soft px-3.5 py-2.5 text-[12px] text-ink-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-deep" aria-hidden="true" />
             <span>
               {estKcal >= burnTargetKcal
-                ? `Mantap! Rute ${distanceKm.toFixed(2)} km ini sudah cukup menutup 100% target gerak hari ini (${burnTargetKcal} kkal).`
-                : `Rute ini membakar sekitar ${Math.round((estKcal / burnTargetKcal) * 100)}% dari target gerak hari ini (${burnTargetKcal} kkal). Tambah titik lagi bila ingin lebih jauh!`}
+                ? `Rute ${distanceKm.toFixed(2)} km ini sudah menutup 100% target gerak hari ini (${burnTargetKcal} kkal).`
+                : `Rute ini membakar ~${Math.round((estKcal / burnTargetKcal) * 100)}% dari target gerak hari ini (${burnTargetKcal} kkal).`}
             </span>
           </div>
         )}
 
         {/* Save & Action Controls */}
-        <div className="pt-1 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="mt-4 space-y-2.5 border-t border-ink-100 pt-4">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="custom-route-name" className="sr-only">
+              Nama rute
+            </label>
             <input
+              id="custom-route-name"
               type="text"
               value={routeName}
               onChange={(e) => setRouteName(e.target.value)}
               placeholder={`Nama rute (mis. Loop ${locationLabel.split(",")[0]} ${distanceKm > 0 ? distanceKm.toFixed(1) : "3.0"}K)`}
-              className="flex-1 rounded-xl border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-[#1b7a56]/30"
+              className="h-11 flex-1 rounded-full bg-ink-50 px-4 text-sm text-ink-950 ring-1 ring-inset ring-ink-100 placeholder:text-ink-500 hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               disabled={savingRoute || activePolyline.length < 2}
               onClick={handleSaveRoute}
-              className="px-4 py-2.5 rounded-xl bg-white border border-emerald-300 text-emerald-950 hover:bg-emerald-50 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 shrink-0"
+              className="shrink-0"
             >
               {savingRoute ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <Bookmark className="h-4 w-4 text-[#1b7a56]" />
+                <Bookmark className="h-4 w-4 text-brand" aria-hidden="true" />
               )}
-              Simpan Rute
-            </button>
+              Simpan rute
+            </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <button
-              type="button"
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              variant="primary"
+              size="md"
               disabled={activePolyline.length < 2}
               onClick={() =>
                 onFollowRoute({
@@ -557,13 +554,14 @@ export function RouteBuilderPanel({
                   points: activePolyline,
                 })
               }
-              className="flex-1 py-3 px-4 rounded-xl bg-[#1b7a56] hover:bg-[#156546] text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-45"
+              className="flex-1"
             >
-              <Navigation className="h-4 w-4" />
-              Ikuti Rute &amp; Rekam GPS
-            </button>
-            <button
-              type="button"
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              Ikuti rute &amp; rekam GPS
+            </Button>
+            <Button
+              variant="brand"
+              size="md"
               disabled={loggingComplete || activePolyline.length < 2}
               onClick={() =>
                 handleLogCompletedRoute(
@@ -575,132 +573,159 @@ export function RouteBuilderPanel({
                     `${ACTIVITY_META[activityType].label} ${distanceKm.toFixed(1)} km`
                 )
               }
-              className="py-3 px-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
             >
               {loggingComplete ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <Camera className="h-4 w-4" />
+                <Camera className="h-4 w-4" aria-hidden="true" />
               )}
-              Catat Selesai &amp; Buat Kartu Foto
-            </button>
+              Catat selesai &amp; kartu foto
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
 
       {/* Saved Routes Library */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h4 className="font-bold text-emerald-950 text-sm sm:text-base">
-            Rute Tersimpan ({savedRoutes.length})
-          </h4>
-        </div>
+      <Card>
+        <CardHeader
+          title={`Rute tersimpan (${savedRoutes.length})`}
+          description="Pakai ulang rute favoritmu sebagai panduan garis biru di peta live."
+        />
 
         {savedRoutes.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-emerald-100 p-6 text-center text-xs text-emerald-800/75">
-            Belum ada rute tersimpan. Gambar rute favoritmu di peta atas lalu
-            klik <strong>Simpan Rute</strong> agar bisa dipakai ulang kapan
-            saja!
+          <div className="rounded-2xl bg-ink-50 p-6 text-center text-sm text-ink-600">
+            Belum ada rute tersimpan. Gambar rute di peta atas lalu klik{" "}
+            <strong className="font-semibold text-ink-900">Simpan rute</strong>.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {savedRoutes.map((r) => (
-              <div
-                key={r.id}
-                className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs flex flex-col justify-between gap-3"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="rounded-xl bg-emerald-50/80 border border-emerald-100 p-1 shrink-0">
-                    <RouteMiniPreview
-                      points={toTrackPoints(r.route_points)}
-                      className="w-16 h-16"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#1b7a56] text-[10px] font-bold">
-                        {r.activity_label}
-                      </span>
-                      <span className="text-[10px] text-emerald-700/75 font-medium">
-                        {r.routing_mode === "road" ? "Ikuti Jalan" : "Bebas"}
-                      </span>
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {savedRoutes.map((r) => {
+              const confirming = confirmDeleteId === r.id;
+              const busy = deletingId === r.id;
+              return (
+                <div
+                  key={r.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl bg-canvas p-4 ring-1 ring-ink-100"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="shrink-0 rounded-2xl bg-surface p-1 ring-1 ring-ink-100">
+                      <RouteMiniPreview
+                        points={toTrackPoints(r.route_points)}
+                        className="h-16 w-16"
+                      />
                     </div>
-                    <h5 className="font-bold text-emerald-950 text-sm truncate mt-1">
-                      {r.name}
-                    </h5>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-emerald-900 mt-1">
-                      <span className="font-bold">
-                        {r.distance_km.toFixed(2)} km
-                      </span>
-                      <span>≈ {formatDurationClock(r.estimated_sec)}</span>
-                      <span className="font-semibold text-orange-600">
-                        ~{r.estimated_kcal} kkal
-                      </span>
-                    </div>
-                    {r.location_label && (
-                      <p className="text-[11px] text-emerald-700/75 flex items-center gap-1 mt-1 truncate">
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        {r.location_label}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-deep">
+                          {r.activity_label}
+                        </span>
+                        <span className="text-[11px] text-ink-500">
+                          {r.routing_mode === "road" ? "Ikuti jalan" : "Bebas"}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 truncate text-[15px] font-semibold text-ink-950">
+                        {r.name}
+                      </h3>
+                      <p className="num mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-ink-700">
+                        <span className="font-semibold text-ink-950">
+                          {r.distance_km.toFixed(2)} km
+                        </span>
+                        <span>≈ {formatDurationClock(r.estimated_sec)}</span>
+                        <span className="font-semibold text-brand-deep">
+                          ~{r.estimated_kcal} kkal
+                        </span>
                       </p>
+                      {r.location_label && (
+                        <p className="mt-1 flex items-center gap-1 truncate text-[11px] text-ink-500">
+                          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          {r.location_label}
+                        </p>
+                      )}
+                    </div>
+
+                    {confirming ? (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDeleteRoute(r.id)}
+                          aria-label={`Ya, hapus rute ${r.name}`}
+                          className="press inline-flex h-9 items-center gap-1 rounded-full bg-coral-deep px-3 text-[12px] font-semibold text-white hover:brightness-95 cursor-pointer disabled:opacity-60"
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                          ) : (
+                            "Hapus"
+                          )}
+                        </button>
+                        <IconButton
+                          label="Batal hapus"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="!h-9 !w-9"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </IconButton>
+                      </div>
+                    ) : (
+                      <IconButton
+                        label={`Hapus rute ${r.name}`}
+                        onClick={() => setConfirmDeleteId(r.id)}
+                        className="hover:text-coral-deep"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </IconButton>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    disabled={deletingId === r.id}
-                    onClick={() => handleDeleteRoute(r.id)}
-                    title="Hapus rute"
-                    className="p-1.5 rounded-lg text-emerald-700 hover:bg-red-50 hover:text-red-600 cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
 
-                <div className="flex flex-wrap gap-2 pt-1 border-t border-emerald-50">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onFollowRoute({
-                        name: r.name,
-                        activityType: r.activity_type,
-                        distanceKm: r.distance_km,
-                        points: r.route_points,
-                      })
-                    }
-                    className="flex-1 py-2 px-3 rounded-xl bg-[#1b7a56] hover:bg-[#156546] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Ikuti &amp; Rekam
-                  </button>
-                  <button
-                    type="button"
-                    disabled={loggingComplete}
-                    onClick={() =>
-                      handleLogCompletedRoute(
-                        r.route_points,
-                        r.activity_type,
-                        r.distance_m,
-                        r.estimated_sec,
-                        r.name
-                      )
-                    }
-                    className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#1b7a56] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Camera className="h-3.5 w-3.5" />
-                    Selesai
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => loadRouteIntoBuilder(r)}
-                    className="py-2 px-3 rounded-xl border border-emerald-200 hover:bg-emerald-50 text-emerald-900 text-xs font-semibold cursor-pointer"
-                  >
-                    Edit
-                  </button>
+                  <div className="flex flex-wrap gap-2 border-t border-ink-100 pt-3">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() =>
+                        onFollowRoute({
+                          name: r.name,
+                          activityType: r.activity_type,
+                          distanceKm: r.distance_km,
+                          points: r.route_points,
+                        })
+                      }
+                      className="flex-1"
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ikuti &amp; rekam
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={loggingComplete}
+                      onClick={() =>
+                        handleLogCompletedRoute(
+                          r.route_points,
+                          r.activity_type,
+                          r.distance_m,
+                          r.estimated_sec,
+                          r.name
+                        )
+                      }
+                    >
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      Selesai
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => loadRouteIntoBuilder(r)}
+                    >
+                      Edit
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
