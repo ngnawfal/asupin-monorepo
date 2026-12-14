@@ -226,11 +226,13 @@ export function AppShell({
   title,
   subtitle,
   action,
+  fitScreen = false,
 }: {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
   action?: React.ReactNode;
+  fitScreen?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -319,7 +321,11 @@ export function AppShell({
   };
 
   return (
-    <div className="flex min-h-dvh bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80">
+    <div
+      className={`flex bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80 ${
+        fitScreen ? "h-dvh overflow-hidden" : "min-h-dvh"
+      }`}
+    >
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col bg-surface rounded-l-[32px] border-r border-ink-100">
         <Link
@@ -436,7 +442,11 @@ export function AppShell({
       </aside>
 
       {/* Main column (scrolls on its own inside the desktop frame) */}
-      <div className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          fitScreen ? "min-h-0 overflow-hidden" : "lg:overflow-y-auto"
+        }`}
+      >
         {/* Desktop top bar */}
         <header className="sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-md lg:block">
           <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-6 px-8 pt-6 pb-4">
@@ -514,7 +524,13 @@ export function AppShell({
           </Link>
         </header>
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-2 pb-28 sm:px-8 lg:pt-2 lg:pb-10">
+        <main
+          className={
+            fitScreen
+              ? "mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-4 pt-1 pb-24 sm:px-8 lg:pt-1 lg:pb-6"
+              : "mx-auto w-full max-w-[1280px] flex-1 px-5 pt-2 pb-28 sm:px-8 lg:pt-2 lg:pb-10"
+          }
+        >
           {/* Mobile page header (desktop renders it in the top bar) */}
           {title && (
             <div className="mb-4 lg:hidden">

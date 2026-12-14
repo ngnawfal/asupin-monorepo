@@ -76,10 +76,12 @@ export function BreathingExercise({
   onClose,
   autoStart = false,
   durationSec = 60,
+  compact = false,
 }: {
   onClose?: () => void;
   autoStart?: boolean;
   durationSec?: number;
+  compact?: boolean;
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<Status>(autoStart ? "running" : "idle");
@@ -152,7 +154,13 @@ export function BreathingExercise({
   const remainingTotal = Math.max(0, durationSec - elapsed);
 
   return (
-    <div className="surface-forest relative flex flex-col items-center overflow-hidden rounded-3xl px-5 pb-7 pt-8 text-center shadow-float sm:px-10 sm:pb-10 sm:pt-10">
+    <div
+      className={`surface-forest relative flex flex-col items-center rounded-3xl text-center shadow-float ${
+        compact
+          ? "h-full justify-evenly overflow-y-auto px-4 py-3 sm:px-8 sm:py-4"
+          : "justify-center overflow-hidden px-5 pb-7 pt-8 sm:px-10 sm:pb-10 sm:pt-10"
+      }`}
+    >
       {onClose && (
         <button
           type="button"
@@ -165,15 +173,23 @@ export function BreathingExercise({
         </button>
       )}
 
-      <span className="glass inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white/85">
-        Latihan napas
-      </span>
-      <h2 className="mt-3 text-[20px] font-semibold tracking-[-0.01em] text-white sm:text-[22px]">
+      {!compact && (
+        <span className="glass inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white/85">
+          Latihan napas
+        </span>
+      )}
+      <h2
+        className={`font-semibold tracking-[-0.01em] text-white ${
+          compact ? "text-[17px] sm:text-[20px]" : "mt-3 text-[20px] sm:text-[22px]"
+        }`}
+      >
         Napas 4-4-6, {durationSec} detik
       </h2>
-      <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-white/70">
-        Tarik napas 4 detik, tahan 4 detik, hembuskan pelan 6 detik.
-      </p>
+      {!compact && (
+        <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-white/70">
+          Tarik napas 4 detik, tahan 4 detik, hembuskan pelan 6 detik.
+        </p>
+      )}
 
       {reducedMotion ? (
         <div className="mt-7 w-full max-w-xs">
@@ -202,7 +218,13 @@ export function BreathingExercise({
           </div>
         </div>
       ) : (
-        <div className="relative mt-7 aspect-square w-full max-w-[280px] sm:max-w-[320px]">
+        <div
+          className={`relative aspect-square ${
+            compact
+              ? "mt-2 h-[min(170px,24dvh)] w-[min(170px,24dvh)] sm:mt-3 sm:h-[min(220px,30dvh)] sm:w-[min(220px,30dvh)]"
+              : "mt-7 w-full max-w-[280px] sm:max-w-[320px]"
+          }`}
+        >
           <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
             <circle cx="50" cy="50" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" />
             <circle
@@ -250,7 +272,12 @@ export function BreathingExercise({
         </div>
       )}
 
-      <ol className="mt-6 flex flex-wrap items-center justify-center gap-1.5" aria-label="Urutan napas">
+      <ol
+        className={`flex flex-wrap items-center justify-center gap-1.5 ${
+          compact ? "mt-2 sm:mt-3" : "mt-6"
+        }`}
+        aria-label="Urutan napas"
+      >
         {PHASES.map((p) => {
           const current = inSession && p.id === phase.id;
           return (
@@ -271,11 +298,11 @@ export function BreathingExercise({
       </ol>
 
       {status === "done" ? (
-        <div role="status" className="mt-4">
+        <div role="status" className={compact ? "mt-1.5" : "mt-4"}>
           <p className="text-sm font-medium text-white">Selesai. Rasakan napasmu sebentar.</p>
         </div>
       ) : (
-        <p className="num mt-4 text-[13px] text-white/65">
+        <p className={`num text-white/65 ${compact ? "mt-1.5 text-[12px]" : "mt-4 text-[13px]"}`}>
           {status === "idle" ? `Total ${durationSec} detik` : `Sisa ${remainingTotal} detik`}
         </p>
       )}
@@ -293,7 +320,7 @@ export function BreathingExercise({
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+      <div className={`flex flex-wrap items-center justify-center gap-2.5 ${compact ? "mt-2 sm:mt-3" : "mt-6"}`}>
         {status === "idle" && (
           <button type="button" onClick={start} className={`${PILL_LIME} anim-glow min-w-36`}>
             <Play className="h-4 w-4" aria-hidden="true" />
