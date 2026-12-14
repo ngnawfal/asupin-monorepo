@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { Gender } from "@/lib/types";
 
 export type PandaCondition = "happy" | "broke" | "hungry" | "sick";
+export type BreathingCue = "off" | "idle" | "inhale" | "hold" | "exhale" | "done";
 export type HeadAccessory = "auto" | "none" | "cap" | "ribbon" | "crown" | "headband";
 export type EyewearType = "none" | "round" | "cool";
 export type OutfitType = "auto" | "none" | "bowtie" | "skirt" | "scarf" | "skirt_bowtie";
@@ -54,6 +55,7 @@ type HitZone = "head" | "belly" | "arm" | "foot" | "none";
 interface Panda3DAvatarProps {
   gender: Gender;
   condition: PandaCondition;
+  breathingCue?: BreathingCue;
   customization?: PandaCustomization;
   userName?: string;
   actionTrigger?: { type: PandaActionType; seq: number } | null;
@@ -111,6 +113,14 @@ const ACTION_LINES: Record<PandaActionType, string> = {
   dance: "Asyik! Joget dulu biar happy~",
 };
 
+const BREATHING_LINES: Record<Exclude<BreathingCue, "off">, string> = {
+  idle: "Yuk atur napas bareng aku pelan-pelan~",
+  inhale: "Tarik napas pelan lewat hidung…",
+  hold: "Tahan sebentar, rasakan tenang…",
+  exhale: "Hembuskan pelan-pelan, lepaskan tegang…",
+  done: "Mantap! Napasmu terasa lebih lega sekarang.",
+};
+
 function damp(current: number, target: number, lambda: number, dt: number): number {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
@@ -118,6 +128,7 @@ function damp(current: number, target: number, lambda: number, dt: number): numb
 export function Panda3DAvatar({
   gender,
   condition,
+  breathingCue = "off",
   customization = DEFAULT_CUSTOMIZATION,
   userName,
   actionTrigger,
@@ -129,6 +140,8 @@ export function Panda3DAvatar({
   const stateRef = useRef({
     gender,
     condition,
+    breathingCue,
+    breathExpand: 0,
     customization,
     hovered: false,
     hitZone: "none" as HitZone,
@@ -157,8 +170,9 @@ export function Panda3DAvatar({
   useEffect(() => {
     stateRef.current.gender = gender;
     stateRef.current.condition = condition;
+    stateRef.current.breathingCue = breathingCue;
     stateRef.current.customization = customization;
-  }, [gender, condition, customization]);
+  }, [gender, condition, breathingCue, customization]);
 
   useEffect(() => {
     if (!actionTrigger) return;
@@ -1051,17 +1065,23 @@ export function Panda3DAvatar({
         resolvedOutfit === "skirt" || resolvedOutfit === "skirt_bowtie";
       scarfAcc.visible = resolvedOutfit === "scarf";
 
-      // Condition props visibility
-      bambooProp.visible = s.condition === "happy";
-      walletProp.visible = s.condition === "broke";
-      bowlProp.visible = s.condition === "hungry";
-      icePack.visible = s.condition === "sick";
-      thermometer.visible = s.condition === "sick";
-      pillowProp.visible = s.condition === "sick";
-      blanketProp.visible = s.condition === "sick";
+      const isBreathingMode = s.breathingCue !== "off";
+      const isActivelyBreathing =
+        s.breathingCue === "inhale" ||
+        s.breathingCue === "hold" ||
+        s.breathingCue === "exhale";
 
-      happyMouth.visible = s.condition === "happy";
-      sadMouth.visible = s.condition !== "happy";
+      // Condition props visibility (hide cluttered props during calm breathing meditation)
+      bambooProp.visible = !isBreathingMode && s.condition === "happy";
+      walletProp.visible = !isBreathingMode && s.condition === "broke";
+      bowlProp.visible = !isBreathingMode && s.condition === "hungry";
+      icePack.visible = !isBreathingMode && s.condition === "sick";
+      thermometer.visible = !isBreathingMode && s.condition === "sick";
+      pillowProp.visible = !isBreathingMode && s.condition === "sick";
+      blanketProp.visible = !isBreathingMode && s.condition === "sick";
+
+      happyMouth.visible = isBreathingMode || s.condition === "happy";
+      sadMouth.visible = !isBreathingMode && s.condition !== "happy";
 
       if (!s.isDragging) {
         s.dragRotY = damp(s.dragRotY, 0, 3.8, dt);
@@ -1085,8 +1105,25 @@ export function Panda3DAvatar({
         dt
       );
 
+      // Guided 4-4-6 chest expansion when Atur Napas is active, otherwise gentle idle breath
+      const desiredExpand =
+        s.breathingCue === "inhale" || s.breathingCue === "hold"
+          ? 0.095
+          : s.breathingCue === "exhale"
+            ? -0.025
+            : 0;
+      const expandSpeed =
+        s.breathingCue === "inhale"
+          ? 1.25
+          : s.breathingCue === "exhale"
+            ? 0.85
+            : 3.0;
+      s.breathExpand = damp(s.breathExpand, desiredExpand, expandSpeed, dt);
+
       const breath = Math.sin(t * 2.2);
-      const breathScale = 1 + breath * 0.018;
+      const breathScale = isActivelyBreathing
+        ? 1 + s.breathExpand
+        : 1 + breath * 0.018;
 
       const nowSec = performance.now() / 1000;
       const pokeElapsed = nowSec - s.pokeTime;
@@ -1145,7 +1182,24 @@ export function Panda3DAvatar({
       let targetLeftLegZ = 0;
       let targetRightLegZ = 0;
 
-      if (s.condition === "happy") {
+      if (isBreathingMode) {
+        // Serene seated meditation posture synced with the 4-4-6 breathing cycle
+        targetX = 0;
+        targetY = -0.22 + s.breathExpand * 0.55 + pokeHop * 0.35 + actionHopY;
+        targetLeftLegX = -1.22;
+        targetRightLegX = -1.22;
+        targetLeftLegZ = 0.28;
+        targetRightLegZ = -0.28;
+        targetBodyTiltX = -0.04 - s.breathExpand * 0.4;
+        targetBodyTiltZ = 0;
+        targetBodyTwistY = Math.sin(t * 0.45) * 0.02;
+        targetHeadTiltX = s.breathingCue === "inhale" ? -0.06 : s.breathingCue === "exhale" ? 0.05 : 0;
+        targetHeadTiltZ = Math.sin(t * 0.6) * 0.025;
+        targetLeftArmX = -0.52 - s.breathExpand * 0.9;
+        targetRightArmX = -0.52 - s.breathExpand * 0.9;
+        targetLeftArmZ = 0.22 + s.breathExpand * 1.4;
+        targetRightArmZ = -0.22 - s.breathExpand * 1.4;
+      } else if (s.condition === "happy") {
         targetY += Math.sin(t * 2.2) * 0.045;
         targetHeadTiltZ = Math.sin(t * 1.35 + 0.4) * 0.06;
         targetHeadTiltX = Math.sin(t * 1.9) * 0.03;
@@ -1266,9 +1320,12 @@ export function Panda3DAvatar({
       blanketProp.scale.y = 1 + breath * 0.025;
 
       const invSqrt = 1 / Math.sqrt(squashY);
+      const torsoYScale = isActivelyBreathing
+        ? squashY * (1 + s.breathExpand * 0.7)
+        : squashY * (1 + breath * 0.012);
       torsoGroup.scale.set(
         breathScale * invSqrt,
-        squashY * (1 + breath * 0.012),
+        torsoYScale,
         breathScale * invSqrt
       );
       torsoGroup.rotation.x = damp(torsoGroup.rotation.x, targetBodyTiltX, 6.5, dt);
@@ -1296,8 +1353,12 @@ export function Panda3DAvatar({
       }
       const timeSinceBlink = nextBlinkAt - t;
       const isBlinking = timeSinceBlink > 2.25 && timeSinceBlink < 2.38;
-      const openScale = s.condition === "sick" ? 0.35 : 1;
-      blinkAmount = damp(blinkAmount, isBlinking ? 0.1 : openScale, 24, dt);
+      const openScale = isActivelyBreathing
+        ? 0.14
+        : !isBreathingMode && s.condition === "sick"
+          ? 0.35
+          : 1;
+      blinkAmount = damp(blinkAmount, isBlinking && !isActivelyBreathing ? 0.1 : openScale, isActivelyBreathing ? 6 : 24, dt);
       leftEye.eyeWhite.scale.y = blinkAmount;
       rightEye.eyeWhite.scale.y = blinkAmount;
       leftEye.pupil.scale.y = blinkAmount;
@@ -1413,13 +1474,15 @@ export function Panda3DAvatar({
       />
 
       {/* Speech Bubble */}
-      {(hovered || bubbleText) && (
+      {(breathingCue !== "off" || hovered || bubbleText) && (
         <div
           className={`pointer-events-none absolute top-20 left-1/2 z-10 max-w-[80%] -translate-x-1/2 rounded-2xl bg-white/95 px-4 py-2 text-center text-xs font-medium text-ink-900 shadow-card ring-1 ring-ink-100 backdrop-blur transition-all duration-200 sm:top-5 ${
-            hovered ? "opacity-100" : "opacity-90"
+            breathingCue !== "off" || hovered ? "opacity-100" : "opacity-90"
           }`}
         >
-          {bubbleText || pickLine(condition, hitZone)}
+          {breathingCue !== "off"
+            ? BREATHING_LINES[breathingCue]
+            : bubbleText || pickLine(condition, hitZone)}
         </div>
       )}
 

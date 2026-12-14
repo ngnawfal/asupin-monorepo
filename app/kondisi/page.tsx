@@ -1,23 +1,23 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
-  ArrowUpRight,
   ExternalLink,
   Flame,
   Hand,
-  LifeBuoy,
   MessageCircleHeart,
   Music,
   Palette,
+  Pause,
+  Play,
   RefreshCw,
   RotateCcw,
   RotateCw,
   Shuffle,
   Sparkles,
+  Square,
   Wallet,
   Wind,
   X,
@@ -25,11 +25,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
-import { BreathingExercise } from "@/components/ui/BreathingExercise";
 import {
   DEFAULT_CUSTOMIZATION,
   Panda3DAvatar,
   type BackdropTheme,
+  type BreathingCue,
   type EyewearType,
   type HeadAccessory,
   type OutfitType,
@@ -175,16 +175,42 @@ function ColorPickerRow({
   );
 }
 
-type KondisiView = "panda" | "napas";
+type RightPanel = "none" | "decor" | "breath";
+type BreathPhase = "inhale" | "hold" | "exhale";
+type BreathStatus = "idle" | "running" | "paused" | "done";
+
+const BREATH_DURATION_SEC = 60;
+const BREATH_PHASES: ReadonlyArray<{ id: BreathPhase; label: string; seconds: number }> = [
+  { id: "inhale", label: "Tarik napas", seconds: 4 },
+  { id: "hold", label: "Tahan", seconds: 4 },
+  { id: "exhale", label: "Hembuskan", seconds: 6 },
+];
+const BREATH_CYCLE_SEC = BREATH_PHASES.reduce((s, p) => s + p.seconds, 0);
+
+function getBreathPhaseAt(elapsedSec: number) {
+  const pos = elapsedSec % BREATH_CYCLE_SEC;
+  let start = 0;
+  for (const phase of BREATH_PHASES) {
+    if (pos < start + phase.seconds) {
+      return { phase, inPhase: pos - start };
+    }
+    start += phase.seconds;
+  }
+  return { phase: BREATH_PHASES[0], inPhase: 0 };
+}
 
 function KondisiContent() {
   const { profile, isAuthenticated, authReady, getFreshLocation } = useApp();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const [view, setView] = useState<KondisiView>(() =>
-    tabParam === "napas" ? "napas" : "panda"
+  const [rightPanel, setRightPanel] = useState<RightPanel>(() =>
+    tabParam === "napas" ? "breath" : "none"
   );
+  const [breathStatus, setBreathStatus] = useState<BreathStatus>("idle");
+  const [breathElapsed, setBreathElapsed] = useState(0);
+  const breathSpentMsRef = useRef(0);
+
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -192,23 +218,85 @@ function KondisiContent() {
   const [pokeCount, setPokeCount] = useState(0);
 
   const [custom, setCustom] = useState<PandaCustomization>(DEFAULT_CUSTOMIZATION);
-  const [decorOpen, setDecorOpen] = useState(false);
   const [customTab, setCustomTab] = useState<CustomizerTab>("warna");
 
   useEffect(() => {
     if (tabParam === "napas") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setView("napas");
+      setRightPanel("breath");
+      return;
+    }
+    // Open decorator automatically on desktop when not deep-linked to breathing
+    if (window.innerWidth >= 640) {
+      setRightPanel((prev) => (prev === "none" ? "decor" : prev));
     }
   }, [tabParam]);
 
   useEffect(() => {
-    // Open decorator automatically on desktop, keep unobstructed on mobile
-    if (window.innerWidth >= 640) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDecorOpen(true);
-    }
-  }, []);
+    if (breathStatus !== "running") return;
+    const base = breathSpentMsRef.current;
+    const startedAt = performance.now();
+    const id = window.setInterval(() => {
+      const ms = base + (performance.now() - startedAt);
+      breathSpentMsRef.current = ms;
+      if (ms >= BREATH_DURATION_SEC * 1000) {
+        setBreathElapsed(BREATH_DURATION_SEC);
+        setBreathStatus("done");
+        return;
+      }
+      setBreathElapsed(Math.floor(ms / 1000));
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [breathStatus]);
+
+  function startBreathing() {
+    breathSpentMsRef.current = 0;
+    setBreathElapsed(0);
+    setBreathStatus("running");
+  }
+
+  function resetBreathing() {
+    breathSpentMsRef.current = 0;
+    setBreathElapsed(0);
+    setBreathStatus("idle");
+  }
+
+  function toggleBreathPanel() {
+    setRightPanel((prev) => {
+      if (prev === "breath") {
+        breathSpentMsRef.current = 0;
+        setBreathElapsed(0);
+        setBreathStatus("idle");
+        return "none";
+      }
+      return "breath";
+    });
+  }
+
+  function toggleDecorPanel() {
+    setRightPanel((prev) => {
+      if (prev === "decor") return "none";
+      if (prev === "breath") {
+        breathSpentMsRef.current = 0;
+        setBreathElapsed(0);
+        setBreathStatus("idle");
+      }
+      return "decor";
+    });
+  }
+
+  const decorOpen = rightPanel === "decor";
+  const breathOpen = rightPanel === "breath";
+  const { phase: breathPhase, inPhase: breathInPhase } = getBreathPhaseAt(breathElapsed);
+  const breathCountdown = breathPhase.seconds - breathInPhase;
+  const breathRemaining = Math.max(0, BREATH_DURATION_SEC - breathElapsed);
+  const activeBreathingCue: BreathingCue = !breathOpen
+    ? "off"
+    : breathStatus === "running"
+      ? breathPhase.id
+      : breathStatus === "done"
+        ? "done"
+        : "idle";
   const [actionTrigger, setActionTrigger] = useState<{
     type: PandaActionType;
     seq: number;
@@ -339,92 +427,44 @@ function KondisiContent() {
 
   return (
     <AppShell fitScreen>
-      {view === "napas" ? (
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-lg font-semibold tracking-[-0.02em] text-ink-950 sm:text-xl">
-                Atur Napas
-              </h1>
-              <p className="text-xs text-ink-500 sm:text-[13px]">
-                Satu menit napas pelan saat tegang, cemas, atau susah fokus.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setView("panda")}
-              className="press inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-xs font-semibold text-ink-800 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 cursor-pointer"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Kembali ke Panda
-            </button>
-          </div>
-
-          <div className="anim-rise min-h-0 flex-1">
-            <BreathingExercise autoStart={false} compact />
-          </div>
-
-          <div className="grid shrink-0 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
-            <Link
-              href="/asisten"
-              className="anim-rise press group flex items-center gap-3 rounded-2xl bg-surface p-3 card-raise transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:rounded-3xl sm:p-3.5"
-              style={{ "--d": "80ms" } as React.CSSProperties}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-soft text-teal-deep">
-                <MessageCircleHeart className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold tracking-[-0.01em] text-ink-950 sm:text-[15px]">
-                  Butuh teman cerita?
-                </span>
-                <span className="mt-0.5 block truncate text-xs text-ink-600">
-                  Curhat ke Asisten Asupin. Tidak ada yang dihakimi.
-                </span>
-              </span>
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-50 text-ink-700 transition-colors group-hover:bg-forest group-hover:text-white"
-                aria-hidden="true"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </span>
-            </Link>
-
-            <section
-              className="anim-rise flex items-center gap-3 rounded-2xl bg-amber-50 p-3.5 ring-1 ring-amber-200/80 sm:rounded-3xl sm:p-4"
-              style={{ "--d": "160ms" } as React.CSSProperties}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-amber-700">
-                <LifeBuoy className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium leading-snug text-amber-950">
-                  Latihan relaksasi umum, bukan pengganti bantuan profesional.
-                </p>
-                <a
-                  href="https://www.healing119.id"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="press mt-1.5 inline-flex h-7 items-center gap-1 rounded-full bg-white px-3 text-[11px] font-semibold text-amber-950 ring-1 ring-amber-300 transition-colors hover:bg-amber-100/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
-                >
-                  Healing119.id
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              </div>
-            </section>
-          </div>
-        </div>
-      ) : (
-      /* Full-page interactive Panda Stage */
+      {/* Full-page interactive Panda Stage — always visible, synced with Atur Napas */}
       <div className="relative min-h-0 w-full flex-1">
         <Panda3DAvatar
           gender={gender}
           condition={activeCondition}
+          breathingCue={activeBreathingCue}
           customization={custom}
           userName={profile?.name}
           actionTrigger={actionTrigger}
           onPoke={() => setPokeCount((c) => c + 1)}
           className="h-full w-full"
         >
+          {/* Ambient breathing halo synced behind/around the Panda */}
+          {breathOpen && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+            >
+              <div
+                className="h-64 w-64 rounded-full bg-teal/15 blur-3xl transition-transform ease-in-out sm:h-80 sm:w-80"
+                style={{
+                  transform:
+                    breathStatus === "running" &&
+                    (breathPhase.id === "inhale" || breathPhase.id === "hold")
+                      ? "scale(1.38)"
+                      : "scale(0.85)",
+                  transitionDuration:
+                    breathStatus === "running"
+                      ? breathPhase.id === "inhale"
+                        ? "4000ms"
+                        : breathPhase.id === "exhale"
+                          ? "6000ms"
+                          : "300ms"
+                      : "600ms",
+                }}
+              />
+            </div>
+          )}
           {/* TOP-LEFT HUD: Identity + Live Food & Budget */}
           <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:top-4 sm:left-4 sm:max-w-sm">
             <div className="glass-light flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 shadow-card">
@@ -489,9 +529,14 @@ function KondisiContent() {
           <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-4">
             <button
               type="button"
-              onClick={() => setView("napas")}
-              title="Latihan atur napas 4-4-6"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-soft px-3.5 text-xs font-semibold text-teal-deep shadow-card ring-1 ring-teal/20 transition-colors hover:bg-white cursor-pointer"
+              onClick={toggleBreathPanel}
+              aria-pressed={breathOpen}
+              title="Latihan atur napas bareng Panda"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer ${
+                breathOpen
+                  ? "bg-forest text-white"
+                  : "bg-teal-soft text-teal-deep ring-1 ring-teal/20 hover:bg-white"
+              }`}
             >
               <Wind className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Atur Napas</span>
@@ -516,7 +561,8 @@ function KondisiContent() {
             </button>
             <button
               type="button"
-              onClick={() => setDecorOpen((v) => !v)}
+              onClick={toggleDecorPanel}
+              aria-pressed={decorOpen}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer ${
                 decorOpen
                   ? "bg-forest text-white"
@@ -524,9 +570,161 @@ function KondisiContent() {
               }`}
             >
               <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Dekorasi</span>
+              <span className="hidden sm:inline">Dekorasi</span>
             </button>
           </div>
+
+          {/* FLOATING ATUR NAPAS PANEL (synced with live 3D Panda breathing) */}
+          {breathOpen && (
+            <div className="pointer-events-auto absolute right-3 bottom-3 left-3 z-20 rounded-3xl surface-forest p-4 text-white shadow-float sm:top-16 sm:right-4 sm:bottom-auto sm:left-auto sm:w-80">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-white">
+                  <Wind className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+                  Atur Napas 4-4-6 bareng Panda
+                </p>
+                <button
+                  type="button"
+                  onClick={toggleBreathPanel}
+                  aria-label="Tutup panel atur napas"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="mt-3 flex items-center gap-3.5 rounded-2xl bg-white/[0.08] p-3 ring-1 ring-white/10">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full border border-lime/40 bg-lime/15 transition-transform ease-in-out"
+                    style={{
+                      transform:
+                        breathStatus === "running" &&
+                        (breathPhase.id === "inhale" || breathPhase.id === "hold")
+                          ? "scale(1.06)"
+                          : "scale(0.72)",
+                      transitionDuration:
+                        breathStatus === "running"
+                          ? breathPhase.id === "inhale"
+                            ? "4000ms"
+                            : breathPhase.id === "exhale"
+                              ? "6000ms"
+                              : "250ms"
+                          : "500ms",
+                    }}
+                  />
+                  <span className="num relative text-xl font-bold text-lime">
+                    {breathStatus === "running" || breathStatus === "paused"
+                      ? breathCountdown
+                      : breathStatus === "done"
+                        ? "✓"
+                        : "4"}
+                  </span>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <p aria-live="polite" className="text-base font-semibold leading-tight text-white">
+                    {breathStatus === "idle"
+                      ? "Siap mulai?"
+                      : breathStatus === "paused"
+                        ? "Dijeda"
+                        : breathStatus === "done"
+                          ? "Selesai!"
+                          : breathPhase.label}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-white/75">
+                    {breathStatus === "done"
+                      ? "1 menit selesai. Kamu boleh ulangi kapan saja."
+                      : "Ikuti gerak dada Panda: tarik 4d · tahan 4d · hembus 6d."}
+                  </p>
+                  <p className="num mt-1 text-[11px] font-medium text-lime/90">
+                    Sisa {breathRemaining} detik
+                  </p>
+                </div>
+              </div>
+
+              {/* 60-second progress bar */}
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="h-full rounded-full bg-lime transition-[width] duration-300"
+                  style={{ width: `${Math.min(100, (breathElapsed / BREATH_DURATION_SEC) * 100)}%` }}
+                />
+              </div>
+
+              {/* Controls */}
+              <div className="mt-3 flex items-center gap-2">
+                {breathStatus === "running" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setBreathStatus("paused")}
+                      className="press inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95 cursor-pointer"
+                    >
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      Jeda
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetBreathing}
+                      aria-label="Hentikan latihan napas"
+                      className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      <Square className="h-3 w-3" aria-hidden="true" />
+                      Reset
+                    </button>
+                  </>
+                ) : breathStatus === "paused" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setBreathStatus("running")}
+                      className="press inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95 cursor-pointer"
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      Lanjut
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetBreathing}
+                      className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ulang
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startBreathing}
+                    className="press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95 cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    {breathStatus === "done" ? "Ulangi 1 menit" : "Mulai atur napas (1 menit)"}
+                  </button>
+                )}
+              </div>
+
+              {/* Compact support links */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px]">
+                <Link
+                  href="/asisten"
+                  className="inline-flex items-center gap-1 font-medium text-white/90 hover:text-lime"
+                >
+                  <MessageCircleHeart className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+                  Curhat ke Asisten
+                </Link>
+                <a
+                  href="https://www.healing119.id"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-white/75 hover:text-white"
+                >
+                  Healing119.id
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          )}
 
           {/* FLOATING DECORATOR PANEL (inside stage) */}
           {decorOpen && (
@@ -538,7 +736,7 @@ function KondisiContent() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setDecorOpen(false)}
+                  onClick={toggleDecorPanel}
                   aria-label="Tutup panel dekorasi"
                   className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-ink-600 hover:bg-white cursor-pointer"
                 >
@@ -705,8 +903,12 @@ function KondisiContent() {
             </div>
           )}
 
-          {/* BOTTOM DOCK: Interactive Actions + Condition Expression Switcher */}
-          <div className="pointer-events-auto absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4">
+          {/* BOTTOM DOCK: Interactive Actions + Condition Expression Switcher (hidden on mobile while Atur Napas panel sits at bottom) */}
+          <div
+            className={`pointer-events-auto absolute bottom-3 left-3 right-3 z-20 flex-wrap items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4 ${
+              breathOpen ? "hidden sm:flex" : "flex"
+            }`}
+          >
             {/* Interactive Action Buttons */}
             <div className="glass-light flex items-center gap-1 rounded-full p-1 shadow-card">
               <button
@@ -777,7 +979,6 @@ function KondisiContent() {
           </div>
         </Panda3DAvatar>
       </div>
-      )}
     </AppShell>
   );
 }
