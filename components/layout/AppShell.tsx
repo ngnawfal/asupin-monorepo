@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowUpRight,
   Bell,
   BookOpen,
   Bot,
   CalendarClock,
   Camera,
+  ChevronDown,
   ChevronRight,
   Compass,
   Ellipsis,
@@ -38,43 +38,28 @@ import { useFocusTrap } from "@/lib/useFocusTrap";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; tour?: string };
 
-const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Makan",
-    items: [
-      { href: "/beranda", label: "Beranda", icon: Home },
-      { href: "/rekomendasi", label: "Rekomendasi", icon: Search },
-      { href: "/lokamakan", label: "LokaMakan", icon: Compass },
-      { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
-      { href: "/scan-makanan", label: "Scan Makanan", icon: Camera },
-    ],
-  },
-  {
-    label: "Pantau",
-    items: [
-      { href: "/kondisi", label: "Kondisi Kamu", icon: HeartPulse },
-      { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed, tour: "nav-tracker" },
-      { href: "/aktivitas", label: "Aktivitas & Lari", icon: Footprints },
-      { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
-    ],
-  },
-  {
-    label: "Teman",
-    items: [
-      { href: "/asisten", label: "Asisten AI", icon: Bot, tour: "nav-asisten" },
-      { href: "/tenang", label: "Mode Tenang", icon: Wind },
-      { href: "/edukasi", label: "Edukasi Gizi", icon: BookOpen },
-    ],
-  },
-  {
-    label: "Akun",
-    items: [{ href: "/profil", label: "Profil & Medis", icon: User }],
-  },
+const PRIMARY_NAV: NavItem[] = [
+  { href: "/beranda", label: "Beranda", icon: Home },
+  { href: "/lokamakan", label: "LokaMakan", icon: Compass },
+  { href: "/tracker", label: "Catatan Makan", icon: UtensilsCrossed, tour: "nav-tracker" },
+  { href: "/scan-makanan", label: "Scan Makanan", icon: Camera },
+  { href: "/aktivitas", label: "Aktivitas & Lari", icon: Footprints },
+  { href: "/asisten", label: "Asisten AI", icon: Bot, tour: "nav-asisten" },
+];
+
+const SECONDARY_NAV: NavItem[] = [
+  { href: "/rekomendasi", label: "Cari per Budget", icon: Search },
+  { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
+  { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
+  { href: "/kondisi", label: "Kondisi Kamu", icon: HeartPulse },
+  { href: "/tenang", label: "Mode Tenang", icon: Wind },
+  { href: "/edukasi", label: "Edukasi Gizi", icon: BookOpen },
+  { href: "/profil", label: "Profil & Medis", icon: User },
 ];
 
 const MOBILE_TABS: NavItem[] = [
   { href: "/beranda", label: "Beranda", icon: Home },
-  { href: "/rekomendasi", label: "Cari", icon: Search },
+  { href: "/lokamakan", label: "Warung", icon: Compass },
   { href: "/tracker", label: "Catat", icon: NotebookPen, tour: "nav-tracker" },
   { href: "/asisten", label: "Asisten", icon: Bot, tour: "nav-asisten" },
 ];
@@ -140,6 +125,60 @@ function Avatar({ initial, size = "md" }: { initial: string; size?: "sm" | "md" 
   );
 }
 
+function NavLinkList({
+  items,
+  pathname,
+  onNavigate,
+  roomy = false,
+}: {
+  items: NavItem[];
+  pathname: string;
+  onNavigate?: () => void;
+  roomy?: boolean;
+}) {
+  return (
+    <ul className="space-y-0.5">
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        const Icon = item.icon;
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              data-tour={roomy ? undefined : item.tour}
+              aria-current={active ? "page" : undefined}
+              className={`press flex h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors ${FOCUS} ${
+                active
+                  ? "bg-forest text-white shadow-[0_8px_20px_-12px_rgba(15,42,29,0.7)]"
+                  : "text-ink-600 hover:bg-ink-50 hover:text-ink-950"
+              }`}
+            >
+              <Icon
+                aria-hidden="true"
+                className={`h-[18px] w-[18px] shrink-0 ${active ? "text-white" : "text-ink-500"}`}
+                strokeWidth={1.75}
+              />
+              <span className="flex-1 truncate">{item.label}</span>
+              {active ? (
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-lime" />
+              ) : (
+                roomy && (
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-ink-400"
+                    strokeWidth={1.75}
+                  />
+                )
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function GroupedNav({
   pathname,
   onNavigate,
@@ -149,54 +188,44 @@ function GroupedNav({
   onNavigate?: () => void;
   roomy?: boolean;
 }) {
+  const inSecondary = SECONDARY_NAV.some((item) => isActive(pathname, item.href));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showSecondary = roomy || inSecondary || moreOpen;
+
   return (
     <div className={roomy ? "space-y-5" : "space-y-3"}>
-      {NAV_GROUPS.map((group) => (
-        <div key={group.label}>
+      <div>
+        <p className="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+          Utama
+        </p>
+        <NavLinkList items={PRIMARY_NAV} pathname={pathname} onNavigate={onNavigate} roomy={roomy} />
+      </div>
+
+      <div className="border-t border-ink-100 pt-3">
+        {roomy ? (
           <p className="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
-            {group.label}
+            Fitur lainnya
           </p>
-          <ul className="space-y-0.5">
-            {group.items.map((item) => {
-              const active = isActive(pathname, item.href);
-              const Icon = item.icon;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    data-tour={roomy ? undefined : item.tour}
-                    aria-current={active ? "page" : undefined}
-                    className={`press flex h-11 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors ${FOCUS} ${
-                      active
-                        ? "bg-forest text-white shadow-[0_8px_20px_-12px_rgba(15,42,29,0.7)]"
-                        : "text-ink-600 hover:bg-ink-50 hover:text-ink-950"
-                    }`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={`h-[18px] w-[18px] shrink-0 ${active ? "text-white" : "text-ink-500"}`}
-                      strokeWidth={1.75}
-                    />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {active ? (
-                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-lime" />
-                    ) : (
-                      roomy && (
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0 text-ink-400"
-                          strokeWidth={1.75}
-                        />
-                      )
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+        ) : (
+          <button
+            type="button"
+            aria-expanded={showSecondary}
+            onClick={() => setMoreOpen((v) => !v)}
+            className={`flex h-9 w-full items-center justify-between rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900 cursor-pointer ${FOCUS}`}
+          >
+            <span>Fitur lainnya</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 transition-transform ${showSecondary ? "rotate-180" : ""}`}
+            />
+          </button>
+        )}
+        {showSecondary && (
+          <div className="mt-1">
+            <NavLinkList items={SECONDARY_NAV} pathname={pathname} onNavigate={onNavigate} roomy={roomy} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -390,28 +419,6 @@ export function AppShell({
           <GroupedNav pathname={pathname} />
         </nav>
 
-        {/* Mode Tanggal Tua promo (hidden on short screens so the nav keeps its room) */}
-        <Link
-          href="/tanggal-tua"
-          className={`group surface-forest relative mx-4 mt-2 flex items-center gap-2.5 overflow-hidden rounded-2xl p-3.5 shadow-card transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0 [@media(max-height:879px)]:hidden ${FOCUS}`}
-        >
-          <span className="min-w-0 flex-1">
-            <span className="glass inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              Akhir bulan
-            </span>
-            <span className="mt-1.5 block truncate text-[13px] font-medium text-white">
-              Hemat, tetap kenyang.
-              <span className="sr-only"> Buka Mode Tanggal Tua</span>
-            </span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-forest transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
-          >
-            <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
-          </span>
-        </Link>
-
         {/* User row */}
         <div ref={menuRef} className="relative mx-4 mt-2 mb-4 flex items-center gap-3 border-t border-ink-100 pt-3">
           <Avatar initial={initial} />
@@ -528,14 +535,6 @@ export function AppShell({
               </form>
               <Link href="/profil#pengingat" aria-label="Pengingat makan" title="Pengingat makan" className={ICON_LINK}>
                 <Bell aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
-              </Link>
-              <Link
-                href="/profil"
-                aria-label={`Profil ${displayName}`}
-                title={displayName}
-                className={`rounded-full ${FOCUS_CANVAS}`}
-              >
-                <Avatar initial={initial} />
               </Link>
             </div>
           </div>
