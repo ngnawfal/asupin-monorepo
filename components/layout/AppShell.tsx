@@ -189,8 +189,8 @@ function GroupedNav({
   roomy?: boolean;
 }) {
   const inSecondary = SECONDARY_NAV.some((item) => isActive(pathname, item.href));
-  const [moreOpen, setMoreOpen] = useState(false);
-  const showSecondary = roomy || inSecondary || moreOpen;
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const showSecondary = roomy || (toggled ?? inSecondary);
 
   return (
     <div className={roomy ? "space-y-5" : "space-y-3"}>
@@ -210,7 +210,7 @@ function GroupedNav({
           <button
             type="button"
             aria-expanded={showSecondary}
-            onClick={() => setMoreOpen((v) => !v)}
+            onClick={() => setToggled(!showSecondary)}
             className={`flex h-9 w-full items-center justify-between rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900 cursor-pointer ${FOCUS}`}
           >
             <span>Fitur lainnya</span>
