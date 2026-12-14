@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowUpRight,
+  ExternalLink,
   Flame,
   Hand,
+  LifeBuoy,
+  MessageCircleHeart,
   Music,
   Palette,
   RefreshCw,
@@ -13,11 +19,13 @@ import {
   Shuffle,
   Sparkles,
   Wallet,
+  Wind,
   X,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
+import { BreathingExercise } from "@/components/ui/BreathingExercise";
 import {
   DEFAULT_CUSTOMIZATION,
   Panda3DAvatar,
@@ -167,9 +175,16 @@ function ColorPickerRow({
   );
 }
 
-export default function KondisiPage() {
-  const { profile, isAuthenticated, authReady, getFreshLocation } = useApp();
+type KondisiView = "panda" | "napas";
 
+function KondisiContent() {
+  const { profile, isAuthenticated, authReady, getFreshLocation } = useApp();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+
+  const [view, setView] = useState<KondisiView>(() =>
+    tabParam === "napas" ? "napas" : "panda"
+  );
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +194,13 @@ export default function KondisiPage() {
   const [custom, setCustom] = useState<PandaCustomization>(DEFAULT_CUSTOMIZATION);
   const [decorOpen, setDecorOpen] = useState(false);
   const [customTab, setCustomTab] = useState<CustomizerTab>("warna");
+
+  useEffect(() => {
+    if (tabParam === "napas") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setView("napas");
+    }
+  }, [tabParam]);
 
   useEffect(() => {
     // Open decorator automatically on desktop, keep unobstructed on mobile
@@ -262,10 +284,30 @@ export default function KondisiPage() {
   }, [getFreshLocation, isAuthenticated]);
 
   useEffect(() => {
-    if (authReady && isAuthenticated) {
-      fetchSummary();
-    }
-  }, [authReady, isAuthenticated, fetchSummary]);
+    if (!authReady || !isAuthenticated) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const loc = await getFreshLocation();
+        const data = await api.getDashboardSummary(loc.lat, loc.lng);
+        if (!cancelled) {
+          setSummary(data);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : "Gagal memuat data kondisi."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isAuthenticated, getFreshLocation]);
 
   const gender = profile?.body.gender ?? "male";
 
@@ -297,7 +339,82 @@ export default function KondisiPage() {
 
   return (
     <AppShell fitScreen>
-      {/* Full-page interactive Panda Stage */}
+      {view === "napas" ? (
+        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-lg font-semibold tracking-[-0.02em] text-ink-950 sm:text-xl">
+                Atur Napas
+              </h1>
+              <p className="text-xs text-ink-500 sm:text-[13px]">
+                Satu menit napas pelan saat tegang, cemas, atau susah fokus.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setView("panda")}
+              className="press inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-xs font-semibold text-ink-800 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Kembali ke Panda
+            </button>
+          </div>
+
+          <div className="anim-rise min-h-0 flex-1">
+            <BreathingExercise autoStart={false} compact />
+          </div>
+
+          <div className="grid shrink-0 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
+            <Link
+              href="/asisten"
+              className="anim-rise press group flex items-center gap-3 rounded-2xl bg-surface p-3 card-raise transition hover:-translate-y-0.5 hover:shadow-float motion-reduce:hover:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:rounded-3xl sm:p-3.5"
+              style={{ "--d": "80ms" } as React.CSSProperties}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-soft text-teal-deep">
+                <MessageCircleHeart className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold tracking-[-0.01em] text-ink-950 sm:text-[15px]">
+                  Butuh teman cerita?
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-ink-600">
+                  Curhat ke Asisten Asupin. Tidak ada yang dihakimi.
+                </span>
+              </span>
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-50 text-ink-700 transition-colors group-hover:bg-forest group-hover:text-white"
+                aria-hidden="true"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </Link>
+
+            <section
+              className="anim-rise flex items-center gap-3 rounded-2xl bg-amber-50 p-3.5 ring-1 ring-amber-200/80 sm:rounded-3xl sm:p-4"
+              style={{ "--d": "160ms" } as React.CSSProperties}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-amber-700">
+                <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium leading-snug text-amber-950">
+                  Latihan relaksasi umum, bukan pengganti bantuan profesional.
+                </p>
+                <a
+                  href="https://www.healing119.id"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="press mt-1.5 inline-flex h-7 items-center gap-1 rounded-full bg-white px-3 text-[11px] font-semibold text-amber-950 ring-1 ring-amber-300 transition-colors hover:bg-amber-100/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+                >
+                  Healing119.id
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+          </div>
+        </div>
+      ) : (
+      /* Full-page interactive Panda Stage */
       <div className="relative min-h-0 w-full flex-1">
         <Panda3DAvatar
           gender={gender}
@@ -368,8 +485,17 @@ export default function KondisiPage() {
             )}
           </div>
 
-          {/* TOP-RIGHT HUD: Toggle Decorator + Quick Actions */}
+          {/* TOP-RIGHT HUD: Atur Napas + Decorator + Quick Actions */}
           <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-4">
+            <button
+              type="button"
+              onClick={() => setView("napas")}
+              title="Latihan atur napas 4-4-6"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-soft px-3.5 text-xs font-semibold text-teal-deep shadow-card ring-1 ring-teal/20 transition-colors hover:bg-white cursor-pointer"
+            >
+              <Wind className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Atur Napas</span>
+            </button>
             <button
               type="button"
               onClick={randomizeCustom}
@@ -651,6 +777,15 @@ export default function KondisiPage() {
           </div>
         </Panda3DAvatar>
       </div>
+      )}
     </AppShell>
+  );
+}
+
+export default function KondisiPage() {
+  return (
+    <Suspense fallback={null}>
+      <KondisiContent />
+    </Suspense>
   );
 }

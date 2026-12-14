@@ -34,10 +34,10 @@ function tailoredLine(level: MoodLevel): React.ReactNode {
         Hari yang berat itu wajar, dan kamu tidak sendirian. Pelan-pelan saja.
         Kalau mau, coba{" "}
         <Link
-          href="/tenang"
+          href="/kondisi?tab=napas"
           className="font-medium text-brand underline underline-offset-2 hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-sm"
         >
-          tarik napas sebentar di Tenang
+          tarik napas sebentar di Kondisi &amp; Napas
         </Link>
         .
       </>

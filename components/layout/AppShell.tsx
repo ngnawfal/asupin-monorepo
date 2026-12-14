@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -25,7 +25,6 @@ import {
   Search,
   User,
   UtensilsCrossed,
-  Wind,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -51,11 +50,15 @@ const SECONDARY_NAV: NavItem[] = [
   { href: "/rekomendasi", label: "Cari per Budget", icon: Search },
   { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
   { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
-  { href: "/kondisi", label: "Kondisi Kamu", icon: HeartPulse },
-  { href: "/tenang", label: "Mode Tenang", icon: Wind },
+  { href: "/kondisi", label: "Kondisi & Napas", icon: HeartPulse },
   { href: "/edukasi", label: "Edukasi Gizi", icon: BookOpen },
   { href: "/profil", label: "Profil & Medis", icon: User },
 ];
+
+/** Preserves sidebar scroll position & "Fitur lainnya" state across per-page AppShell mounts. */
+let savedSidebarScrollTop = 0;
+let savedSecondaryExpanded: boolean | null = null;
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const MOBILE_TABS: NavItem[] = [
   { href: "/beranda", label: "Beranda", icon: Home },
@@ -189,8 +192,14 @@ function GroupedNav({
   roomy?: boolean;
 }) {
   const inSecondary = SECONDARY_NAV.some((item) => isActive(pathname, item.href));
-  const [toggled, setToggled] = useState<boolean | null>(null);
+  const [toggled, setToggled] = useState<boolean | null>(() => savedSecondaryExpanded);
   const showSecondary = roomy || (toggled ?? inSecondary);
+
+  const handleToggleSecondary = () => {
+    const next = !showSecondary;
+    savedSecondaryExpanded = next;
+    setToggled(next);
+  };
 
   return (
     <div className={roomy ? "space-y-5" : "space-y-3"}>
@@ -210,7 +219,7 @@ function GroupedNav({
           <button
             type="button"
             aria-expanded={showSecondary}
-            onClick={() => setToggled(!showSecondary)}
+            onClick={handleToggleSecondary}
             className={`flex h-9 w-full items-center justify-between rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900 cursor-pointer ${FOCUS}`}
           >
             <span>Fitur lainnya</span>
@@ -293,9 +302,17 @@ export function AppShell({
   const menuPopoverRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const sheetCloseRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const isWide = useIsWide();
   const isDesktop = useIsDesktop();
   const inlineAction = isWide && Boolean(action);
+
+  // Restore desktop sidebar scroll position before paint so clicking bottom items never jumps up.
+  useIsomorphicLayoutEffect(() => {
+    if (navRef.current && savedSidebarScrollTop > 0) {
+      navRef.current.scrollTop = savedSidebarScrollTop;
+    }
+  }, [pathname, authReady, isAuthenticated]);
 
   useEffect(() => {
     if (authReady && !isAuthenticated) {
@@ -412,8 +429,12 @@ export function AppShell({
         </div>
 
         <nav
+          ref={navRef}
           aria-label="Menu utama"
           data-tour="nav"
+          onScroll={(e) => {
+            savedSidebarScrollTop = e.currentTarget.scrollTop;
+          }}
           className="min-h-0 flex-1 overflow-y-auto px-4 py-1.5"
         >
           <GroupedNav pathname={pathname} />
