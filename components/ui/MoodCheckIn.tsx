@@ -152,7 +152,7 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
       <Card className={`anim-rise ${className}`} aria-label="Check-in mood">
         <CardHeader eyebrow="Mood hari ini" title="Sudah check-in hari ini" />
         <div className="-mt-1 flex items-start gap-3 rounded-2xl bg-teal-soft/60 p-3.5">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal" aria-hidden="true" />
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-deep" aria-hidden="true" />
           <p className="text-[13px] leading-relaxed text-ink-700">
             Terima kasih sudah meluangkan waktu untuk dirimu.
           </p>
@@ -269,9 +269,9 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStress(active ? null : value)}
-                    className={`press h-9 rounded-full px-3.5 text-[12px] font-medium cursor-pointer transition-colors ${FOCUS} ${
+                    className={`press min-h-10 rounded-full px-3.5 text-[12px] font-medium cursor-pointer transition-colors ${FOCUS} ${
                       active
-                        ? "bg-teal text-white"
+                        ? "bg-teal-deep text-white"
                         : "bg-surface text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50"
                     }`}
                   >
@@ -293,7 +293,7 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
               rows={2}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Ada yang mau kamu ceritakan?"
-              className="mt-2 w-full resize-none rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-950 ring-1 ring-transparent transition-shadow placeholder:text-ink-400 hover:ring-ink-200 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="mt-2 w-full resize-none rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-950 ring-1 ring-transparent transition-shadow placeholder:text-ink-500 hover:ring-ink-200 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
             <p className="num mt-1 text-right text-[11px] text-ink-500" aria-live="off">
               {note.length}/{NOTE_MAX}

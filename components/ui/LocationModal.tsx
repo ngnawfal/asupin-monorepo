@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { FlaskConical, Loader2, MapPin, Navigation, Search, X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, Eyebrow } from "@/components/ds";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface NominatimItem {
   place_id: number;
@@ -40,15 +41,9 @@ export function LocationModal({
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<NominatimItem[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useFocusTrap(open, dialogRef, onClose);
 
   if (!open) return null;
 
@@ -83,13 +78,16 @@ export function LocationModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
       <div
         className="fixed inset-0 bg-ink-950/40 backdrop-blur-[2px]"
+        aria-hidden="true"
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="location-modal-title"
-        className="anim-rise relative max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-float sm:p-6"
+        className="anim-rise relative max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-float outline-none sm:p-6"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">

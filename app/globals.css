@@ -18,8 +18,10 @@
   --lime-deep: #9fc12a;
   --lime-soft: #f2fbd2;
   --teal: #2a9d92;
+  --teal-deep: #18756d;
   --teal-soft: #d9f1ee;
   --coral: #ef7656;
+  --coral-deep: #b83d1e;
   --coral-soft: #fde6de;
   --shadow-card: 0 1px 2px rgba(15, 42, 29, 0.04), 0 12px 32px -18px rgba(15, 42, 29, 0.16);
   --shadow-float: 0 2px 6px rgba(15, 42, 29, 0.06), 0 24px 48px -24px rgba(15, 42, 29, 0.28);
@@ -57,8 +59,10 @@
   --color-lime-deep: var(--lime-deep);
   --color-lime-soft: var(--lime-soft);
   --color-teal: var(--teal);
+  --color-teal-deep: var(--teal-deep);
   --color-teal-soft: var(--teal-soft);
   --color-coral: var(--coral);
+  --color-coral-deep: var(--coral-deep);
   --color-coral-soft: var(--coral-soft);
 
   --color-paper: var(--paper);
@@ -82,9 +86,9 @@
   --color-ink-100: #e8edea;
   --color-ink-200: #d7dfda;
   --color-ink-300: #b7c2bc;
-  --color-ink-400: #8e9a94;
-  --color-ink-500: #6a7670;
-  --color-ink-600: #515c56;
+  --color-ink-400: #7f8c85;
+  --color-ink-500: #59655f;
+  --color-ink-600: #48534d;
   --color-ink-700: #3d4842;
   --color-ink-800: #29322d;
   --color-ink-900: #18201b;

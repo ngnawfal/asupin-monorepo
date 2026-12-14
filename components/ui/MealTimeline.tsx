@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   BellRing,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Cookie,
   Moon,
@@ -184,8 +186,8 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
         action={
           <Link
             href="/tracker"
-            aria-label="Buka catatan makan"
-            title="Buka catatan makan"
+            aria-label="Buka jadwal di catatan makan"
+            title="Buka jadwal di catatan makan"
             className="press inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-ink-100 transition-colors hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -218,9 +220,34 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
         </div>
       ) : (
         <>
+          {/* Mobile/narrow-screen scroll affordance + accessible nudge buttons */}
+          <div className="mb-2 flex items-center justify-between gap-2 md:hidden">
+            <p className="text-[11px] font-medium text-ink-500">
+              Geser ke samping untuk melihat jam lain
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Geser jadwal ke kiri"
+                onClick={() => scroller.current?.scrollBy({ left: -200, behavior: "smooth" })}
+                className="press inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink-50 text-ink-700 ring-1 ring-ink-100 hover:bg-ink-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Geser jadwal ke kanan"
+                onClick={() => scroller.current?.scrollBy({ left: 200, behavior: "smooth" })}
+                className="press inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink-50 text-ink-700 ring-1 ring-ink-100 hover:bg-ink-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
           <div
             ref={scroller}
-            className="-mx-5 snap-x snap-proximity overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6"
+            className="-mx-5 snap-x snap-proximity overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded-2xl"
             tabIndex={0}
             role="region"
             aria-label="Garis waktu makan, geser ke samping"
@@ -294,9 +321,12 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
                           </span>
                         </span>
                         {isLog ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-brand" aria-label="Sudah dicatat" />
+                          <>
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                            <span className="sr-only">Sudah dicatat</span>
+                          </>
                         ) : (
-                          <Circle className="h-4 w-4 shrink-0 text-ink-300" aria-label="Belum dicatat" />
+                          <Circle className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
                         )}
                       </Link>
                     </li>
@@ -317,7 +347,7 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
             </span>
             <Link
               href={reminderHref}
-              className="ml-auto inline-flex items-center gap-1 rounded-full font-medium text-brand hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="ml-auto inline-flex items-center gap-1 rounded-full py-1.5 -my-1.5 px-1 font-medium text-brand hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               Atur pengingat
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

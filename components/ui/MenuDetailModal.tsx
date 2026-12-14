@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Info, Plus, Store, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { MenuDetail } from "@/lib/types";
 import { Button, Eyebrow, IconButton } from "@/components/ds";
 import {
@@ -26,6 +27,9 @@ export function MenuDetailModal({
   const [detail, setDetail] = useState<MenuDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(Boolean(menuId), dialogRef, onClose);
 
   useEffect(() => {
     if (!menuId) {
@@ -55,15 +59,6 @@ export function MenuDetailModal({
     };
   }, [menuId]);
 
-  useEffect(() => {
-    if (!menuId) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuId, onClose]);
-
   if (!menuId) return null;
 
   const macros = detail
@@ -83,10 +78,12 @@ export function MenuDetailModal({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="menu-detail-title"
-        className="anim-rise relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float sm:max-h-[88vh] sm:rounded-3xl"
+        className="anim-rise relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float outline-none sm:max-h-[88vh] sm:rounded-3xl"
       >
         <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur">
           <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />

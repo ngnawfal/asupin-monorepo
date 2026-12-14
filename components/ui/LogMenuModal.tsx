@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { Nutrition } from "@/lib/types";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, IconButton } from "@/components/ds";
@@ -39,15 +40,9 @@ export function LogMenuModal({
     menu ? String(menu.price_idr) : ""
   );
   const [submitting, setSubmitting] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!menu) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menu, onClose]);
+  useFocusTrap(Boolean(menu), dialogRef, onClose);
 
   if (!menu) return null;
 
@@ -108,10 +103,12 @@ export function LogMenuModal({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="log-menu-title"
-        className="anim-rise relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float sm:max-h-[90vh] sm:rounded-3xl"
+        className="anim-rise relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float outline-none sm:max-h-[90vh] sm:rounded-3xl"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-3 sm:px-6 sm:pt-5">

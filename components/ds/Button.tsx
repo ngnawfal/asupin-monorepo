@@ -16,7 +16,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   ghost: "text-ink-700 hover:bg-ink-100/70",
   // secondary action on forest surfaces
   glass: "bg-white/10 text-white ring-1 ring-white/25 backdrop-blur hover:bg-white/15",
-  danger: "bg-coral text-white hover:brightness-95",
+  danger: "bg-coral-deep text-white hover:brightness-95",
 };
 
 const SIZE: Record<ButtonSize, string> = {

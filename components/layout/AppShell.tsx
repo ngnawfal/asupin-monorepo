@@ -33,8 +33,8 @@ import { LogoMark } from "@/components/ds/LogoMark";
 import { useApp } from "@/components/providers/AppProvider";
 import { LocationModal } from "@/components/ui/LocationModal";
 import { startTour } from "@/components/guide/FirstRun";
-import { IconButton } from "@/components/ds";
 import { formatRupiah, displayEmail } from "@/lib/format";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; tour?: string };
 
@@ -95,6 +95,7 @@ function isActive(pathname: string, href: string) {
 
 /** Wide desktop (Tailwind `xl`): page actions sit inside the top bar instead of their own row. */
 const WIDE_QUERY = "(min-width: 1280px)";
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function subscribeWide(onChange: () => void) {
   const mql = window.matchMedia(WIDE_QUERY);
@@ -106,6 +107,20 @@ function useIsWide() {
   return useSyncExternalStore(
     subscribeWide,
     () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  );
+}
+
+function subscribeDesktop(onChange: () => void) {
+  const mql = window.matchMedia(DESKTOP_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function useIsDesktop() {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
     () => false,
   );
 }
@@ -245,8 +260,12 @@ export function AppShell({
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuPopoverRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const isWide = useIsWide();
+  const isDesktop = useIsDesktop();
   const inlineAction = isWide && Boolean(action);
 
   useEffect(() => {
@@ -255,34 +274,44 @@ export function AppShell({
     }
   }, [authReady, isAuthenticated, router]);
 
-  // Mobile "Lainnya" sheet: Escape closes, page behind does not scroll, focus moves into the sheet.
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSheetOpen(false);
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    sheetCloseRef.current?.focus();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [sheetOpen]);
+  // Mobile "Lainnya" sheet: full WCAG focus trap, scroll lock, Escape close & focus restoration.
+  useFocusTrap(sheetOpen, sheetRef, () => setSheetOpen(false), sheetCloseRef);
 
-  // Desktop user popover: outside click and Escape close it.
+  // Desktop user popover: outside click, Escape (restoring focus), and ArrowUp/ArrowDown navigation.
   useEffect(() => {
     if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      const first = menuPopoverRef.current?.querySelector<HTMLElement>("a, button");
+      first?.focus();
+    });
     const onDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMenuOpen(false);
+        menuTriggerRef.current?.focus();
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = Array.from(
+          menuPopoverRef.current?.querySelectorAll<HTMLElement>("a, button") ?? []
+        );
+        if (items.length === 0) return;
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement as HTMLElement);
+        const next =
+          e.key === "ArrowDown"
+            ? (idx + 1) % items.length
+            : (idx - 1 + items.length) % items.length;
+        items[next]?.focus();
+      }
     };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
     return () => {
+      window.cancelAnimationFrame(raf);
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
     };
@@ -324,10 +353,17 @@ export function AppShell({
 
   return (
     <div
-      className={`flex bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80 ${
+      className={`flex bg-canvas text-ink-950 lg:m-3 lg:h-[calc(100dvh-24px)] lg:min-h-[540px] lg:overflow-hidden lg:rounded-[32px] lg:shadow-float lg:ring-1 lg:ring-white/80 ${
         fitScreen ? "h-dvh overflow-hidden" : "min-h-dvh"
       }`}
     >
+      {/* Skip link for keyboard & screen-reader users (WCAG 2.4.1) */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:h-11 focus:items-center focus:rounded-full focus:bg-forest focus:px-5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-float focus:outline-none focus:ring-2 focus:ring-lime"
+      >
+        Lewati ke konten utama
+      </a>
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col bg-surface rounded-l-[32px] border-r border-ink-100">
         <Link
@@ -383,21 +419,28 @@ export function AppShell({
             <span className="block truncate text-sm font-semibold text-ink-950">{displayName}</span>
             <span className="num block truncate text-[12px] text-ink-500">{budgetLine}</span>
           </span>
-          <IconButton
-            label="Menu akun"
-            aria-haspopup="true"
+          <button
+            ref={menuTriggerRef}
+            type="button"
+            aria-label="Menu akun"
+            title="Menu akun"
+            aria-haspopup="menu"
             aria-expanded={menuOpen}
             aria-controls="shell-user-menu"
-            active={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
-            className="focus-visible:ring-offset-surface"
+            className={`press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
+              menuOpen ? "bg-forest text-white" : "bg-surface text-ink-700 ring-1 ring-ink-100 hover:bg-ink-50"
+            } ${FOCUS}`}
           >
             <Ellipsis aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          </IconButton>
+          </button>
 
           {menuOpen && (
             <div
+              ref={menuPopoverRef}
               id="shell-user-menu"
+              role="menu"
+              aria-label="Menu akun"
               className="anim-rise absolute bottom-full left-0 right-0 z-30 mb-2 rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-ink-100"
             >
               <Link
@@ -453,12 +496,12 @@ export function AppShell({
         <header className="sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-md lg:block">
           <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-6 px-8 pt-6 pb-4">
             <div className="min-w-0 flex-1">
-              {title && (
+              {title && isDesktop && (
                 <h1 className="truncate text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink-950">
                   {title}
                 </h1>
               )}
-              {title && subtitle && (
+              {title && isDesktop && subtitle && (
                 <p className="mt-1 text-sm leading-relaxed text-ink-500">{subtitle}</p>
               )}
             </div>
@@ -527,14 +570,16 @@ export function AppShell({
         </header>
 
         <main
+          id="main-content"
+          tabIndex={-1}
           className={
             fitScreen
-              ? "mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-4 pt-1 pb-24 sm:px-8 lg:pt-1 lg:pb-6"
-              : "mx-auto w-full max-w-[1280px] flex-1 px-5 pt-2 pb-28 sm:px-8 lg:pt-2 lg:pb-10"
+              ? "mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-4 pt-1 pb-24 outline-none sm:px-8 lg:pt-1 lg:pb-6"
+              : "mx-auto w-full max-w-[1280px] flex-1 px-4 pt-2 pb-28 outline-none sm:px-8 lg:pt-2 lg:pb-10"
           }
         >
-          {/* Mobile page header (desktop renders it in the top bar) */}
-          {title && (
+          {/* Mobile page header (desktop renders it in the top bar; single <h1> in DOM) */}
+          {title && !isDesktop && (
             <div className="mb-4 lg:hidden">
               <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
                 {title}
@@ -549,13 +594,13 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile floating tab bar */}
+      {/* Mobile floating tab bar (visible labels on all tabs for clear discoverability) */}
       <nav
         aria-label="Navigasi bawah"
         data-tour="nav"
-        className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 lg:hidden"
+        className="fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-30 lg:hidden"
       >
-        <div className="glass-light flex items-center gap-1 rounded-full p-1.5 shadow-float">
+        <div className="glass-light grid grid-cols-5 items-center gap-1 rounded-[28px] p-1.5 shadow-float">
           {MOBILE_TABS.map((tab) => {
             const active = isActive(pathname, tab.href);
             const Icon = tab.icon;
@@ -565,14 +610,14 @@ export function AppShell({
                 href={tab.href}
                 data-tour={tab.tour}
                 aria-current={active ? "page" : undefined}
-                className={`press flex h-12 min-w-0 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors ${FOCUS} ${
+                className={`press flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-semibold leading-none transition-colors ${FOCUS} ${
                   active
-                    ? "flex-[1.9] bg-forest px-4 text-white"
-                    : "flex-1 text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
+                    ? "bg-forest text-white shadow-xs"
+                    : "text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
                 }`}
               >
-                <Icon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-                <span className={active ? "truncate" : "sr-only"}>{tab.label}</span>
+                <Icon aria-hidden="true" className="h-[19px] w-[19px] shrink-0" strokeWidth={active ? 2.1 : 1.75} />
+                <span className="max-w-full truncate">{tab.label}</span>
               </Link>
             );
           })}
@@ -581,14 +626,14 @@ export function AppShell({
             onClick={() => setSheetOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={sheetOpen}
-            className={`press flex h-12 min-w-0 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${FOCUS} ${
+            className={`press flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-semibold leading-none transition-colors cursor-pointer ${FOCUS} ${
               moreActive
-                ? "flex-[1.9] bg-forest px-4 text-white"
-                : "flex-1 text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
+                ? "bg-forest text-white shadow-xs"
+                : "text-ink-600 hover:bg-ink-100/70 hover:text-ink-950"
             }`}
           >
-            <Ellipsis aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-            <span className={moreActive ? "truncate" : "sr-only"}>Lainnya</span>
+            <Ellipsis aria-hidden="true" className="h-[19px] w-[19px] shrink-0" strokeWidth={moreActive ? 2.1 : 1.75} />
+            <span className="max-w-full truncate">Lainnya</span>
           </button>
         </div>
       </nav>
@@ -596,8 +641,12 @@ export function AppShell({
       {/* Mobile "Lainnya" bottom sheet */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu Asupin">
-          <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px]" onClick={() => setSheetOpen(false)} />
-          <div className="anim-rise absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl bg-surface shadow-float">
+          <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px]" aria-hidden="true" onClick={() => setSheetOpen(false)} />
+          <div
+            ref={sheetRef}
+            tabIndex={-1}
+            className="anim-rise absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl bg-surface shadow-float outline-none"
+          >
             <div className="flex shrink-0 justify-center pt-2.5">
               <span aria-hidden="true" className="h-1 w-10 rounded-full bg-ink-200" />
             </div>

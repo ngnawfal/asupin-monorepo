@@ -197,7 +197,7 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {QUICK_BUDGETS.map((val) => {
           const active = Number(quickBudget) === val;
           return (
@@ -206,17 +206,17 @@ export default function DashboardPage() {
               type="button"
               aria-pressed={active}
               onClick={() => setQuickBudget(String(val))}
-              className={`press num h-8 rounded-full px-3 text-[12px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime ${
+              className={`press num h-10 rounded-full px-3.5 text-[12px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime ${
                 active
                   ? "bg-lime text-forest"
-                  : "bg-white/10 text-white/85 ring-1 ring-inset ring-white/15 hover:bg-white/20"
+                  : "bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20"
               }`}
             >
               {formatRupiah(val)}
             </button>
           );
         })}
-        <span id="quick-budget-range" className="num ml-auto text-[11px] text-white/60">
+        <span id="quick-budget-range" className="num ml-auto text-[11px] text-white/75">
           Rp3.000–Rp500.000
         </span>
       </div>
@@ -304,7 +304,10 @@ export default function DashboardPage() {
               value={moodValue}
               context={
                 todayMood === null ? (
-                  <a href="#mood" className={TEXT_LINK}>
+                  <a
+                    href="#mood"
+                    className={`inline-flex items-center gap-1 rounded-full py-1 -my-1 font-semibold text-brand-deep underline-offset-2 hover:underline ${FOCUS}`}
+                  >
                     Check-in sekarang
                   </a>
                 ) : todayMood ? (
@@ -385,7 +388,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="flex flex-col gap-2 @sm:flex-row @sm:items-start @sm:justify-between @sm:gap-4">
                         <div className="min-w-0">
                           <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.015em] text-ink-950 break-words">
                             {topRec.is_estimate ? topRec.vendor_name : topRec.menu_name}
@@ -426,8 +429,8 @@ export default function DashboardPage() {
                             )}
                         </div>
 
-                        <div className="shrink-0 text-right">
-                          <p className="num text-[24px] font-medium leading-tight tracking-[-0.03em] text-ink-950">
+                        <div className="shrink-0 @sm:text-right">
+                          <p className="num text-[22px] font-medium leading-tight tracking-[-0.03em] text-ink-950 @sm:text-[24px]">
                             {formatRupiah(topRec.price_idr)}
                           </p>
                           <p className="num mt-0.5 text-[12px] text-ink-500">
@@ -529,7 +532,10 @@ export default function DashboardPage() {
             {summary && <MedicalDisclaimer />}
           </div>
 
-          <aside aria-label="Ringkasan hari ini" className="min-w-0 space-y-5">
+          <aside
+            aria-label="Ringkasan hari ini"
+            className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 md:items-start xl:grid-cols-1"
+          >
             {summary ? (
               <>
                 <Card>
@@ -537,7 +543,12 @@ export default function DashboardPage() {
                     title="Asupan hari ini"
                     description={`${summary.consumed.entries} catatan makan hari ini`}
                     action={
-                      <Link href="/tracker" aria-label="Buka catatan makan" title="Buka catatan makan" className={OPEN_LINK}>
+                      <Link
+                        href="/tracker"
+                        aria-label="Buka detail asupan di catatan makan"
+                        title="Buka detail asupan di catatan makan"
+                        className={OPEN_LINK}
+                      >
                         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     }
@@ -661,7 +672,7 @@ export default function DashboardPage() {
               </>
             ) : (
               loading && (
-                <div className="space-y-5" aria-hidden="true">
+                <div className="contents xl:block xl:space-y-5" aria-hidden="true">
                   <div className="skeleton h-[420px] !rounded-3xl" />
                   <div className="skeleton h-[380px] !rounded-3xl" />
                 </div>
@@ -698,7 +709,7 @@ export default function DashboardPage() {
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-600">{summary.tip.body_md}</p>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
                   <p className="text-[12px] text-ink-500">Baca {summary.tip.read_seconds} detik</p>
-                  <Link href="/edukasi" className={`${TEXT_LINK} text-[13px]`}>
+                  <Link href="/edukasi" className={`${TEXT_LINK} py-1.5 -my-1.5 text-[13px]`}>
                     Semua tips
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
