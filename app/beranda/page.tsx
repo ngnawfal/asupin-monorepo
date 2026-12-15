@@ -541,7 +541,7 @@ export default function DashboardPage() {
                         <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
                         Rekam lari
                       </ButtonLink>
-                      <Link href="/aktivitas" className={buttonClass("secondary", "sm", "px-3")}>
+                      <Link href="/aktivitas?tab=routes" className={buttonClass("secondary", "sm", "px-3")}>
                         <RouteIcon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                         Buat rute
                       </Link>

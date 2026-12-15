@@ -55,6 +55,7 @@ interface AppContextValue {
   location: UserLocation;
   locating: boolean;
   setSessionFromAuth: (data: AuthResponse) => void;
+  clearSession: () => void;
   refreshProfile: () => Promise<UserProfile | null>;
   logout: () => Promise<void>;
   requestGpsLocation: () => void;
@@ -108,7 +109,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const p = await api.getProfile();
       setProfile(p);
       setUser((prev) =>
-        prev ? { ...prev, name: p.name, email: p.email } : prev
+        prev
+          ? {
+              ...prev,
+              name: p.name ?? prev.name,
+              email: p.email,
+              role: p.role ?? prev.role,
+            }
+          : prev
       );
       return p;
     } catch (err) {
@@ -141,6 +149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           parsed.lng >= 95 &&
           parsed.lng <= 141
         ) {
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setLocation(
             parsed.mode === "gps"
               ? { ...parsed, label: formatGpsLabel(parsed.lat, parsed.lng) }
@@ -388,6 +397,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
+  const clearSession = useCallback(() => {
+    clearAuthSession();
+    setUser(null);
+    setProfile(null);
+  }, []);
+
   const isAuthenticated = Boolean(user || getStoredTokens().accessToken);
 
   return (
@@ -400,6 +415,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         location,
         locating,
         setSessionFromAuth,
+        clearSession,
         refreshProfile,
         logout,
         requestGpsLocation,
@@ -412,21 +428,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* Toast stack */}
+      {/* Toast stack (WCAG 4.1.3 live region + dismiss button) */}
       {toasts.length > 0 && (
-        <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none">
+        <div
+          aria-live="polite"
+          aria-relevant="additions text"
+          className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+        >
           {toasts.map((t) => (
             <div
               key={t.id}
-              className={`pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-lg border backdrop-blur-sm transition-all ${
+              role={t.type === "error" ? "alert" : "status"}
+              className={`pointer-events-auto flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium shadow-float border backdrop-blur-sm transition-all ${
                 t.type === "success"
-                  ? "bg-ink-700 text-white border-ink-600"
+                  ? "bg-forest text-white border-forest-2"
                   : t.type === "error"
-                    ? "bg-red-600 text-white border-red-500"
-                    : "bg-white text-ink-950 border-ink-200"
+                    ? "bg-coral-deep text-white border-coral"
+                    : "bg-surface text-ink-950 border-ink-200"
               }`}
             >
-              {t.message}
+              <span className="min-w-0 flex-1 leading-snug">{t.message}</span>
+              <button
+                type="button"
+                aria-label="Tutup notifikasi"
+                onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+                className="shrink-0 rounded-full px-1.5 py-0.5 text-xs opacity-80 hover:opacity-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime"
+              >
+                ✕
+              </button>
             </div>
           ))}
         </div>

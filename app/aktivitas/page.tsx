@@ -162,6 +162,14 @@ export default function AktivitasPage() {
   const activityTypeRef = useRef<ActivityType>("jog");
 
   useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "routes" || t === "manual" || t === "history" || t === "record") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTab(t);
+    }
+  }, []);
+
+  useEffect(() => {
     recStateRef.current = recState;
   }, [recState]);
 
@@ -400,10 +408,13 @@ export default function AktivitasPage() {
     }
   };
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   const discardRecording = () => {
     stopGpsWatch();
     releaseWakeLock();
     setRecState("idle");
+    setConfirmDiscard(false);
     setPoints([]);
     setDistanceM(0);
     setElevationGainM(0);
@@ -415,7 +426,9 @@ export default function AktivitasPage() {
   const finishAndSave = async () => {
     stopGpsWatch();
     releaseWakeLock();
-    setRecState("idle");
+    // Pause (don't reset to idle) while saving so if the network fails outdoors, GPS data stays intact for retry.
+    setRecState("paused");
+    setConfirmDiscard(false);
 
     const finalDuration = Math.max(10, elapsedSec);
     const finalMoving = Math.max(10, movingSec || elapsedSec);
@@ -437,6 +450,7 @@ export default function AktivitasPage() {
         notes: sessionNotes.trim() || undefined,
       });
 
+      setRecState("idle");
       setJustSavedSession(saved);
       setSessionTitle("");
       setSessionNotes("");
@@ -452,7 +466,9 @@ export default function AktivitasPage() {
       await fetchAll();
     } catch (err) {
       toast(
-        err instanceof ApiError ? err.message : "Gagal menyimpan aktivitas.",
+        err instanceof ApiError
+          ? `${err.message} Data rekaman aman — tekan Selesai & simpan untuk coba lagi.`
+          : "Gagal menyimpan aktivitas. Data rekaman tetap aman — coba simpan lagi.",
         "error"
       );
     } finally {
@@ -914,10 +930,10 @@ export default function AktivitasPage() {
             )}
 
             {guideRoute && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-telang-soft px-4 py-2.5 text-[12px] text-ink-900">
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-teal-soft px-4 py-2.5 text-[12px] text-ink-900">
                 <div className="flex min-w-0 items-center gap-2">
                   <Navigation
-                    className="h-4 w-4 shrink-0 text-telang"
+                    className="h-4 w-4 shrink-0 text-teal-deep"
                     aria-hidden="true"
                   />
                   <span className="truncate">
@@ -1083,13 +1099,38 @@ export default function AktivitasPage() {
                     Selesai &amp; simpan
                   </Button>
 
-                  <Button
-                    variant="danger"
-                    size="lg"
-                    onClick={discardRecording}
-                  >
-                    Batal
-                  </Button>
+                  {confirmDiscard ? (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="danger"
+                        size="lg"
+                        onClick={discardRecording}
+                      >
+                        Ya, buang
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={() => setConfirmDiscard(false)}
+                      >
+                        Jangan
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      size="lg"
+                      onClick={() => {
+                        if (points.length > 0 || elapsedSec >= 10) {
+                          setConfirmDiscard(true);
+                        } else {
+                          discardRecording();
+                        }
+                      }}
+                    >
+                      Batal
+                    </Button>
+                  )}
                 </>
               )}
             </div>

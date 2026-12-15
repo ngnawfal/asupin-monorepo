@@ -124,7 +124,7 @@ export function ScanCorrection({ alternatives, onPick }: { alternatives: AiFoodC
           {showHits && hits.length === 0 && (
             <p className="flex items-start gap-1.5 text-[13px] text-ink-600">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-500" aria-hidden="true" />
-              Tidak ada yang cocok. Coba kata lain, atau pakai tab Catat dari Teks.
+              Tidak ada yang cocok. Coba kata lain, atau pakai fitur Catat otomatis dari teks di halaman Catatan Makan.
             </p>
           )}
           {showHits && hits.length > 0 && (

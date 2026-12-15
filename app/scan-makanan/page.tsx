@@ -87,7 +87,7 @@ export default function ScanMakananPage() {
       setScanError(
         err instanceof ApiError
           ? err.status === 503
-            ? "Quick Food Scan belum aktif di server dev (DETECTOR=none / 503 UNAVAILABLE). Kamu bisa catat lewat teks otomatis di halaman Catatan Makan."
+            ? "Layanan Scan Makanan sedang tidak tersedia sementara. Kamu tetap bisa catat lewat teks otomatis di halaman Catatan Makan."
             : err.message
           : "Gagal memindai foto makanan."
       );
@@ -164,7 +164,7 @@ export default function ScanMakananPage() {
         })),
         price_idr: Number(scanPrice) || 0,
       });
-      toast("Hasil Scan Makanan dikonfirmasi ke Tracker!", "success");
+      toast("Hasil Scan Makanan berhasil disimpan ke Catatan Makan!", "success");
       setScanResult(null);
       setScanFile(null);
       setRemovedScanIds([]);
@@ -227,7 +227,17 @@ export default function ScanMakananPage() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="sr-only"
-                onChange={(e) => setScanFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  if (file && file.size > 5 * 1024 * 1024) {
+                    setScanError("Ukuran foto melebihi batas 5 MB. Pilih foto yang lebih kecil.");
+                    setScanFile(null);
+                    e.target.value = "";
+                    return;
+                  }
+                  setScanError(null);
+                  setScanFile(file);
+                }}
               />
             </label>
 

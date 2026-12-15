@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Check, Loader2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, Info, Loader2, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -16,12 +17,14 @@ export interface LoggableMenu {
   price_idr: number;
   nutrition: Nutrition;
   recommendation_id?: string;
+  /** True when nutrition values are rough fallbacks (e.g. unmatched GrabFood dish). */
+  is_rough_estimate?: boolean;
 }
 
 const PORTION_PRESETS = [0.5, 1, 1.5, 2];
 
 const FIELD =
-  "h-11 rounded-full bg-ink-50 px-4 text-sm text-ink-950 ring-1 ring-inset ring-ink-100 transition-colors placeholder:text-ink-500 hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "h-11 rounded-full bg-ink-50 px-4 text-base sm:text-sm text-ink-950 ring-1 ring-inset ring-ink-100 transition-colors placeholder:text-ink-500 hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 const LABEL = "mb-1.5 block text-[13px] font-medium text-ink-900";
 
@@ -34,24 +37,41 @@ export function LogMenuModal({
   onClose: () => void;
   onLogged?: () => void;
 }) {
+  if (!menu || typeof document === "undefined") return null;
+  const resetKey = `${menu.menu_id ?? "custom"}:${menu.name}:${menu.price_idr}`;
+  return createPortal(
+    <LogMenuDialog
+      key={resetKey}
+      menu={menu}
+      onClose={onClose}
+      onLogged={onLogged}
+    />,
+    document.body
+  );
+}
+
+function LogMenuDialog({
+  menu,
+  onClose,
+  onLogged,
+}: {
+  menu: LoggableMenu;
+  onClose: () => void;
+  onLogged?: () => void;
+}) {
   const { toast } = useApp();
   const [portion, setPortion] = useState<number>(1);
-  const [priceStr, setPriceStr] = useState<string>(
-    menu ? String(menu.price_idr) : ""
-  );
+  const [priceStr, setPriceStr] = useState<string>(String(menu.price_idr));
   const [submitting, setSubmitting] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useFocusTrap(Boolean(menu), dialogRef, onClose);
-
-  if (!menu) return null;
+  useFocusTrap(true, dialogRef, onClose);
 
   const estimatedCalories = Math.round(menu.nutrition.calories * portion);
   const estimatedProtein = (menu.nutrition.protein_g * portion).toFixed(1);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!menu) return;
     setSubmitting(true);
     try {
       const parsedPrice = priceStr.trim() ? Number(priceStr) : undefined;
@@ -82,7 +102,7 @@ export function LogMenuModal({
           },
         });
       }
-      toast(`"${menu.name}" berhasil dicatat ke Tracker!`, "success");
+      toast(`"${menu.name}" berhasil dicatat ke Catatan Makan!`, "success");
       onLogged?.();
       onClose();
     } catch (err) {
@@ -96,7 +116,7 @@ export function LogMenuModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <div
         className="fixed inset-0 bg-forest/30 backdrop-blur-[2px]"
         onClick={onClose}
@@ -127,6 +147,14 @@ export function LogMenuModal({
             <X className="h-[18px] w-[18px]" />
           </IconButton>
         </div>
+        {menu.is_rough_estimate && (
+          <div className="mx-5 mt-1 flex items-start gap-2 rounded-2xl bg-lime-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-800 ring-1 ring-lime-deep/30 sm:mx-6">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" aria-hidden="true" />
+            <span>
+              Gizi menu GrabFood ini masih perkiraan umum. Kamu bisa mengoreksi angka kalorinya nanti di halaman Catatan Makan.
+            </span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5 px-5 pb-5 pt-3 sm:px-6 sm:pb-6">
           <div className="rounded-2xl tint-mint p-4">

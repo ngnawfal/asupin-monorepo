@@ -434,7 +434,7 @@ function KondisiContent() {
           condition={activeCondition}
           breathingCue={activeBreathingCue}
           customization={custom}
-          userName={profile?.name}
+          userName={profile?.name ?? undefined}
           actionTrigger={actionTrigger}
           onPoke={() => setPokeCount((c) => c + 1)}
           className="h-full w-full"
@@ -465,113 +465,124 @@ function KondisiContent() {
               />
             </div>
           )}
-          {/* TOP-LEFT HUD: Identity + Live Food & Budget */}
-          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:top-4 sm:left-4 sm:max-w-sm">
-            <div className="glass-light flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 shadow-card">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-sm font-bold text-ink-950">
-                    {profile?.name ? `Panda ${profile.name}` : "Kondisi Kamu"}
-                  </h1>
-                  <span
-                    className={`inline-flex h-5 items-center rounded-full px-2 text-[10px] font-semibold ${meta.badgeClass}`}
-                  >
-                    {meta.label}
-                  </span>
+          {/* UNIFIED TOP HUD BAR: Responsive flex prevents overlap on mobile (<640px) */}
+          <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:top-4 sm:left-4 sm:right-4">
+            {/* Identity + Live Food & Budget */}
+            <div className="pointer-events-auto flex min-w-0 max-w-full flex-col gap-1.5 sm:max-w-sm">
+              <div className="glass-light flex items-center gap-2 rounded-2xl px-3 py-2 shadow-card sm:px-3.5 sm:py-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h1 className="truncate text-sm font-bold text-ink-950">
+                      {profile?.name ? `Panda ${profile.name}` : "Kondisi Kamu"}
+                    </h1>
+                    <span
+                      className={`inline-flex h-5 items-center rounded-full px-2 text-[10px] font-semibold ${meta.badgeClass}`}
+                    >
+                      {meta.label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-ink-600">
+                    {gender === "female" ? "Betina" : "Jantan"}
+                    {pokeCount > 0 ? ` · Disapa ${pokeCount}×` : ""}
+                  </p>
                 </div>
-                <p className="text-[11px] text-ink-600">
-                  {gender === "female" ? "Betina" : "Jantan"}
-                  {pokeCount > 0 ? ` · Disapa ${pokeCount}×` : ""}
-                </p>
+                <button
+                  type="button"
+                  onClick={fetchSummary}
+                  disabled={loading}
+                  title="Segarkan kondisi"
+                  aria-label="Segarkan kondisi"
+                  className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/80 text-ink-700 ring-1 ring-ink-100 hover:bg-white cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <Link
+                  href="/rekomendasi"
+                  className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <Flame className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <span className="num">
+                    {Math.round(consumedCal)} / {Math.round(targetCal)} kkal
+                  </span>
+                </Link>
+                <Link
+                  href={isBroke ? "/tanggal-tua" : "/tracker"}
+                  className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <Wallet className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <span className="num">{formatRupiah(remainingBudget)}</span>
+                </Link>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-coral-soft/95 px-3 py-1.5 text-[11px] font-medium text-ink-900 shadow-xs"
+                >
+                  {error}
+                </div>
+              )}
+            </div>
+
+            {/* Right Controls: Atur Napas + Decorator + Quick Actions */}
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={fetchSummary}
-                disabled={loading}
-                title="Segarkan kondisi"
-                aria-label="Segarkan kondisi"
-                className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-ink-700 ring-1 ring-ink-100 hover:bg-white cursor-pointer disabled:opacity-50"
+                onClick={toggleBreathPanel}
+                aria-pressed={breathOpen}
+                aria-label="Atur Napas bareng Panda"
+                title="Latihan atur napas bareng Panda"
+                className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                  breathOpen
+                    ? "bg-forest text-white"
+                    : "bg-teal-soft text-teal-deep ring-1 ring-teal/20 hover:bg-white"
+                }`}
               >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
+                <Wind className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Atur Napas</span>
+              </button>
+              <button
+                type="button"
+                onClick={randomizeCustom}
+                aria-label="Acak gaya panda"
+                title="Acak gaya panda"
+                className="glass-light inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <Shuffle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                <span className="hidden sm:inline">Acak</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetCustom}
+                aria-label="Reset gaya panda ke bawaan"
+                title="Reset ke bawaan"
+                className="glass-light inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleDecorPanel}
+                aria-pressed={decorOpen}
+                aria-label="Buka panel dekorasi panda"
+                title="Dekorasi panda"
+                className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                  decorOpen
+                    ? "bg-forest text-white"
+                    : "glass-light text-ink-900 hover:bg-white"
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Dekorasi</span>
               </button>
             </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              <Link
-                href="/rekomendasi"
-                className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white"
-              >
-                <Flame className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                <span className="num">
-                  {Math.round(consumedCal)} / {Math.round(targetCal)} kkal
-                </span>
-              </Link>
-              <Link
-                href={isBroke ? "/tanggal-tua" : "/tracker"}
-                className="glass-light inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-xs transition-colors hover:bg-white"
-              >
-                <Wallet className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                <span className="num">{formatRupiah(remainingBudget)}</span>
-              </Link>
-            </div>
-
-            {error && (
-              <div className="rounded-xl bg-coral-soft/95 px-3 py-1.5 text-[11px] font-medium text-ink-900 shadow-xs">
-                {error}
-              </div>
-            )}
-          </div>
-
-          {/* TOP-RIGHT HUD: Atur Napas + Decorator + Quick Actions */}
-          <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-4">
-            <button
-              type="button"
-              onClick={toggleBreathPanel}
-              aria-pressed={breathOpen}
-              title="Latihan atur napas bareng Panda"
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer ${
-                breathOpen
-                  ? "bg-forest text-white"
-                  : "bg-teal-soft text-teal-deep ring-1 ring-teal/20 hover:bg-white"
-              }`}
-            >
-              <Wind className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Atur Napas</span>
-            </button>
-            <button
-              type="button"
-              onClick={randomizeCustom}
-              title="Acak gaya panda"
-              className="glass-light inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer"
-            >
-              <Shuffle className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-              <span className="hidden sm:inline">Acak</span>
-            </button>
-            <button
-              type="button"
-              onClick={resetCustom}
-              title="Reset ke bawaan"
-              className="glass-light inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-800 shadow-xs transition-colors hover:bg-white cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleDecorPanel}
-              aria-pressed={decorOpen}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-card transition-colors cursor-pointer ${
-                decorOpen
-                  ? "bg-forest text-white"
-                  : "glass-light text-ink-900 hover:bg-white"
-              }`}
-            >
-              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Dekorasi</span>
-            </button>
           </div>
 
           {/* FLOATING ATUR NAPAS PANEL (synced with live 3D Panda breathing) */}
@@ -728,7 +739,7 @@ function KondisiContent() {
 
           {/* FLOATING DECORATOR PANEL (inside stage) */}
           {decorOpen && (
-            <div className="pointer-events-auto absolute right-3 bottom-20 z-20 w-[calc(100%-1.5rem)] max-h-[52%] overflow-y-auto rounded-3xl glass-light p-4 shadow-float sm:top-16 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-8.5rem)] sm:w-80">
+            <div className="pointer-events-auto absolute right-3 bottom-3 left-3 z-20 max-h-[52%] overflow-y-auto rounded-3xl glass-light p-4 shadow-float sm:top-20 sm:right-4 sm:bottom-auto sm:left-auto sm:max-h-[calc(100%-9.5rem)] sm:w-80">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-xs font-bold text-ink-950">
                   <Palette className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
@@ -903,10 +914,10 @@ function KondisiContent() {
             </div>
           )}
 
-          {/* BOTTOM DOCK: Interactive Actions + Condition Expression Switcher (hidden on mobile while Atur Napas panel sits at bottom) */}
+          {/* BOTTOM DOCK: Interactive Actions + Condition Expression Switcher (hidden on mobile while a floating panel sits at bottom) */}
           <div
-            className={`pointer-events-auto absolute bottom-3 left-3 right-3 z-20 flex-wrap items-center justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4 ${
-              breathOpen ? "hidden sm:flex" : "flex"
+            className={`pointer-events-auto absolute bottom-3 left-3 right-3 z-20 flex-col gap-1.5 sm:bottom-4 sm:left-4 sm:right-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 ${
+              breathOpen || decorOpen ? "hidden sm:flex" : "flex"
             }`}
           >
             {/* Interactive Action Buttons */}

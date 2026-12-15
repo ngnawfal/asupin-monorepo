@@ -388,7 +388,7 @@ export default function LaporanPage() {
             </span>
             <button
               type="button"
-              disabled={!weekStart}
+              disabled={!weekStart || isThisWeek}
               onClick={() => setWeekStart((w) => shiftDays(w, 7))}
               className={NAV_BTN}
               title="Minggu berikutnya"
@@ -502,7 +502,11 @@ export default function LaporanPage() {
                   label="Skor konsistensi"
                   value={report.consistency_score}
                   unit="/100"
-                  context={`Tercatat ${report.logged_days} dari 7 hari`}
+                  context={
+                    (report.total_burned_calories ?? 0) > 0
+                      ? `${report.logged_days}/7 hari · Terbakar ${kcal(report.total_burned_calories ?? 0)} kkal (${(report.total_distance_km ?? 0).toFixed(1)} km)`
+                      : `Tercatat ${report.logged_days} dari 7 hari`
+                  }
                   className="anim-rise max-sm:flex-col max-sm:items-start"
                   style={{ "--d": "180ms" } as React.CSSProperties}
                 />

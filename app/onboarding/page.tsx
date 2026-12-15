@@ -124,7 +124,13 @@ const NO_SPIN =
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { refreshProfile, toast } = useApp();
+  const { authReady, isAuthenticated, refreshProfile, toast } = useApp();
+
+  useEffect(() => {
+    if (authReady && !isAuthenticated) {
+      router.replace("/login");
+    }
+  }, [authReady, isAuthenticated, router]);
 
   const [options, setOptions] = useState<RegisterOptionsResponse>(FALLBACK_OPTIONS);
   const [step, setStep] = useState(0);

@@ -276,11 +276,15 @@ function RekomendasiContent() {
   }, [limit, location.lat, location.lng]);
 
   useEffect(() => {
-    if (authReady && isAuthenticated) {
-      runSearch(Number(initialBudget) || 20000);
+    if (!authReady || !isAuthenticated) return;
+    if (mode === "today") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      runToday();
+    } else {
+      runSearch(Number(budgetIdr) || Number(initialBudget) || 20000);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, isAuthenticated, location.lat, location.lng]);
+  }, [authReady, isAuthenticated, location.lat, location.lng, mode, limit]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

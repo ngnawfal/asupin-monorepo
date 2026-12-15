@@ -27,6 +27,7 @@ import { BowlMascotAvatar } from "@/components/ui/BowlMascotAvatar";
 import { BreathingModal } from "@/components/ui/BreathingExercise";
 import { CrisisCard } from "@/components/ui/CrisisCard";
 import { api, ApiError } from "@/lib/api";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import {
   formatDistance,
   formatRupiah,
@@ -243,11 +244,19 @@ function AsistenContent() {
     }
   }, [chatTurns.length, chatLoading]);
 
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [confirmClearMemory, setConfirmClearMemory] = useState(false);
+  const [lastFailedMsg, setLastFailedMsg] = useState<string | null>(null);
+  const vendorModalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(vendorModalOpen, vendorModalRef, () => setVendorModalOpen(false));
+
   async function handleClearHistory() {
     setClearingHistory(true);
     try {
       await api.clearAiChatHistory();
       setChatTurns([]);
+      setConfirmClearHistory(false);
       toast("Riwayat chat dihapus. Memori profilmu tetap tersimpan.", "info");
     } catch (err) {
       toast(
@@ -263,6 +272,7 @@ function AsistenContent() {
     setClearingMemory(true);
     try {
       await api.clearAiChatMemory();
+      setConfirmClearMemory(false);
       setMemory({
         preferred_name: null,
         communication_tone: null,
@@ -291,6 +301,7 @@ function AsistenContent() {
     if (!msg) return;
     setChatInput("");
     setChatError(null);
+    setLastFailedMsg(null);
     setChatTurns((prev) => [
       ...prev,
       { role: "user", text: msg, at: new Date().toISOString() },
@@ -327,6 +338,7 @@ function AsistenContent() {
                 : "Gagal menghubungi Asisten AI.")
           : "Gagal menghubungi Asisten AI.";
       setChatError(errMsg);
+      setLastFailedMsg(msg);
     } finally {
       setChatLoading(false);
     }
@@ -386,18 +398,34 @@ function AsistenContent() {
             />
           </label>
           {chatTurns.length > 0 && (
-            <IconButton
-              label="Reset chat (hapus riwayat)"
-              disabled={clearingHistory}
-              onClick={handleClearHistory}
-              className="hover:text-coral disabled:opacity-50"
-            >
-              {clearingHistory ? (
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              ) : (
+            confirmClearHistory ? (
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={clearingHistory}
+                  onClick={handleClearHistory}
+                >
+                  {clearingHistory ? "Menghapus..." : "Ya, hapus"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmClearHistory(false)}
+                >
+                  Batal
+                </Button>
+              </div>
+            ) : (
+              <IconButton
+                label="Reset chat (hapus riwayat)"
+                disabled={clearingHistory}
+                onClick={() => setConfirmClearHistory(true)}
+                className="hover:text-coral disabled:opacity-50"
+              >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-              )}
-            </IconButton>
+              </IconButton>
+            )
           )}
         </div>
       }
@@ -417,15 +445,35 @@ function AsistenContent() {
                   </p>
                   <div className="flex items-center gap-1.5">
                     {memory && memory.turn_count > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={clearingMemory}
-                        onClick={handleClearMemory}
-                        className="whitespace-nowrap hover:text-coral"
-                      >
-                        {clearingMemory ? "Mereset..." : "Reset memori"}
-                      </Button>
+                      confirmClearMemory ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={clearingMemory}
+                            onClick={handleClearMemory}
+                          >
+                            {clearingMemory ? "Mereset..." : "Ya, reset"}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setConfirmClearMemory(false)}
+                          >
+                            Batal
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={clearingMemory}
+                          onClick={() => setConfirmClearMemory(true)}
+                          className="whitespace-nowrap hover:text-coral"
+                        >
+                          Reset memori
+                        </Button>
+                      )
                     )}
                     <IconButton label="Tutup panel memori" onClick={() => setShowMemory(false)}>
                       <X className="h-4 w-4" aria-hidden="true" />
@@ -722,9 +770,24 @@ function AsistenContent() {
               )}
 
               {chatError && (
-                <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
-                  <span>{chatError}</span>
+                <div
+                  role="alert"
+                  className="mt-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
+                    <span>{chatError}</span>
+                  </div>
+                  {lastFailedMsg && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={chatLoading}
+                      onClick={() => sendChat(lastFailedMsg)}
+                    >
+                      Kirim ulang
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -781,10 +844,12 @@ function AsistenContent() {
             onClick={() => setVendorModalOpen(false)}
           />
           <div
+            ref={vendorModalRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={activeVendorDetail?.name || "Menu Tempat Makan"}
-            className="anim-rise relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface shadow-float"
+            className="anim-rise relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface shadow-float outline-none"
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-ink-100 bg-white/95 px-5 py-3.5 backdrop-blur">
               <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
@@ -849,6 +914,7 @@ function AsistenContent() {
                                   carbs_g: 55,
                                   fat_g: 15,
                                 },
+                                is_rough_estimate: true,
                               });
                             }}
                           >

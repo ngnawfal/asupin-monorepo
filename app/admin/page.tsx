@@ -140,7 +140,7 @@ function OverviewBody({ data }: { data: AdminOverview }) {
         <Card className="min-w-0">
           <CardHeader title="Aktivitas 7 hari" description="Fitur yang dipakai pengguna minggu ini." />
           <ul className="divide-y divide-ink-100">
-            <ActivityRow icon={Smile} label="Cek mood" value={activity.mood_checkins_7d} context="Mode Tenang" />
+            <ActivityRow icon={Smile} label="Cek mood" value={activity.mood_checkins_7d} context="Kondisi & Napas" />
             <ActivityRow icon={MessageCircle} label="Pesan ke asisten" value={activity.chat_messages_7d} context="Asisten AI" />
             <ActivityRow icon={Sparkles} label="Permintaan rekomendasi" value={activity.recommendations_7d} context="Rekomendasi menu" />
             <ActivityRow icon={ScanLine} label="Scan makanan" value={activity.scans_7d} context="Foto piring" />

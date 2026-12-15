@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -44,6 +44,7 @@ import {
   MedicalWarningsList,
 } from "@/components/ui/MedicalBadge";
 import { useApp } from "@/components/providers/AppProvider";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDateID,
@@ -170,13 +171,8 @@ function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, dialogRef, onClose);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4">
@@ -186,10 +182,12 @@ function Modal({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="anim-rise relative max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface shadow-float"
+        className="anim-rise relative max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto rounded-3xl bg-surface shadow-float outline-none"
       >
         <div className="flex items-start justify-between gap-4 px-6 pt-6">
           <div className="min-w-0">
@@ -311,6 +309,15 @@ export default function TrackerPage() {
     }
   }, [authReady, isAuthenticated, date, fetchLogs]);
 
+  function eatenAtForSelectedDate(): string | undefined {
+    if (!date || isToday) return undefined;
+    // Preserve current local time-of-day on the selected past date so the entry lands on that date.
+    const now = new Date();
+    const [y, m, d] = date.split("-").map(Number);
+    if (!y || !m || !d) return undefined;
+    return new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
+  }
+
   async function handleAddManual(e: React.FormEvent) {
     e.preventDefault();
     setSavingAdd(true);
@@ -319,6 +326,7 @@ export default function TrackerPage() {
         source: "manual",
         title: newTitle.trim(),
         price_idr: Number(newPrice) || 0,
+        eaten_at: eatenAtForSelectedDate(),
         nutrition: {
           calories: Number(newCal) || 0,
           protein_g: Number(newProtein) || 0,
@@ -372,6 +380,7 @@ export default function TrackerPage() {
         source: "manual",
         title: title.slice(0, 120),
         price_idr: Number(textPrice) || 0,
+        eaten_at: eatenAtForSelectedDate(),
         nutrition: textResult.total_nutrition,
       });
       toast("Catatan otomatis berhasil disimpan!", "success");
@@ -922,7 +931,11 @@ export default function TrackerPage() {
                 className={`${BLEED} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4 md:grid md:gap-x-3 ${TABLE_COLS}`}
               >
                 <span className="text-[13px] font-semibold text-ink-950 md:col-span-2">
-                  {filter === "all" ? "Jumlah hari ini" : `Jumlah ${filter.toLowerCase()}`}
+                  {filter === "all"
+                    ? isToday
+                      ? "Jumlah hari ini"
+                      : "Jumlah tanggal ini"
+                    : `Jumlah ${filter.toLowerCase()}`}
                   <span className="ml-2 font-normal text-ink-500">
                     {shownTotals.entries} catatan
                   </span>
@@ -1079,7 +1092,10 @@ export default function TrackerPage() {
             </form>
 
             {textError && (
-              <div className="flex items-start gap-2 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800">
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-2xl bg-coral-soft px-4 py-3 text-[13px] leading-relaxed text-ink-800"
+              >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
                 <span>{textError}</span>
               </div>

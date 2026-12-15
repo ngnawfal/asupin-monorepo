@@ -321,7 +321,7 @@ export default function TanggalTuaPage() {
         {/* Plan */}
         {plan && (
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <aside className="space-y-4 xl:sticky xl:top-6 xl:order-2">
+            <aside className="space-y-4 xl:sticky xl:top-24 xl:order-2">
               <Card tone="forest" className="anim-rise">
                 <div className="flex items-start justify-between gap-3">
                   <Eyebrow className="text-white/60">Ringkasan rencana</Eyebrow>

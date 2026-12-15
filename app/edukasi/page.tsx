@@ -22,11 +22,55 @@ import type { EducationTip } from "@/lib/types";
 
 const CATEGORIES = [
   { code: "", label: "Semua" },
-  { code: "warteg_hacks", label: "Trik Warteg" },
-  { code: "maag_gerd", label: "Maag / GERD" },
-  { code: "diet_hemat", label: "Diet Hemat" },
-  { code: "protein_hemat", label: "Protein Hemat" },
+  ...Object.entries(CATEGORY_LABELS).map(([code, label]) => ({ code, label })),
 ];
+
+/** Renders lightweight tip Markdown (**bold** + `- ` bullet lists) safely without raw HTML. */
+function TipBody({ text }: { text: string }) {
+  const renderInline = (line: string) =>
+    line.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+      part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+        <strong key={idx} className="font-semibold text-ink-900">
+          {part.slice(2, -2)}
+        </strong>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`ul-${keyPrefix}`} className="list-disc space-y-1 pl-5">
+        {listItems.map((item, i) => (
+          <li key={i}>{renderInline(item)}</li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      flushList(idx);
+      return;
+    }
+    if (trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
+      listItems.push(trimmed.slice(2).trim());
+    } else {
+      flushList(idx);
+      blocks.push(<p key={`p-${idx}`}>{renderInline(trimmed)}</p>);
+    }
+  });
+  flushList(lines.length);
+
+  return <div className="mt-2 flex-1 space-y-2 text-sm leading-relaxed text-ink-600">{blocks}</div>;
+}
 
 /** Same icon and tint for the same category everywhere on the page. */
 const CATEGORY_LOOK: Record<string, { icon: LucideIcon; tint: string }> = {
@@ -83,6 +127,7 @@ export default function EdukasiPage() {
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchTips();
     }
   }, [authReady, isAuthenticated, fetchTips]);
@@ -272,9 +317,7 @@ export default function EdukasiPage() {
                     <h3 className="mt-4 text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink-950">
                       {tip.title}
                     </h3>
-                    <p className="mt-2 flex-1 whitespace-pre-line text-sm leading-relaxed text-ink-600">
-                      {tip.body_md}
-                    </p>
+                    <TipBody text={tip.body_md} />
 
                     <div className="mt-5">
                       <span className="num inline-flex h-7 items-center gap-1.5 rounded-full bg-ink-50 px-3 text-[12px] font-medium text-ink-600">

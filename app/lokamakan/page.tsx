@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -33,6 +33,7 @@ import {
 import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDistance,
@@ -123,6 +124,7 @@ function LokaMakanContent() {
     setDebouncedQ(qParam.trim());
   }
   const [maxPrice, setMaxPrice] = useState("");
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState("");
   const [radiusM, setRadiusM] = useState("1500");
   const [safeOnly, setSafeOnly] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -143,11 +145,23 @@ function LokaMakanContent() {
 
   const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
   const [detailMenuId, setDetailMenuId] = useState<string | null>(null);
+  const vendorSheetRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(
+    Boolean(selectedVendorId) && !logMenu && !detailMenuId,
+    vendorSheetRef,
+    () => setSelectedVendorId(null)
+  );
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 450);
     return () => clearTimeout(t);
   }, [q]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedMaxPrice(maxPrice.trim()), 450);
+    return () => clearTimeout(t);
+  }, [maxPrice]);
 
   const fetchVendors = useCallback(
     async (cursor?: string) => {
@@ -159,7 +173,7 @@ function LokaMakanContent() {
           lat: location.lat,
           lng: location.lng,
           radius_m: Number(radiusM) || 1500,
-          max_price: maxPrice ? Number(maxPrice) : undefined,
+          max_price: debouncedMaxPrice ? Number(debouncedMaxPrice) : undefined,
           safe_only: safeOnly || undefined,
           tags: selectedTags.length > 0 ? selectedTags.join(",") : undefined,
           q: debouncedQ || undefined,
@@ -181,17 +195,19 @@ function LokaMakanContent() {
         setLoadingMore(false);
       }
     },
-    [location.lat, location.lng, maxPrice, debouncedQ, radiusM, safeOnly, selectedTags]
+    [location.lat, location.lng, debouncedMaxPrice, debouncedQ, radiusM, safeOnly, selectedTags]
   );
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchVendors();
     }
   }, [authReady, isAuthenticated, fetchVendors]);
 
   useEffect(() => {
     if (!selectedVendorId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVendorDetail(null);
       return;
     }
@@ -546,10 +562,12 @@ function LokaMakanContent() {
             aria-hidden="true"
           />
           <div
+            ref={vendorSheetRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="vendor-detail-title"
-            className="anim-rise relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float sm:max-h-[88vh] sm:rounded-3xl"
+            className="anim-rise relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float outline-none sm:max-h-[88vh] sm:rounded-3xl"
           >
             <div className="sticky top-0 z-20 bg-surface/95 backdrop-blur">
               <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
@@ -819,6 +837,7 @@ function LokaMakanContent() {
                                           carbs_g: 55,
                                           fat_g: 15,
                                         },
+                                        is_rough_estimate: !matchedDbMenu,
                                       })
                                     }
                                   >

@@ -52,9 +52,6 @@ import type {
   DashboardSummary,
   EducationTip,
   Goal,
-  GrabMenu,
-  GrabSearchData,
-  GrabShortcutsData,
   LogSource,
   MealSlot,
   MedicalOptionsResponse,
@@ -582,33 +579,6 @@ export const api = {
     request<WeeklyReportResponse>("/reports/weekly", {
       query: week_start ? { week_start } : undefined,
     }),
-
-  // GrabFood (katalog live via backend proxy)
-  grabSearch: (params: {
-    lat: number;
-    lng: number;
-    q: string;
-    page?: number;
-    page_size?: number;
-  }) => request<GrabSearchData>("/grab/search", { query: params }),
-
-  grabMenu: (merchantId: string, lat: number, lng: number) =>
-    request<GrabMenu>(`/grab/menu/${encodeURIComponent(merchantId)}`, {
-      query: { lat, lng },
-    }),
-
-  grabCategory: (shortcutId: string, params: {
-    lat: number;
-    lng: number;
-    page?: number;
-    page_size?: number;
-  }) =>
-    request<GrabSearchData>(`/grab/category/${encodeURIComponent(shortcutId)}`, {
-      query: params,
-    }),
-
-  grabShortcuts: (lat: number, lng: number) =>
-    request<GrabShortcutsData>("/grab/shortcuts", { query: { lat, lng } }),
 
   // Akses tamu (akun sementara 24 jam dengan profil contoh: maag/GERD + alergi kacang)
   guestLogin: () =>

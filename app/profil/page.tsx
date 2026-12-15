@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -25,7 +25,8 @@ import { useApp } from "@/components/providers/AppProvider";
 import { PushToggle } from "@/components/ui/PushToggle";
 import { FoodTagInput } from "@/components/ui/FoodTagInput";
 import { Button, Card, CardHeader, Eyebrow, StatCard, TONE, SLOT_TONE } from "@/components/ds";
-import { api, ApiError, clearAuthSession } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { GOAL_LABELS, RULE_KEY_LABELS, displayEmail } from "@/lib/format";
 import type {
   ActivityLevel,
@@ -130,7 +131,7 @@ function Switch({
 
 export default function ProfilPage() {
   const router = useRouter();
-  const { profile, refreshProfile, logout, isAuthenticated, authReady, toast } =
+  const { profile, refreshProfile, logout, clearSession, isAuthenticated, authReady, toast } =
     useApp();
 
   // Body & goal form
@@ -160,6 +161,9 @@ export default function ProfilPage() {
   // Delete account modal
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const deleteDialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(confirmDeleteOpen, deleteDialogRef, () => setConfirmDeleteOpen(false));
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return;
@@ -186,7 +190,8 @@ export default function ProfilPage() {
 
   useEffect(() => {
     if (!profile) return;
-    setName(profile.name);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName(profile.name ?? "");
     setHeightCm(String(profile.body.height_cm));
     setWeightKg(String(profile.body.weight_kg));
     setBirthDate(profile.body.birth_date);
@@ -289,7 +294,7 @@ export default function ProfilPage() {
     setDeletingAccount(true);
     try {
       await api.deleteAccount();
-      clearAuthSession();
+      clearSession();
       toast("Akun dan seluruh data berhasil dihapus.", "info");
       router.replace("/login");
     } catch (err) {
@@ -331,11 +336,11 @@ export default function ProfilPage() {
                   className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lime text-[26px] font-semibold text-forest shadow-[0_0_0_6px_rgba(255,255,255,0.08)]"
                   aria-hidden="true"
                 >
-                  {(profile.name.trim()[0] || "A").toUpperCase()}
+                  {((profile.name ?? "").trim()[0] || "A").toUpperCase()}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-[22px] font-semibold tracking-[-0.02em] text-white">
-                    {profile.name}
+                    {profile.name || "Pengguna Asupin"}
                   </p>
                   <p className="truncate text-[13px] text-white/70">{displayEmail(profile.email)}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -751,11 +756,13 @@ export default function ProfilPage() {
             onClick={() => setConfirmDeleteOpen(false)}
           />
           <div
+            ref={deleteDialogRef}
+            tabIndex={-1}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="delete-title"
             aria-describedby="delete-desc"
-            className="anim-rise relative w-full max-w-md rounded-3xl bg-surface p-6 shadow-float"
+            className="anim-rise relative w-full max-w-md rounded-3xl bg-surface p-6 shadow-float outline-none"
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-coral-soft text-coral">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />

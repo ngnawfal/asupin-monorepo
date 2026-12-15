@@ -181,7 +181,7 @@ export default function RegisterPage() {
           </AuthField>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
           <AuthField compact id="reg-password" label="Password" error={fieldErrors.password}>
             <div className="relative">
               <input
@@ -198,14 +198,14 @@ export default function RegisterPage() {
                 placeholder="Min. 8 karakter"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={describedBy("password")}
-                className={`${authInputCompactClass} pr-10`}
+                className={`${authInputCompactClass} pr-11`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                 aria-pressed={showPassword}
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
