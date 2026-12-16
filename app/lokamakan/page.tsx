@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -656,40 +657,46 @@ function LokaMakanContent() {
       </div>
 
       {/* Vendor detail sheet */}
-      {selectedVendorId && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-5">
-          <div
-            className="fixed inset-0 bg-forest/30 backdrop-blur-[2px]"
-            onClick={() => setSelectedVendorId(null)}
-            aria-hidden="true"
-          />
-          <div
-            ref={vendorSheetRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vendor-detail-title"
-            className="anim-rise relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float outline-none sm:max-h-[88vh] sm:rounded-3xl"
-          >
-            <div className="sticky top-0 z-20 bg-surface/95 backdrop-blur">
-              <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
-              <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-5">
-                <h2
-                  id="vendor-detail-title"
-                  className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
-                >
-                  <span className="truncate">{vendorDetail?.name || "Detail warung"}</span>
-                  {vendorDetail?.verified && (
-                    <BadgeCheck className="h-4 w-4 shrink-0 text-brand" aria-label="Terverifikasi" />
-                  )}
-                </h2>
-                <IconButton label="Tutup" onClick={() => setSelectedVendorId(null)}>
-                  <X className="h-[18px] w-[18px]" />
-                </IconButton>
+      {selectedVendorId &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end justify-center pt-12 sm:items-center sm:p-5">
+            <div
+              className="fixed inset-0 bg-forest/35 backdrop-blur-[2px]"
+              onClick={() => setSelectedVendorId(null)}
+              aria-hidden="true"
+            />
+            <div
+              ref={vendorSheetRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vendor-detail-title"
+              className="anim-rise relative flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-surface shadow-float outline-none sm:max-h-[88dvh] sm:rounded-3xl"
+            >
+              <div className="shrink-0 border-b border-ink-100 bg-surface">
+                <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-2.5 sm:px-6 sm:pt-4">
+                  <h2
+                    id="vendor-detail-title"
+                    className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
+                  >
+                    <span className="truncate">{vendorDetail?.name || "Detail warung"}</span>
+                    {vendorDetail?.verified && (
+                      <BadgeCheck className="h-4 w-4 shrink-0 text-brand" aria-label="Terverifikasi" />
+                    )}
+                  </h2>
+                  <IconButton
+                    label="Tutup"
+                    onClick={() => setSelectedVendorId(null)}
+                    className="shrink-0 bg-ink-100 text-ink-900 hover:bg-ink-200"
+                  >
+                    <X className="h-[18px] w-[18px]" />
+                  </IconButton>
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-6 px-5 pb-6 pt-1 sm:px-6">
+              <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-4 sm:px-6 sm:pb-6">
               {detailLoading ? (
                 <div className="space-y-4" aria-live="polite">
                   <div className="skeleton h-48 rounded-2xl" />
@@ -1035,10 +1042,11 @@ function LokaMakanContent() {
                   Gagal memuat detail warung.
                 </p>
               )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} />
       <MenuDetailModal

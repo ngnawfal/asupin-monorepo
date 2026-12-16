@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Info, Plus, Store, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
@@ -32,34 +33,38 @@ export function MenuDetailModal({
   useFocusTrap(Boolean(menuId), dialogRef, onClose);
 
   useEffect(() => {
-    if (!menuId) {
-      setDetail(null);
-      return;
-    }
     let active = true;
-    setLoading(true);
-    setError(null);
-    api
-      .getMenuDetail(menuId)
-      .then((res) => {
-        if (active) setDetail(res);
-      })
-      .catch((err) => {
-        if (active) {
-          setError(
-            err instanceof ApiError ? err.message : "Gagal memuat detail menu"
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!menuId) {
+        setDetail(null);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      api
+        .getMenuDetail(menuId)
+        .then((res) => {
+          if (active) setDetail(res);
+        })
+        .catch((err) => {
+          if (active) {
+            setError(
+              err instanceof ApiError ? err.message : "Gagal memuat detail menu"
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    });
     return () => {
       active = false;
     };
   }, [menuId]);
 
-  if (!menuId) return null;
+  if (!menuId || typeof document === "undefined") return null;
 
   const macros = detail
     ? [
@@ -70,10 +75,10 @@ export function MenuDetailModal({
       ]
     : [];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center pt-12 sm:items-center sm:p-4">
       <div
-        className="fixed inset-0 bg-forest/30 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-forest/35 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -83,24 +88,28 @@ export function MenuDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="menu-detail-title"
-        className="anim-rise relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-float outline-none sm:max-h-[88vh] sm:rounded-3xl"
+        className="anim-rise relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-float outline-none sm:max-h-[88dvh] sm:rounded-3xl"
       >
-        <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur">
+        <div className="shrink-0 border-b border-ink-100 bg-surface">
           <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
-          <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-3 sm:px-6 sm:pt-5">
+          <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-2.5 sm:px-6 sm:pt-4">
             <h2
               id="menu-detail-title"
               className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
             >
               Detail menu
             </h2>
-            <IconButton label="Tutup" onClick={onClose}>
+            <IconButton
+              label="Tutup"
+              onClick={onClose}
+              className="shrink-0 bg-ink-100 text-ink-900 hover:bg-ink-200"
+            >
               <X className="h-[18px] w-[18px]" />
             </IconButton>
           </div>
         </div>
 
-        <div className="px-5 pb-5 pt-1 sm:px-6 sm:pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-4 sm:px-6 sm:pb-6">
           {loading && (
             <div className="space-y-3" aria-live="polite">
               <div className="skeleton h-6 w-2/3" />
@@ -231,6 +240,7 @@ export function MenuDetailModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Brain,
@@ -841,30 +842,39 @@ function AsistenContent() {
           </section>
       </div>
 
-      {vendorModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-          <div
-            className="fixed inset-0 bg-ink-950/40 backdrop-blur-[2px]"
-            aria-hidden="true"
-            onClick={() => setVendorModalOpen(false)}
-          />
-          <div
-            ref={vendorModalRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={activeVendorDetail?.name || "Menu Tempat Makan"}
-            className="anim-rise relative max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface shadow-float outline-none"
-          >
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-ink-100 bg-white/95 px-5 py-3.5 backdrop-blur">
-              <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
-                {activeVendorDetail?.name || "Menu Tempat Makan"}
-              </h2>
-              <IconButton label="Tutup" onClick={() => setVendorModalOpen(false)}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </IconButton>
-            </div>
-            <div className="space-y-3 p-5">
+      {vendorModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end justify-center pt-12 sm:items-center sm:p-5">
+            <div
+              className="fixed inset-0 bg-ink-950/40 backdrop-blur-[2px]"
+              aria-hidden="true"
+              onClick={() => setVendorModalOpen(false)}
+            />
+            <div
+              ref={vendorModalRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label={activeVendorDetail?.name || "Menu Tempat Makan"}
+              className="anim-rise relative flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-surface shadow-float outline-none sm:max-h-[85dvh] sm:rounded-3xl"
+            >
+              <div className="shrink-0 border-b border-ink-100 bg-surface">
+                <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+                    {activeVendorDetail?.name || "Menu Tempat Makan"}
+                  </h2>
+                  <IconButton
+                    label="Tutup"
+                    onClick={() => setVendorModalOpen(false)}
+                    className="shrink-0 bg-ink-100 text-ink-900 hover:bg-ink-200"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </IconButton>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 pb-[calc(env(safe-area-inset-bottom)+24px)] sm:pb-5">
               {vendorDetailLoading ? (
                 <div className="space-y-2.5" aria-label="Memuat menu lengkap">
                   {[0, 1, 2].map((i) => (
@@ -969,10 +979,11 @@ function AsistenContent() {
                   ))}
                 </div>
               ) : null}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {breatheOpen && <BreathingModal onClose={() => setBreatheOpen(false)} />}
 
