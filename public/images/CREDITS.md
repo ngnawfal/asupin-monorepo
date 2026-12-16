@@ -6,7 +6,6 @@ Foto sudah dipotong dan dikonversi ke WebP.
 
 | File | Dipakai di | Judul di Pexels | Fotografer | Sumber |
 | --- | --- | --- | --- | --- |
-| hero-makan-sehat.webp | Hero landing | Happy crop Asian woman feeding friend | Sam Lion | https://www.pexels.com/photo/5710180/ |
 | pasar-sayur.webp | Landing, bagian "Kenapa" | Vibrant Jakarta market scene with fresh produce | ds rexy | https://www.pexels.com/photo/41079487/ |
 | jogging.webp | Landing, CTA akhir; panel onboarding | Man jogging on street in Yogyakarta, Indonesia | Ruyat Supriazi | https://www.pexels.com/photo/33999893/ |
 | login-salad.webp | Panel login (desktop) | Close-up shot of a woman eating vegetables | Kaboompics.com | https://www.pexels.com/photo/8547562/ |

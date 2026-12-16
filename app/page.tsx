@@ -24,13 +24,12 @@ import {
   CalmVisual,
   ChatVisual,
   GuardVisual,
-  HeroPickCard,
+  HeroPhone,
   MapVisual,
   PickVisual,
   PlanVisual,
   ReportVisual,
 } from "@/components/landing/visuals";
-import heroPhoto from "@/public/images/hero-makan-sehat.webp";
 import marketPhoto from "@/public/images/pasar-sayur.webp";
 import joggingPhoto from "@/public/images/jogging.webp";
 
@@ -53,20 +52,10 @@ const NAV = [
 
 const CONTAINER = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 
-function SectionHead({
-  title,
-  children,
-  className = "",
-}: {
-  title: ReactNode;
-  children?: ReactNode;
-  className?: string;
-}) {
+function SectionHead({ title, children, className = "" }: { title: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <h2 className="text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]">
-        {title}
-      </h2>
+      <h2 className="text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]">{title}</h2>
       {children && <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-600 sm:text-base">{children}</p>}
     </div>
   );
@@ -177,6 +166,12 @@ const STEPS = [
   },
 ];
 
+const HERO_STATS = [
+  { value: "300+", label: "tempat makan di Semarang" },
+  { value: "387", label: "makanan bisa dipindai" },
+  { value: "14", label: "kondisi dan alergi dijaga" },
+];
+
 const FACTS = [
   { value: 300, suffix: "+", label: "tempat makan di Semarang", source: "Google Maps, OpenStreetMap, katalog" },
   { value: 1140, suffix: "+", label: "data pangan lokal", source: "Tabel Komposisi Pangan Indonesia (TKPI)" },
@@ -277,47 +272,48 @@ export default function LandingPage() {
       <main id="konten" className="flex-1">
         {/* Hero */}
         <section className="px-3 pt-3" aria-labelledby="hero-title">
-          <div className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
+          <div className="relative overflow-hidden rounded-[32px] bg-surface card-raise">
             <div
-              className={`${CONTAINER} grid items-center gap-10 pb-12 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-6 lg:pb-16 lg:pt-16`}
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-lime/30 blur-3xl"
+            />
+            <div
+              className={`${CONTAINER} relative grid items-center gap-12 pb-14 pt-12 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10 lg:py-20`}
             >
               <div className="anim-rise">
-                <span className="glass inline-flex h-8 items-center gap-2 rounded-full px-3 text-[12px] font-medium text-white">
-                  <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
+                <span className="inline-flex h-8 items-center gap-2 rounded-full bg-brand-soft px-3 text-[12px] font-semibold text-brand-deep">
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
                   Untuk mahasiswa dan anak kos
                 </span>
                 <h1
                   id="hero-title"
-                  className="mt-6 text-[44px] font-light leading-[1.04] tracking-[-0.035em] text-white sm:text-[clamp(3.25rem,4.9vw,4.25rem)]"
+                  className="mt-5 text-balance text-[44px] font-semibold leading-[1.04] tracking-[-0.04em] text-ink-950 sm:text-[56px] lg:text-[64px]"
                 >
-                  <span className="lg:whitespace-nowrap">Makan aman, hemat,</span> <span className="block text-lime">dan tenang.</span>
+                  Makan aman, hemat, <span className="text-brand">dan tenang.</span>
                 </h1>
-                <p className="mt-5 max-w-[520px] text-base leading-relaxed text-white/75 sm:text-[17px]">
-                  Asupin memilihkan menu dekat kampus yang pas dengan budget, kebutuhan gizi, dan kondisi kesehatanmu, lalu menemanimu saat
-                  hari terasa berat.
+                <p className="mt-5 max-w-[500px] text-base leading-relaxed text-ink-600 sm:text-[17px]">
+                  Asupin memilihkan menu dekat kampus yang pas dengan budget dan kondisi kesehatanmu, mengecek gizinya lewat foto, lalu
+                  menemanimu saat hari terasa berat.
                 </p>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <StartButton variant="lime" className="anim-glow" />
-                  <SignUpLink variant="glass" />
+                  <StartButton />
+                  <SignUpLink />
                 </div>
-                <p className="mt-5 inline-flex items-center gap-2 text-[13px] text-white/60">
-                  <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
+                <p className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink-500">
+                  <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
                   Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
                 </p>
+                <dl className="mt-10 grid max-w-[520px] grid-cols-3 gap-4 border-t border-ink-200/70 pt-6">
+                  {HERO_STATS.map((s) => (
+                    <div key={s.label}>
+                      <dd className="num text-[28px] font-medium leading-none tracking-[-0.03em] text-ink-950">{s.value}</dd>
+                      <dt className="mt-2 text-[13px] leading-snug text-ink-500">{s.label}</dt>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <div className="relative anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
-                <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] sm:aspect-[16/10] lg:aspect-[5/6] lg:rounded-[28px]">
-                  <Image
-                    src={heroPhoto}
-                    alt="Dua perempuan tertawa sambil makan salad tomat dan minum jus buah di meja dekat jendela"
-                    fill
-                    priority
-                    placeholder="blur"
-                    sizes="(min-width: 1024px) 900px, (min-width: 640px) 90vw, 100vw"
-                    className="object-cover object-[78%_50%]"
-                  />
-                </div>
-                <HeroPickCard className="absolute bottom-5 right-5 hidden w-[300px] sm:block lg:-left-10 lg:bottom-10 lg:right-auto" />
+              <div className="anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
+                <HeroPhone />
               </div>
             </div>
           </div>
