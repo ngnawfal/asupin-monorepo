@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useEffectEvent, type RefObject } from "react";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -23,6 +23,8 @@ export function useFocusTrap(
   onClose: () => void,
   initialFocusRef?: RefObject<HTMLElement | null>
 ) {
+  const handleClose = useEffectEvent(onClose);
+
   useEffect(() => {
     if (!open) return;
 
@@ -44,18 +46,20 @@ export function useFocusTrap(
         initialFocusRef.current.focus();
         return;
       }
+      const root = containerRef.current;
+      if (root && root.contains(document.activeElement)) return;
       const focusables = getFocusable();
       if (focusables.length > 0) {
         focusables[0].focus();
       } else {
-        containerRef.current?.focus();
+        root?.focus();
       }
     });
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        handleClose();
         return;
       }
       if (e.key !== "Tab") return;
@@ -87,9 +91,9 @@ export function useFocusTrap(
       window.cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+      if (previouslyFocused?.isConnected && typeof previouslyFocused.focus === "function") {
         previouslyFocused.focus();
       }
     };
-  }, [open, containerRef, onClose, initialFocusRef]);
+  }, [open, containerRef, initialFocusRef]);
 }
