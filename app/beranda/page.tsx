@@ -245,8 +245,13 @@ export default function DashboardPage() {
 
   const overToday = (summary?.budget.remaining_today_idr ?? 0) < 0;
   const burnedToday = summary?.activity_today?.calories_burned ?? 0;
-  const surplusKcal =
-    summary?.exercise_recommendation?.calorie_surplus_kcal ?? 0;
+  const exerciseRec = summary?.exercise_recommendation;
+  const surplusKcal = exerciseRec?.calorie_surplus_kcal ?? 0;
+  const surplusCarbs = exerciseRec?.carbs_surplus_g ?? 0;
+  const surplusFat = exerciseRec?.fat_surplus_g ?? 0;
+  const hasNutritionSurplus =
+    exerciseRec?.status === "surplus_calories" ||
+    exerciseRec?.status === "surplus_macro";
   const name = summary?.name || user?.name;
   const netKcal = summary
     ? (summary.net_calories ?? summary.consumed.calories)
@@ -350,13 +355,17 @@ export default function DashboardPage() {
             <h2 id="today-title" className="sr-only">
               Ringkasan hari ini
             </h2>
-            {surplusKcal > 0 && (
+            {hasNutritionSurplus && (
               <Link
                 href="/aktivitas"
-                className={`inline-flex items-center gap-1.5 self-start rounded-full bg-brand-soft px-3 py-1 text-[12px] font-semibold text-brand-deep transition-colors hover:bg-mint ${FOCUS}`}
+                className={`inline-flex items-center gap-1.5 self-start rounded-full bg-coral-soft px-3 py-1 text-[12px] font-semibold text-coral-deep transition-colors hover:bg-coral/20 ${FOCUS}`}
               >
                 <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                Surplus +{fmt(surplusKcal)} kkal · Yuk gerak
+                {surplusKcal > 0
+                  ? `Surplus +${fmt(surplusKcal)} kkal · Yuk lari`
+                  : surplusCarbs >= 35
+                    ? `Karbo +${fmt(surplusCarbs)} g · Yuk gerak`
+                    : `Lemak +${fmt(surplusFat)} g · Yuk gerak`}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             )}

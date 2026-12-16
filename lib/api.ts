@@ -314,6 +314,19 @@ async function withGuardPref<T>(run: (guardOff: boolean) => Promise<T>): Promise
   }
 }
 
+function notifyMealLogged(
+  res: TrackerLogMutationResponse
+): TrackerLogMutationResponse {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("asupin:meal-logged", {
+        detail: { local_date: res.log?.local_date },
+      })
+    );
+  }
+  return res;
+}
+
 export const api = {
   // Auth
   register: (payload: RegisterRequest) =>
@@ -490,7 +503,7 @@ export const api = {
     request<TrackerLogMutationResponse>("/tracker/log", {
       method: "POST",
       body: payload,
-    }),
+    }).then(notifyMealLogged),
 
   getTrackerLogs: (date?: string) =>
     request<TrackerLogsResponse>("/tracker/logs", {
@@ -509,7 +522,7 @@ export const api = {
     request<TrackerLogMutationResponse>(`/tracker/logs/${id}`, {
       method: "PATCH",
       body: payload,
-    }),
+    }).then(notifyMealLogged),
 
   deleteTrackerLog: (id: string) =>
     request<void>(`/tracker/logs/${id}`, {
@@ -594,7 +607,7 @@ export const api = {
     request<TrackerLogMutationResponse>(`/ai/food-scan/${scanId}/confirm`, {
       method: "POST",
       body: payload,
-    }),
+    }).then(notifyMealLogged),
 
   // Education
   getEducationTips: (params?: {

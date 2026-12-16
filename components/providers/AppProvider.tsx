@@ -17,6 +17,7 @@ import {
   saveAuthSession,
 } from "@/lib/api";
 import type { AuthResponse, AuthUser, UserProfile } from "@/lib/types";
+import { SurplusExerciseModal } from "@/components/ui/SurplusExerciseModal";
 
 export interface UserLocation {
   lat: number;
@@ -427,6 +428,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+
+      <SurplusExerciseModal isAuthenticated={isAuthenticated} />
 
       {/* Toast stack (WCAG 4.1.3 live region + dismiss button) */}
       {toasts.length > 0 && (
