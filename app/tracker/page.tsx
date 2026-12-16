@@ -89,12 +89,127 @@ const NAV_BTN =
   "press inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 /** Display-only meal slot, read from the local hour the food was eaten. */
-function slotFromTime(iso: string): Slot {
-  const h = new Date(iso).getHours();
+function slotFromHour(h: number): Slot {
   if (Number.isNaN(h) || h >= 22 || h < 4) return "Camilan";
   if (h < 11) return "Pagi";
   if (h < 17) return "Siang";
   return "Malam";
+}
+
+function slotFromTime(iso: string): Slot {
+  return slotFromHour(new Date(iso).getHours());
+}
+
+function nowHHMM(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function isoToHHMM(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return nowHHMM();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function buildEatenAt(dateIso: string, hhmm: string): string | undefined {
+  if (!dateIso || !hhmm) return undefined;
+  const [y, m, d] = dateIso.split("-").map(Number);
+  const [hh, mm] = hhmm.split(":").map(Number);
+  if (!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return undefined;
+  const dt = new Date(y, m - 1, d, hh, mm, 0);
+  const now = new Date();
+  // Clamp to now when the selected local minute matches or slightly exceeds current clock
+  if (dt.getTime() > now.getTime()) {
+    return now.toISOString();
+  }
+  return dt.toISOString();
+}
+
+const TIME_PRESETS: { slot: Slot; label: string; time: string }[] = [
+  { slot: "Pagi", label: "Sarapan", time: "08:00" },
+  { slot: "Siang", label: "Siang", time: "12:30" },
+  { slot: "Malam", label: "Malam", time: "19:00" },
+  { slot: "Camilan", label: "Camilan", time: "22:00" },
+];
+
+function MealTimeField({
+  id,
+  value,
+  onChange,
+  isToday,
+  maxTime,
+  compact = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  isToday: boolean;
+  maxTime: string;
+  compact?: boolean;
+}) {
+  const curHHMM = isToday ? maxTime : "23:59";
+  const parsedHour = Number(value.split(":")[0]);
+  const activeSlot = Number.isNaN(parsedHour) ? "Siang" : slotFromHour(parsedHour);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-[12px] font-medium text-ink-600">
+          Waktu makan
+        </label>
+        <SlotChip slot={activeSlot} />
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {isToday && (
+          <button
+            type="button"
+            onClick={() => onChange(nowHHMM())}
+            className="press h-8 rounded-full bg-ink-100 px-2.5 text-[11px] font-semibold text-ink-800 transition-colors hover:bg-ink-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            Sekarang
+          </button>
+        )}
+        {TIME_PRESETS.map((p) => {
+          const inFuture = isToday && p.time > curHHMM;
+          const active = value === p.time;
+          return (
+            <button
+              key={p.slot}
+              type="button"
+              disabled={inFuture}
+              title={
+                inFuture
+                  ? `${p.label} (${p.time}) belum masuk waktunya hari ini`
+                  : `${p.label} · ${p.time}`
+              }
+              onClick={() => onChange(p.time)}
+              className={`press h-8 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                inFuture
+                  ? "cursor-not-allowed bg-ink-50 text-ink-300"
+                  : active
+                    ? "cursor-pointer bg-forest text-white"
+                    : "cursor-pointer bg-ink-50 text-ink-700 ring-1 ring-inset ring-ink-200 hover:bg-ink-100"
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+        <input
+          id={id}
+          type="time"
+          value={value}
+          max={isToday ? curHHMM : undefined}
+          onChange={(e) => {
+            if (e.target.value) onChange(e.target.value);
+          }}
+          className={`num ml-auto rounded-full px-3 text-[12px] font-semibold text-ink-950 ring-1 ring-inset ring-ink-200 focus:outline-none focus:ring-2 focus:ring-brand ${
+            compact ? "h-8 bg-white" : "h-8 bg-ink-50 focus:bg-white"
+          }`}
+        />
+      </div>
+    </div>
+  );
 }
 
 function shiftDays(isoDate: string, delta: number): string {
@@ -258,6 +373,8 @@ export default function TrackerPage() {
   // Add manual modal
   const [addOpen, setAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [newTime, setNewTime] = useState("12:30");
+  const [modalMaxTime, setModalMaxTime] = useState("23:59");
   const [newPrice, setNewPrice] = useState("10000");
   const [newCal, setNewCal] = useState("400");
   const [newProtein, setNewProtein] = useState("15");
@@ -269,6 +386,7 @@ export default function TrackerPage() {
   const [autoOpen, setAutoOpen] = useState(false);
   const [foodText, setFoodText] = useState("");
   const [textResult, setTextResult] = useState<AiFoodTextResponse | null>(null);
+  const [textTime, setTextTime] = useState("12:30");
   const [textPrice, setTextPrice] = useState("15000");
   const [textLoading, setTextLoading] = useState(false);
   const [textError, setTextError] = useState<string | null>(null);
@@ -277,6 +395,7 @@ export default function TrackerPage() {
   // Edit modal
   const [editLog, setEditLog] = useState<TrackerLog | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editTime, setEditTime] = useState("12:30");
   const [editPrice, setEditPrice] = useState("");
   const [editCal, setEditCal] = useState("");
   const [editProtein, setEditProtein] = useState("");
@@ -311,13 +430,18 @@ export default function TrackerPage() {
     }
   }, [authReady, isAuthenticated, date, fetchLogs]);
 
-  function eatenAtForSelectedDate(): string | undefined {
-    if (!date || isToday) return undefined;
-    // Preserve current local time-of-day on the selected past date so the entry lands on that date.
-    const now = new Date();
-    const [y, m, d] = date.split("-").map(Number);
-    if (!y || !m || !d) return undefined;
-    return new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
+  function openAddModal() {
+    const cur = nowHHMM();
+    setModalMaxTime(cur);
+    setNewTime(isToday ? cur : "12:30");
+    setAddOpen(true);
+  }
+
+  function openAutoModal() {
+    const cur = nowHHMM();
+    setModalMaxTime(cur);
+    setTextTime(isToday ? cur : "12:30");
+    setAutoOpen(true);
   }
 
   async function handleAddManual(e: React.FormEvent) {
@@ -328,7 +452,7 @@ export default function TrackerPage() {
         source: "manual",
         title: newTitle.trim(),
         price_idr: Number(newPrice) || 0,
-        eaten_at: eatenAtForSelectedDate(),
+        eaten_at: buildEatenAt(date, newTime),
         nutrition: {
           calories: Number(newCal) || 0,
           protein_g: Number(newProtein) || 0,
@@ -382,7 +506,7 @@ export default function TrackerPage() {
         source: "manual",
         title: title.slice(0, 120),
         price_idr: Number(textPrice) || 0,
-        eaten_at: eatenAtForSelectedDate(),
+        eaten_at: buildEatenAt(date, textTime),
         nutrition: textResult.total_nutrition,
       });
       toast("Catatan otomatis berhasil disimpan!", "success");
@@ -402,8 +526,10 @@ export default function TrackerPage() {
   }
 
   function openEditModal(log: TrackerLog) {
+    setModalMaxTime(nowHHMM());
     setEditLog(log);
     setEditTitle(log.title);
+    setEditTime(isoToHHMM(log.eaten_at));
     setEditPrice(String(log.price_idr));
     setEditCal(String(log.nutrition.calories));
     setEditProtein(String(log.nutrition.protein_g));
@@ -419,6 +545,7 @@ export default function TrackerPage() {
       await api.patchTrackerLog(editLog.id, {
         title: editTitle.trim(),
         price_idr: Number(editPrice) || 0,
+        eaten_at: buildEatenAt(editLog.local_date || date, editTime),
         nutrition: {
           calories: Number(editCal) || 0,
           protein_g: Number(editProtein) || 0,
@@ -578,7 +705,7 @@ export default function TrackerPage() {
           {/* Below sm: an icon button and a short "Catat" pill so both fit beside the title. */}
           <Button
             variant="secondary"
-            onClick={() => setAutoOpen(true)}
+            onClick={openAutoModal}
             aria-label="Catat otomatis"
             title="Catat otomatis"
             className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
@@ -588,7 +715,7 @@ export default function TrackerPage() {
           </Button>
           <Button
             variant="primary"
-            onClick={() => setAddOpen(true)}
+            onClick={openAddModal}
             aria-label="Catat manual"
             className="max-sm:h-10 max-sm:px-4"
           >
@@ -803,7 +930,7 @@ export default function TrackerPage() {
               <Button
                 variant="primary"
                 className="mt-5"
-                onClick={() => setAddOpen(true)}
+                onClick={openAddModal}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Catat manual
@@ -999,6 +1126,13 @@ export default function TrackerPage() {
                 className={INPUT}
               />
             </div>
+            <MealTimeField
+              id="add-time"
+              value={newTime}
+              onChange={setNewTime}
+              isToday={isToday}
+              maxTime={modalMaxTime}
+            />
             <NumberField id="add-price" label="Harga (Rp)" value={newPrice} onChange={setNewPrice} step={500} />
             <div className="grid grid-cols-2 gap-3">
               <NumberField id="add-cal" label="Kalori (kkal)" value={newCal} onChange={setNewCal} required />
@@ -1044,6 +1178,13 @@ export default function TrackerPage() {
                 className={INPUT}
               />
             </div>
+            <MealTimeField
+              id="edit-time"
+              value={editTime}
+              onChange={setEditTime}
+              isToday={(editLog.local_date || date) === todayIso}
+              maxTime={modalMaxTime}
+            />
             <NumberField id="edit-price" label="Harga (Rp)" value={editPrice} onChange={setEditPrice} />
             <div className="grid grid-cols-2 gap-3">
               <NumberField id="edit-cal" label="Kalori (kkal)" value={editCal} onChange={setEditCal} />
@@ -1162,6 +1303,14 @@ export default function TrackerPage() {
                       {textResult.total_nutrition.protein_g.toFixed(1)}g
                     </span>
                   </div>
+                  <MealTimeField
+                    id="auto-time"
+                    value={textTime}
+                    onChange={setTextTime}
+                    isToday={isToday}
+                    maxTime={modalMaxTime}
+                    compact
+                  />
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <label className="flex items-center gap-2 text-[12px] font-medium text-ink-600">
                       Harga Rp
