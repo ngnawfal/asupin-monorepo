@@ -19,3 +19,10 @@ Foto sudah dipotong dan dikonversi ke WebP.
 
 Lisensi Pexels tidak mengizinkan: menjual ulang foto tanpa diubah, menyiratkan orang di foto
 mendukung produk, atau memakai foto dengan cara yang merendahkan orang di dalamnya.
+
+## Logo sumber data (landing, bagian "Berdasarkan data dan rujukan dari")
+Dipakai hanya untuk atribusi sumber; hak merek milik pemiliknya masing-masing.
+- `logo-kemenkes.svg`: Logo Kementerian Kesehatan RI (2024), Wikimedia Commons.
+- `logo-osm.svg`: OpenStreetMap logo, Wikimedia Commons (CC BY-SA).
+- `logo-google-maps.svg`: Google Maps icon (2020), Wikimedia Commons.
+- `logo-healing119.png`: logo Kemenkes RS Marzoeki Mahdi dari healing119.id.

@@ -175,6 +175,34 @@ body {
   animation: asupin-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Landing sources: logos slide endlessly, paused on hover, static for reduced motion. */
+@keyframes asupin-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.marquee-track {
+  animation: asupin-marquee 40s linear infinite;
+}
+.marquee-mask:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+  .marquee-mask {
+    overflow-x: auto !important;
+  }
+}
+
 /* Landing feature showcase: time left before the next feature. */
 @keyframes feature-progress {
   from {

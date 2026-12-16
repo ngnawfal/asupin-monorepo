@@ -101,7 +101,12 @@ const STEPS: { title: string; body: string; tint: string; visual: ReactNode }[] 
   },
 ];
 
-const SOURCES = ["TKPI Kemenkes", "OpenStreetMap", "Google Maps", "Healing119.id"];
+const SOURCES = [
+  { name: "TKPI Kemenkes", logo: "/images/logo-kemenkes.svg", h: "h-11", mono: false },
+  { name: "OpenStreetMap", logo: "/images/logo-osm.svg", h: "h-9", mono: false },
+  { name: "Google Maps", logo: "/images/logo-google-maps.svg", h: "h-10", mono: false },
+  { name: "Healing119.id", logo: "/images/logo-healing119.png", h: "h-8", mono: true },
+];
 
 const PATHS: {
   title: string;
@@ -282,11 +287,27 @@ export default function LandingPage() {
         {/* Sources */}
         <section className={`${CONTAINER} py-10 sm:py-12`} aria-label="Sumber data dan rujukan">
           <p className="text-center text-[13px] text-ink-500">Berdasarkan data dan rujukan dari</p>
-          <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-[19px] font-semibold tracking-[-0.02em] text-ink-700 sm:gap-x-14 sm:text-[22px]">
-            {SOURCES.map((src) => (
-              <li key={src}>{src}</li>
-            ))}
-          </ul>
+          <div className="marquee-mask mt-6 overflow-hidden" role="list">
+            <div className="marquee-track flex w-max items-center">
+              {[0, 1].map((copy) => (
+                <ul key={copy} className="flex shrink-0 items-center gap-16 pr-16 sm:gap-24 sm:pr-24" aria-hidden={copy === 1}>
+                  {[...SOURCES, ...SOURCES].map((src, i) => (
+                    <li key={`${src.name}-${i}`} role="listitem" className="flex shrink-0 items-center gap-3 opacity-80">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src.logo}
+                        alt=""
+                        className={`${src.h} w-auto ${src.mono ? "brightness-0 opacity-70" : ""}`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <span className="whitespace-nowrap text-[17px] font-semibold tracking-[-0.02em] text-ink-700">{src.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Two paths */}
