@@ -505,7 +505,9 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: CardData, opts: C
 
   // ---- panda ---------------------------------------------------------------------------------
   {
-    const box = L.panda;
+    // Studio renders are full-body (bowl, wallet, pillow at the bottom): they sit on the card edge, not behind it.
+    const lift = assets.pandaDropShadow ? 0 : Math.max(0, L.pandaOverlap - 24);
+    const box = { ...L.panda, h: L.panda.h - lift };
     const p = assets.panda;
     const iw = p ? (p instanceof HTMLCanvasElement ? p.width : p.naturalWidth) : 0;
     const ih = p ? (p instanceof HTMLCanvasElement ? p.height : p.naturalHeight) : 0;
