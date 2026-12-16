@@ -572,15 +572,29 @@ export default function TrackerPage() {
   return (
     <AppShell
       title="Catatan makan"
+      actionBesideTitle
       action={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setAutoOpen(true)}>
+        <div className="flex items-center gap-2">
+          {/* Below sm: an icon button and a short "Catat" pill so both fit beside the title. */}
+          <Button
+            variant="secondary"
+            onClick={() => setAutoOpen(true)}
+            aria-label="Catat otomatis"
+            title="Catat otomatis"
+            className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
+          >
             <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
-            Catat otomatis
+            <span className="hidden sm:inline">Catat otomatis</span>
           </Button>
-          <Button variant="primary" onClick={() => setAddOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => setAddOpen(true)}
+            aria-label="Catat manual"
+            className="max-sm:h-10 max-sm:px-4"
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Catat manual
+            <span className="sm:hidden">Catat</span>
+            <span className="hidden sm:inline">Catat manual</span>
           </Button>
         </div>
       }

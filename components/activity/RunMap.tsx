@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { ACTIVITY_TILES } from "@/lib/mapTiles";
 import type { RouteCoord, TrackPoint } from "@/lib/types";
 
 interface RunMapProps {
@@ -11,6 +12,10 @@ interface RunMapProps {
   center?: [number, number];
   live?: boolean;
   heightClass?: string;
+  /** Border and rounding of the map frame. Pass "" for an edge-to-edge map. */
+  frameClass?: string;
+  /** Show Leaflet +/- buttons. Off for full-bleed maps where touch zoom is enough. */
+  zoomControl?: boolean;
 }
 
 export function RunMap({
@@ -19,6 +24,8 @@ export function RunMap({
   center = [-6.9932, 110.4203],
   live = false,
   heightClass = "h-72 sm:h-80",
+  frameClass = "rounded-2xl border border-emerald-200/80",
+  zoomControl = true,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -35,14 +42,11 @@ export function RunMap({
     const map = L.map(containerRef.current, {
       center,
       zoom: 16,
-      zoomControl: true,
+      zoomControl,
       attributionControl: true,
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap",
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(ACTIVITY_TILES.url, { ...ACTIVITY_TILES.options }).addTo(map);
 
     guideBgRef.current = L.polyline([], {
       color: "#ffffff",
@@ -79,7 +83,15 @@ export function RunMap({
 
     mapRef.current = map;
 
+    // Full-height maps (recorder screen) can change size after mount; keep tiles filling the frame.
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => map.invalidateSize())
+        : null;
+    ro?.observe(containerRef.current);
+
     return () => {
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       guideBgRef.current = null;
@@ -157,7 +169,7 @@ export function RunMap({
   return (
     <div
       ref={containerRef}
-      className={`w-full ${heightClass} rounded-2xl overflow-hidden border border-emerald-200/80 z-0`}
+      className={`w-full ${heightClass} ${frameClass} overflow-hidden z-0`}
     />
   );
 }

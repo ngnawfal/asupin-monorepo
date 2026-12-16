@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   UtensilsCrossed,
   X,
@@ -33,6 +34,7 @@ import {
 import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
+import { Drawer } from "@/components/admin/Dialogs";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -42,6 +44,13 @@ import {
   VENDOR_TYPE_LABELS,
 } from "@/lib/format";
 import type { NearbyVendor, VendorDetail } from "@/lib/types";
+
+const RADIUS_OPTIONS = [
+  { value: "500", label: "500 m" },
+  { value: "1500", label: "1,5 km" },
+  { value: "3000", label: "3 km" },
+  { value: "5000", label: "5 km" },
+];
 
 const FILTER_TAGS = [
   { code: "high_protein", label: "Tinggi protein (≥20 g)" },
@@ -128,6 +137,8 @@ function LokaMakanContent() {
   const [radiusM, setRadiusM] = useState("1500");
   const [safeOnly, setSafeOnly] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  // Mobile only: price and radius live in a bottom sheet behind one "Filter" button.
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const [vendors, setVendors] = useState<NearbyVendor[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -236,6 +247,7 @@ function LokaMakanContent() {
     );
   }
 
+  const sheetFilterCount = (maxPrice.trim() ? 1 : 0) + (radiusM !== "1500" ? 1 : 0);
   const hasFilters = Boolean(safeOnly || maxPrice || q.trim() || selectedTags.length > 0);
 
   return (
@@ -244,9 +256,14 @@ function LokaMakanContent() {
     >
       <div className="space-y-5">
         {/* Search & filters */}
-        <Card className="space-y-4">
+        {/* Mobile: one search row + a scrollable chip row, no card. sm+: the full filter card. */}
+        <section
+          aria-label="Cari dan filter warung"
+          className="space-y-3 sm:space-y-4 sm:rounded-3xl sm:bg-surface sm:p-6 sm:shadow-[var(--shadow-card),inset_0_1px_0_rgba(255,255,255,0.9)]"
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="relative sm:col-span-2 lg:col-span-1">
+            <div className="flex gap-2 sm:contents">
+            <div className="relative min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
               <label htmlFor="lm-q" className="sr-only">
                 Cari warung atau menu
               </label>
@@ -274,7 +291,27 @@ function LokaMakanContent() {
               )}
             </div>
 
-            <div className="relative">
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label={sheetFilterCount ? `Filter harga dan radius, ${sheetFilterCount} aktif` : "Filter harga dan radius"}
+              className={`press relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full ring-1 ring-inset transition-colors cursor-pointer sm:hidden ${FOCUS} ${
+                sheetFilterCount ? "bg-forest text-white ring-forest" : "bg-surface text-ink-800 ring-ink-200"
+              }`}
+            >
+              <SlidersHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+              {sheetFilterCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="num absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lime px-1 text-[10px] font-semibold text-forest"
+                >
+                  {sheetFilterCount}
+                </span>
+              )}
+            </button>
+            </div>
+
+            <div className="relative hidden sm:block">
               <label htmlFor="lm-max-price" className="sr-only">
                 Harga maksimal
               </label>
@@ -294,7 +331,7 @@ function LokaMakanContent() {
               />
             </div>
 
-            <div className="relative">
+            <div className="relative hidden sm:block">
               <label htmlFor="lm-radius" className="sr-only">
                 Radius
               </label>
@@ -316,7 +353,11 @@ function LokaMakanContent() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter warung">
+          <div
+            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
+            role="group"
+            aria-label="Filter warung"
+          >
             <button
               type="button"
               aria-pressed={safeOnly}
@@ -343,7 +384,69 @@ function LokaMakanContent() {
               );
             })}
           </div>
-        </Card>
+        </section>
+
+        <Drawer
+          open={filterSheetOpen}
+          title="Filter warung"
+          placement="center"
+          onClose={() => setFilterSheetOpen(false)}
+          footer={
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                variant="ghost"
+                disabled={!sheetFilterCount}
+                onClick={() => {
+                  setMaxPrice("");
+                  setRadiusM("1500");
+                }}
+              >
+                Reset
+              </Button>
+              <Button onClick={() => setFilterSheetOpen(false)}>Lihat hasil</Button>
+            </div>
+          }
+        >
+          <div className="space-y-6">
+            <div>
+              <label htmlFor="lm-max-price-sheet" className="mb-2 block text-[13px] font-medium text-ink-800">
+                Harga maksimal per menu
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[13px] font-medium text-ink-500">
+                  Rp
+                </span>
+                <input
+                  id="lm-max-price-sheet"
+                  type="number"
+                  inputMode="numeric"
+                  min={3000}
+                  step={1000}
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  placeholder="Tanpa batas"
+                  className={`${PILL_FIELD} num pl-11 pr-4`}
+                />
+              </div>
+            </div>
+            <fieldset>
+              <legend className="mb-2 block text-[13px] font-medium text-ink-800">Jarak dari lokasimu</legend>
+              <div className="grid grid-cols-4 gap-2">
+                {RADIUS_OPTIONS.map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    aria-pressed={radiusM === r.value}
+                    onClick={() => setRadiusM(r.value)}
+                    className={`${filterChip(radiusM === r.value)} h-11 justify-center`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        </Drawer>
 
         {error && (
           <div role="alert" className="rounded-2xl bg-coral-soft px-4 py-3 text-sm text-ink-900">

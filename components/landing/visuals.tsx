@@ -1,175 +1,40 @@
 import {
   Camera,
   Check,
-  Flame,
   MapPin,
-  Navigation,
-  ShieldAlert,
   ShieldCheck,
   Shuffle,
   Sparkles,
-  Utensils,
-  Wallet,
   Wind,
   X,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
 
 /* Illustrations for the landing page, made of the app's own UI shapes. Decorative: every visual
  * is aria-hidden and the surrounding text carries the meaning. Numbers are example data. */
 
-function Rings({ size = 104 }: { size?: number }) {
-  const arcs = [
-    { r: 42, value: 0.59, color: "var(--brand)" },
-    { r: 30, value: 0.72, color: "var(--color-lime-deep)" },
-  ];
+/** Hero: one small card over the photo, the moment "Pilihkan aku" found a meal. */
+export function HeroPickCard({ className = "" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 96 96" width={size} height={size} className="-rotate-90">
-      {arcs.map(({ r, value, color }) => {
-        const c = 2 * Math.PI * r;
-        return (
-          <g key={r} fill="none" strokeWidth="9" strokeLinecap="round">
-            <circle cx="48" cy="48" r={r} stroke="var(--color-ink-100)" />
-            <circle cx="48" cy="48" r={r} stroke={color} strokeDasharray={`${c * value} ${c}`} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-function Float({ children, className, delay }: { children: ReactNode; className: string; delay?: string }) {
-  return (
-    <div className={`asupin-float absolute ${className}`} style={{ "--float-delay": delay } as CSSProperties}>
-      {children}
-    </div>
-  );
-}
-
-/** Hero: the dashboard at the moment "Pilihkan aku" found a meal, with Medical Guard and mood. */
-export function HeroComposite() {
-  return (
-    <div aria-hidden="true" className="relative h-[560px] w-[600px] select-none">
-      {/* app window */}
-      <div className="absolute left-[44px] top-[48px] w-[452px] rounded-3xl bg-surface p-5 shadow-float">
-        <p className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">Halo, Nares</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-500">
-          Rabu, 10 Desember
-          <span aria-hidden="true">·</span>
-          <MapPin className="h-3.5 w-3.5 text-brand" strokeWidth={2} />
-          Polines, Tembalang
+    <div aria-hidden="true" className={`select-none rounded-3xl bg-surface p-4 shadow-float ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-600">
+          <Shuffle className="h-3.5 w-3.5 text-brand" strokeWidth={2} />
+          Pilihan untukmu
         </p>
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {[
-            { tint: "tint-lime", icon: Flame, label: "Kalori", value: "1.420", unit: "kkal" },
-            { tint: "tint-mint", icon: Utensils, label: "Protein", value: "62", unit: "g" },
-            { tint: "tint-teal", icon: Wallet, label: "Sisa budget", value: "Rp16rb", unit: "" },
-          ].map(({ tint, icon: Icon, label, value, unit }) => (
-            <div key={label} className={`${tint} rounded-2xl p-3`}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface">
-                <Icon className="h-3.5 w-3.5 text-forest" strokeWidth={2} />
-              </span>
-              <p className="mt-2 text-[11px] text-ink-600">{label}</p>
-              <p className="num text-[18px] font-medium leading-tight tracking-[-0.03em] text-ink-950">
-                {value}
-                {unit && <span className="ml-0.5 text-[11px] font-normal text-ink-500">{unit}</span>}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="surface-forest mt-3 rounded-2xl p-4 text-white">
-          <p className="text-[12px] font-semibold text-white/80">Pilihan untukmu</p>
-          <div className="mt-1.5 flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[16px] font-semibold leading-snug tracking-[-0.01em]">Nasi tim ayam + sayur bening</p>
-              <p className="mt-0.5 text-[12px] text-white/65">Warung Bu Sri · 350 m · 520 kkal</p>
-            </div>
-            <span className="num shrink-0 rounded-full bg-lime px-2.5 py-1 text-[12px] font-semibold text-forest">Rp14.000</span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-lime" strokeWidth={2} />
-              Aman untuk maag
-            </span>
-            <span className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium">
-              <Navigation className="h-3 w-3" strokeWidth={2} />5 mnt jalan
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-3 flex gap-2">
-          {[
-            { slot: "Pagi", time: "07.30", done: true },
-            { slot: "Siang", time: "12.30", done: false },
-            { slot: "Malam", time: "19.00", done: false },
-          ].map(({ slot, time, done }) => (
-            <div key={slot} className="flex flex-1 items-center gap-2 rounded-full bg-ink-50 py-1.5 pl-1.5 pr-3">
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full ${
-                  done ? "bg-brand text-white" : "bg-surface ring-1 ring-ink-200"
-                }`}
-              >
-                {done && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-              </span>
-              <span className="text-[11px] font-medium text-ink-800">{slot}</span>
-              <span className="num ml-auto text-[11px] text-ink-500">{time}</span>
-            </div>
-          ))}
-        </div>
+        <span className="num rounded-full bg-lime px-2.5 py-1 text-[12px] font-semibold text-forest">Rp14.000</span>
       </div>
-
-      {/* activity rings */}
-      <Float className="right-0 top-0" delay="-2.4s">
-        <div className="w-[168px] rotate-[4deg] rounded-3xl bg-surface p-4 shadow-float">
-          <p className="text-[12px] font-medium text-ink-600">Asupan hari ini</p>
-          <div className="relative mx-auto mt-2 h-[104px] w-[104px]">
-            <Rings />
-            <span className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="num text-[20px] font-medium tracking-[-0.03em] text-ink-950">59%</span>
-              <span className="text-[10px] text-ink-500">dari target</span>
-            </span>
-          </div>
-        </div>
-      </Float>
-
-      {/* Medical Guard moment */}
-      <Float className="bottom-0 right-[4px] z-10" delay="-4.6s">
-        <div className="w-[248px] -rotate-[2deg] rounded-3xl bg-surface p-4 shadow-float">
-          <div className="flex items-center gap-2">
-            <span className="tint-coral flex h-8 w-8 items-center justify-center rounded-full">
-              <ShieldAlert className="h-4 w-4 text-[color-mix(in_oklab,var(--coral),black_38%)]" strokeWidth={2} />
-            </span>
-            <p className="text-[13px] font-semibold text-ink-950">Medical Guard</p>
-          </div>
-          <p className="mt-2 text-[12px] leading-relaxed text-ink-600">
-            <span className="font-medium text-ink-900">Mie ayam pedas</span> turun peringkat. Pedas dapat memicu asam lambung naik.
-          </p>
-        </div>
-      </Float>
-
-      {/* mood */}
-      <Float className="bottom-0 left-0 z-10" delay="-1.2s">
-        <div className="w-[236px] rotate-[2deg] rounded-3xl bg-surface p-4 shadow-float">
-          <p className="text-[12px] font-medium text-ink-600">Gimana perasaanmu?</p>
-          <div className="mt-2.5 flex gap-1.5">
-            {["Tenang", "Capek", "Stres"].map((m, i) => (
-              <span
-                key={m}
-                className={`rounded-full px-3 py-1.5 text-[12px] font-medium ${i === 0 ? "bg-lime text-forest" : "bg-ink-50 text-ink-700"}`}
-              >
-                {m}
-              </span>
-            ))}
-          </div>
-        </div>
-      </Float>
+      <p className="mt-2 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink-950">Nasi tim ayam + sayur bening</p>
+      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-500">
+        <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+        Warung Bu Sri · 350 m · 520 kkal
+      </p>
+      <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand-deep">
+        <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+        Aman untuk maag
+      </span>
     </div>
   );
 }
-
-/* ---- Feature tile visuals (fill a h-40 slot) ---------------------------------------------- */
 
 export function PickVisual() {
   return (

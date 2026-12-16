@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -16,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { LogoMark } from "@/components/ds";
-import { FitBox } from "@/components/illustrations/FitBox";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
 import { CountUp, Reveal } from "@/components/landing/Motion";
@@ -24,12 +24,15 @@ import {
   CalmVisual,
   ChatVisual,
   GuardVisual,
-  HeroComposite,
+  HeroPickCard,
   MapVisual,
   PickVisual,
   PlanVisual,
   ReportVisual,
 } from "@/components/landing/visuals";
+import heroPhoto from "@/public/images/hero-makan-sehat.webp";
+import marketPhoto from "@/public/images/pasar-sayur.webp";
+import joggingPhoto from "@/public/images/jogging.webp";
 
 export const metadata: Metadata = {
   title: "Asupin — Makan aman, hemat, dan tenang untuk mahasiswa",
@@ -92,7 +95,7 @@ const PROBLEMS = [
     tint: "tint-coral",
     title: "Kondisi tubuh tiap orang berbeda",
     body: "Maag, diabetes, darah tinggi, atau alergi membuat banyak menu tidak cocok untukmu.",
-    answer: "Medical Guard menurunkan peringkat atau menyembunyikan menu yang berisiko untuk kondisimu.",
+    answer: "Medical Guard menyembunyikan atau menurunkan menu yang berisiko, dan aturannya bisa kamu atur sendiri.",
   },
   {
     icon: CloudRain,
@@ -120,7 +123,7 @@ const FEATURES: {
   },
   {
     title: "Medical Guard",
-    body: "Pilih kondisi dan alerginya sekali. Setiap rekomendasi diperiksa dulu sebelum sampai ke kamu.",
+    body: "Pilih kondisi, alergi, dan makanan yang kamu hindari. Setiap rekomendasi diperiksa dulu, dan bisa dimatikan kapan saja.",
     visual: <GuardVisual />,
     tint: "tint-mint",
   },
@@ -185,12 +188,12 @@ const TRUST: { icon: LucideIcon; title: string; body: ReactNode }[] = [
   {
     icon: BadgeAlert,
     title: "Estimasi selalu diberi label",
-    body: "Menu yang gizinya diperkirakan tidak pernah ditandai aman. Kamu diminta mengecek bahan dan alergi langsung ke penjual.",
+    body: "Menu yang gizinya diperkirakan tidak pernah ditandai aman. Cek bahan dan alergi langsung ke penjual.",
   },
   {
     icon: Stethoscope,
     title: "Bukan pengganti tenaga medis",
-    body: "Saran Asupin bersifat umum. Untuk keluhan berat atau diet khusus, konsultasikan ke dokter atau ahli gizi.",
+    body: "Saran Asupin bersifat umum. Untuk diagnosis atau diet khusus, konsultasikan ke dokter atau ahli gizi.",
   },
   {
     icon: LifeBuoy,
@@ -219,12 +222,8 @@ const TRUST: { icon: LucideIcon; title: string; body: ReactNode }[] = [
 
 const FAQ = [
   {
-    q: "Apakah Asupin gratis?",
-    a: "Ya. Semua fitur bisa dipakai tanpa biaya.",
-  },
-  {
-    q: "Harus daftar dulu?",
-    a: "Tidak. Tekan “Coba sekarang” untuk masuk sebagai tamu dengan profil contoh (maag dan alergi kacang). Kalau cocok, buat akun agar datamu tersimpan.",
+    q: "Gratis, dan harus daftar dulu?",
+    a: "Gratis, dan tidak harus daftar. Tekan “Coba sekarang” untuk masuk sebagai tamu, lalu buat akun kalau ingin datamu tersimpan.",
   },
   {
     q: "Di mana saja Asupin bisa dipakai?",
@@ -232,19 +231,15 @@ const FAQ = [
   },
   {
     q: "Penyakitku tidak ada di daftar?",
-    a: "Tulis di kolom Kondisi lain agar Asisten AI memahaminya, dan isi Makanan yang kamu hindari (misalnya udang atau santan). Menu yang nama atau bahannya memuat kata itu tidak akan direkomendasikan.",
+    a: "Tambahkan makanan yang kamu hindari di Medical Guard, misalnya udang atau santan. Menu yang memuat kata itu tidak akan direkomendasikan.",
   },
   {
     q: "Seberapa akurat data gizinya?",
-    a: "Bahan pangan memakai Tabel Komposisi Pangan Indonesia (TKPI). Menu warung yang belum terverifikasi dihitung sebagai perkiraan dan selalu diberi label Estimasi.",
-  },
-  {
-    q: "Apakah Asupin menggantikan dokter atau ahli gizi?",
-    a: "Tidak. Asupin membantu memilih makanan sehari-hari. Untuk diagnosis, pengobatan, atau diet khusus, tetap konsultasikan ke tenaga kesehatan.",
+    a: "Bahan pangan memakai Tabel Komposisi Pangan Indonesia (TKPI). Menu warung yang belum terverifikasi selalu diberi label Estimasi.",
   },
   {
     q: "Bisa dipasang di HP?",
-    a: "Bisa. Buka Asupin di browser HP lalu pilih “Tambahkan ke layar utama”. Pengingat makan bisa muncul sebagai notifikasi.",
+    a: "Bisa. Buka Asupin di browser HP lalu pilih “Tambahkan ke layar utama” agar pengingat makan muncul sebagai notifikasi.",
   },
 ];
 
@@ -310,17 +305,26 @@ export default function LandingPage() {
                   Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
                 </p>
               </div>
-              <div className="relative aspect-[600/560] w-full anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
-                <FitBox width={600} height={560} maxScale={1.05} minScale={0.3}>
-                  <HeroComposite />
-                </FitBox>
+              <div className="relative anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
+                <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] sm:aspect-[16/10] lg:aspect-[5/6] lg:rounded-[28px]">
+                  <Image
+                    src={heroPhoto}
+                    alt="Dua perempuan tertawa sambil makan salad tomat dan minum jus buah di meja dekat jendela"
+                    fill
+                    priority
+                    placeholder="blur"
+                    sizes="(min-width: 1024px) 900px, (min-width: 640px) 90vw, 100vw"
+                    className="object-cover object-[78%_50%]"
+                  />
+                </div>
+                <HeroPickCard className="absolute bottom-5 right-5 hidden w-[300px] sm:block lg:-left-10 lg:bottom-10 lg:right-auto" />
               </div>
             </div>
           </div>
         </section>
 
         {/* Why */}
-        <section id="kenapa" className={`${CONTAINER} py-20 sm:py-28`} aria-labelledby="kenapa-title">
+        <section id="kenapa" className={`${CONTAINER} py-14 sm:py-28`} aria-labelledby="kenapa-title">
           <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
             <Reveal className="md:sticky md:top-28 md:self-start">
               <h2
@@ -330,12 +334,22 @@ export default function LandingPage() {
                 Memilih makan seharusnya tidak menambah beban.
               </h2>
               <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-600 sm:text-base">
-                Mahasiswa sering harus memilih antara hemat, sehat, dan cepat. Asupin membantu ketiganya sekaligus, sesuai kondisimu.
+                Asupin membantu memilih yang hemat, sehat, dan cepat sekaligus.
               </p>
               <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-[13px] font-medium text-brand-deep">
                 <HeartPulse className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Selaras dengan SDG 3: kehidupan sehat dan sejahtera
               </span>
+              <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-3xl md:aspect-[4/3]">
+                <Image
+                  src={marketPhoto}
+                  alt="Mahasiswi membeli sayur segar di lapak pasar tradisional"
+                  fill
+                  placeholder="blur"
+                  sizes="(min-width: 1200px) 440px, (min-width: 768px) 38vw, 100vw"
+                  className="object-cover object-[40%_50%]"
+                />
+              </div>
             </Reveal>
             <ul className="border-b border-ink-200/70">
               {PROBLEMS.map((p, i) => (
@@ -343,7 +357,7 @@ export default function LandingPage() {
                   <IconDisc icon={p.icon} tint={p.tint} />
                   <div className="min-w-0">
                     <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{p.title}</h3>
-                    <p className="mt-1.5 text-[15px] leading-relaxed text-ink-600">{p.body}</p>
+                    <p className="mt-1.5 hidden text-[15px] leading-relaxed text-ink-600 sm:block">{p.body}</p>
                     <p className="mt-3 flex gap-2 text-[15px] leading-relaxed text-ink-900">
                       <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
                       {p.answer}
@@ -356,10 +370,10 @@ export default function LandingPage() {
         </section>
 
         {/* Features */}
-        <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-20 sm:pb-28`} aria-labelledby="fitur-title">
+        <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-14 sm:pb-28`} aria-labelledby="fitur-title">
           <Reveal>
             <SectionHead title={<span id="fitur-title">Semua yang kamu butuhkan untuk makan lebih baik</span>}>
-              Dari memilih menu sampai menjaga suasana hati, dalam satu aplikasi yang ringan dibuka dari HP.
+              Dari memilih menu sampai menjaga suasana hati, dalam satu aplikasi.
             </SectionHead>
           </Reveal>
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -386,7 +400,7 @@ export default function LandingPage() {
             <div className={CONTAINER}>
               <Reveal>
                 <SectionHead title={<span id="cara-title">Tiga langkah, langsung dapat menu</span>}>
-                  Tidak perlu menghitung kalori sendiri. Asupin menghitung kebutuhanmu dari data tubuh dan aktivitas.
+                  Kebutuhan gizimu dihitung otomatis dari data tubuh dan aktivitas.
                 </SectionHead>
               </Reveal>
               <Reveal as="ul" className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
@@ -411,10 +425,10 @@ export default function LandingPage() {
         </section>
 
         {/* Medical Guard demo */}
-        <section id="medical-guard" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="guard-title">
+        <section id="medical-guard" className={`${CONTAINER} scroll-mt-24 py-14 sm:py-28`} aria-labelledby="guard-title">
           <Reveal>
             <SectionHead title={<span id="guard-title">Lihat Medical Guard bekerja</span>}>
-              Pilih kondisi dan alergi. Daftar menu langsung menyesuaikan, memakai aturan yang sama dengan aplikasi.
+              Pilih kondisi dan alergi, daftar menu contoh langsung menyesuaikan.
             </SectionHead>
           </Reveal>
           <Reveal className="mt-10 rounded-3xl bg-canvas p-5 ring-1 ring-ink-100 sm:p-8">
@@ -422,44 +436,35 @@ export default function LandingPage() {
           </Reveal>
         </section>
 
-        {/* Facts */}
-        <section className={`${CONTAINER} pb-20 sm:pb-28`} aria-labelledby="data-title">
-          <Reveal>
-            <SectionHead title={<span id="data-title">Dibangun di atas data nyata</span>}>
-              Angka per Desember 2026. Area dan menu terus bertambah setiap kali ada pencarian di tempat baru.
-            </SectionHead>
-          </Reveal>
-          <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-            {FACTS.map((f, i) => (
-              <Reveal key={f.label} delay={i * 80} className="flex flex-col border-t border-ink-200/70 pt-6">
-                <dt className="order-last mt-3">
-                  <span className="block text-[15px] font-medium text-ink-900">{f.label}</span>
-                  <span className="mt-1 block text-[13px] text-ink-500">{f.source}</span>
-                </dt>
-                <dd className="text-[40px] font-medium leading-none tracking-[-0.04em] text-ink-950 sm:text-[48px]">
-                  <CountUp value={f.value} suffix={f.suffix} />
-                </dd>
-              </Reveal>
-            ))}
-          </dl>
-        </section>
-
-        {/* Trust */}
+        {/* Data & trust */}
         <section id="keamanan" className="scroll-mt-24 px-3" aria-labelledby="keamanan-title">
-          <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
-            <div className={`${CONTAINER} grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16`}>
-              <Reveal className="md:sticky md:top-28 md:self-start">
-                <SectionHead 
-                  title={<span id="keamanan-title">Dirancang hati-hati, karena ini soal kesehatan</span>}
-                />
+          <div className="rounded-[32px] bg-surface py-14 card-raise sm:py-28">
+            <div className={CONTAINER}>
+              <Reveal>
+                <SectionHead title={<span id="keamanan-title">Data nyata, dirancang hati-hati</span>}>
+                  Angka per Desember 2026, terus bertambah setiap ada pencarian di area baru.
+                </SectionHead>
               </Reveal>
-              <ul className="border-b border-ink-200/70">
+              <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+                {FACTS.map((f, i) => (
+                  <Reveal key={f.label} delay={i * 80} className="flex flex-col border-t border-ink-200/70 pt-6">
+                    <dt className="order-last mt-3">
+                      <span className="block text-[15px] font-medium text-ink-900">{f.label}</span>
+                      <span className="mt-1 hidden text-[13px] text-ink-500 sm:block">{f.source}</span>
+                    </dt>
+                    <dd className="text-[36px] font-medium leading-none tracking-[-0.04em] text-ink-950 sm:text-[48px]">
+                      <CountUp value={f.value} suffix={f.suffix} />
+                    </dd>
+                  </Reveal>
+                ))}
+              </dl>
+              <ul className="mt-12 grid gap-x-12 border-b border-ink-200/70 md:grid-cols-2 md:border-b-0">
                 {TRUST.map((t, i) => (
-                  <Reveal as="li" key={t.title} delay={i * 80} className="flex gap-5 border-t border-ink-200/70 py-7">
+                  <Reveal as="li" key={t.title} delay={(i % 2) * 80} className="flex gap-4 border-t border-ink-200/70 py-6">
                     <IconDisc icon={t.icon} tint="tint-mint" />
                     <div className="min-w-0">
-                      <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{t.title}</h3>
-                      <p className="mt-1.5 text-[15px] leading-relaxed text-ink-600">{t.body}</p>
+                      <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-ink-950">{t.title}</h3>
+                      <p className="mt-1 text-[14px] leading-relaxed text-ink-600">{t.body}</p>
                     </div>
                   </Reveal>
                 ))}
@@ -469,7 +474,7 @@ export default function LandingPage() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="faq-title">
+        <section id="faq" className={`${CONTAINER} scroll-mt-24 py-14 sm:py-28`} aria-labelledby="faq-title">
           <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
             <Reveal className="md:sticky md:top-28 md:self-start">
               <SectionHead title={<span id="faq-title">Pertanyaan yang sering muncul</span>} />
@@ -478,14 +483,14 @@ export default function LandingPage() {
               {FAQ.map((item) => (
                 <details key={item.q} className="group border-t border-ink-200/70">
                   <summary
-                    className={`flex cursor-pointer list-none items-center justify-between gap-6 rounded-2xl py-6 text-[17px] font-semibold tracking-[-0.01em] text-ink-950 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+                    className={`flex cursor-pointer list-none items-center justify-between gap-6 rounded-2xl py-5 text-[16px] sm:py-6 sm:text-[17px] font-semibold tracking-[-0.01em] text-ink-950 [&::-webkit-details-marker]:hidden ${FOCUS}`}
                   >
                     {item.q}
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-50 text-ink-700 transition-transform duration-300 group-open:rotate-45">
                       <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </span>
                   </summary>
-                  <p className="-mt-2 max-w-xl pb-6 pr-14 text-[15px] leading-relaxed text-ink-600">{item.a}</p>
+                  <p className="-mt-1 max-w-xl pb-5 pr-14 text-[15px] leading-relaxed text-ink-600">{item.a}</p>
                 </details>
               ))}
             </div>
@@ -495,7 +500,19 @@ export default function LandingPage() {
         {/* Final CTA */}
         <section className="px-3" aria-labelledby="cta-title">
           <Reveal className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
-            <div className={`${CONTAINER} flex flex-col items-start gap-8 py-16 sm:py-20 md:flex-row md:items-center md:justify-between`}>
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-0 right-0 hidden w-[62%] [mask-image:linear-gradient(to_right,transparent,black_55%)] md:block"
+            >
+              <Image
+                src={joggingPhoto}
+                alt=""
+                fill
+                sizes="(min-width: 1200px) 760px, 62vw"
+                className="object-cover object-[62%_35%] brightness-[0.82] saturate-[0.9]"
+              />
+            </div>
+            <div className={`${CONTAINER} relative flex flex-col items-start gap-8 py-16 sm:py-20`}>
               <div className="max-w-xl">
                 <LogoMark size={48} />
                 <h2
@@ -504,7 +521,7 @@ export default function LandingPage() {
                 >
                   Mulai makan lebih <span className="text-lime">tenang</span> hari ini.
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-white/70">
+                <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
                   Coba dalam hitungan detik dengan akun tamu, atau buat akun supaya catatan dan laporanmu tersimpan.
                 </p>
               </div>
@@ -519,8 +536,8 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className={`${CONTAINER} py-12`}>
-        <div className="grid gap-10 border-b border-ink-200/70 pb-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-b border-ink-200/70 pb-10 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] lg:gap-10">
+          <div className="col-span-2 lg:col-span-1">
             <div className="flex items-center gap-2.5">
               <LogoMark size={36} />
               <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
@@ -553,7 +570,7 @@ export default function LandingPage() {
               </ul>
             </div>
           ))}
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <p className="text-[13px] font-semibold text-ink-950">Butuh teman bicara?</p>
             <p className="mt-4 text-[14px] leading-relaxed text-ink-600">
               <a

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { ACTIVITY_TILES } from "@/lib/mapTiles";
 import type { RouteCoord } from "@/lib/types";
 
 interface RouteBuilderMapProps {
@@ -62,10 +63,7 @@ export function RouteBuilderMap({
       attributionControl: true,
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap",
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(ACTIVITY_TILES.url, { ...ACTIVITY_TILES.options }).addTo(map);
 
     bgPolyRef.current = L.polyline([], {
       color: "#ffffff",

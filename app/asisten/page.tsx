@@ -364,38 +364,35 @@ function AsistenContent() {
   return (
     <AppShell
       title="Asisten AI"
+      actionBesideTitle
       action={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             aria-expanded={showMemory}
             aria-controls="chat-memory"
             onClick={() => setShowMemory((v) => !v)}
-            className={`press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors cursor-pointer sm:px-4 ${FOCUS} ${
+            aria-label={memory && memory.turn_count > 0 ? `Memori, ${memory.turn_count} percakapan` : "Memori"}
+            title="Memori"
+            className={`press relative inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] font-semibold transition-colors cursor-pointer max-sm:w-10 sm:px-4 ${FOCUS} ${
               showMemory
                 ? "bg-forest text-white"
                 : "bg-surface text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50"
             }`}
           >
             <Brain className={`h-4 w-4 ${showMemory ? "text-lime" : "text-brand"}`} aria-hidden="true" />
-            {memory && memory.turn_count > 0 ? (
-              <span>Memori · {memory.turn_count}</span>
-            ) : (
-              "Memori"
+            <span className="hidden sm:inline" aria-hidden="true">
+              {memory && memory.turn_count > 0 ? `Memori · ${memory.turn_count}` : "Memori"}
+            </span>
+            {memory && memory.turn_count > 0 && (
+              <span
+                aria-hidden="true"
+                className="num absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lime px-1 text-[10px] font-semibold text-forest sm:hidden"
+              >
+                {memory.turn_count > 99 ? "99+" : memory.turn_count}
+              </span>
             )}
           </button>
-          <label className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface pl-3.5 pr-1 text-[12px] font-medium text-ink-600 ring-1 ring-ink-100">
-            Budget
-            <input
-              type="number"
-              min={3000}
-              step={1000}
-              value={chatBudget}
-              onChange={(e) => setChatBudget(e.target.value)}
-              aria-label="Budget sekali makan (Rp)"
-              className="num h-8 w-[84px] rounded-full bg-ink-50 px-3 text-[13px] font-medium text-ink-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand"
-            />
-          </label>
           {chatTurns.length > 0 && (
             confirmClearHistory ? (
               <div className="flex items-center gap-1">
@@ -432,7 +429,7 @@ function AsistenContent() {
       <div className="space-y-4">
         <section
           aria-label="Chat dengan Asisten Asupin"
-          className="anim-rise flex h-[calc(100dvh-14.5rem)] min-h-[460px] flex-col overflow-hidden rounded-3xl bg-surface card-raise sm:h-[calc(100dvh-11.5rem)] sm:min-h-[540px]"
+          className="anim-rise flex h-[calc(100dvh-11.5rem)] min-h-[460px] flex-col overflow-hidden rounded-3xl bg-surface card-raise sm:h-[calc(100dvh-11.5rem)] sm:min-h-[540px]"
         >
 
             {showMemory && (
@@ -792,8 +789,22 @@ function AsistenContent() {
                 e.preventDefault();
                 sendChat();
               }}
-              className="border-t border-ink-100 bg-surface px-4 py-3.5 sm:px-6 sm:py-4"
+              className="border-t border-ink-100 bg-surface px-4 pb-3.5 pt-2.5 sm:px-6 sm:pb-4 sm:pt-3"
             >
+              <label className="mb-2 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink-50 pl-3 pr-1 text-[12px] font-medium text-ink-600">
+                Budget makan
+                <span className="text-ink-500" aria-hidden="true">Rp</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={3000}
+                  step={1000}
+                  value={chatBudget}
+                  onChange={(e) => setChatBudget(e.target.value)}
+                  aria-label="Budget sekali makan (Rp)"
+                  className="num h-6 w-[72px] rounded-full bg-surface px-2.5 text-[12px] font-semibold text-ink-950 ring-1 ring-ink-100 focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </label>
               <div className="flex items-center gap-2 rounded-full bg-ink-50 p-1.5 pl-4 ring-1 ring-transparent transition-[background-color,box-shadow] focus-within:bg-white focus-within:ring-2 focus-within:ring-brand">
                 <textarea
                   rows={1}

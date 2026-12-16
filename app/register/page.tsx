@@ -136,6 +136,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       narrow
+      photo="register"
       title="Buat akun Asupin"
       footer={
         <>

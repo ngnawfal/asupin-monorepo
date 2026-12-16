@@ -251,6 +251,7 @@ export default function OnboardingPage() {
 
   return (
     <AuthLayout
+      photo="onboarding"
       title="Lengkapi profil gizimu"
     >
       <div className="mb-6">

@@ -42,13 +42,6 @@ export const BACKDROP_CLASSES: Record<BackdropTheme, string> = {
   clean: "from-ink-50 via-white to-ink-100/70",
 };
 
-const FLOOR_COLORS: Record<BackdropTheme, number> = {
-  mint: 0xdcf2e6,
-  sky: 0xdbeafe,
-  sunset: 0xfde8d7,
-  night: 0x173b2a,
-  clean: 0xe8edea,
-};
 
 type HitZone = "head" | "belly" | "arm" | "foot" | "none";
 
@@ -217,12 +210,12 @@ export function Panda3DAvatar({
 
     const isInitialMobile = width < 640 || width / height < 0.95;
     stateRef.current.isMobile = isInitialMobile;
-    stateRef.current.baseZoomZ = isInitialMobile ? 9.4 : 7.4;
+    stateRef.current.baseZoomZ = isInitialMobile ? 11 : 7.4;
     stateRef.current.zoomZ = stateRef.current.baseZoomZ;
 
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-    camera.position.set(0, isInitialMobile ? 1.55 : 1.38, stateRef.current.zoomZ);
-    camera.lookAt(0, isInitialMobile ? 0.28 : 0.42, 0);
+    camera.position.set(0, isInitialMobile ? 1.9 : 1.38, stateRef.current.zoomZ);
+    camera.lookAt(0, isInitialMobile ? 0.7 : 0.42, 0);
 
     // Lighting
     const ambient = new THREE.AmbientLight(0xf2fff8, 1.35);
@@ -234,7 +227,8 @@ export function Panda3DAvatar({
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
     keyLight.position.set(3.2, 5.5, 4.2);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.radius = 6;
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 15;
     keyLight.shadow.bias = -0.001;
@@ -318,12 +312,10 @@ export function Panda3DAvatar({
     });
 
     const FLOOR_Y = -0.92;
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0xdcf2e6,
-      roughness: 0.92,
-      metalness: 0,
-    });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(2.1, 48), floorMat);
+    // Shadow-only floor: no visible disc, so the stage blends into the page instead of showing a
+    // cut-off green circle. Only the panda's soft shadow lands on it.
+    const floorMat = new THREE.ShadowMaterial({ color: 0x0f2a1d, opacity: 0.16 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = FLOOR_Y;
     floor.receiveShadow = true;
@@ -338,7 +330,7 @@ export function Panda3DAvatar({
     panda.add(torsoGroup);
 
     const belly = new THREE.Mesh(
-      new THREE.SphereGeometry(0.82, 36, 30),
+      new THREE.SphereGeometry(0.82, 64, 48),
       whiteFurMat
     );
     belly.scale.set(1, 1.04, 0.92);
@@ -430,7 +422,7 @@ export function Panda3DAvatar({
     panda.add(headGroup);
 
     const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.75, 36, 30),
+      new THREE.SphereGeometry(0.75, 64, 48),
       whiteFurMat
     );
     head.scale.set(1.08, 0.95, 0.98);
@@ -807,7 +799,7 @@ export function Panda3DAvatar({
     // 4. Sick: Side-sleeping ("tidur miring") on pillow tucked cleanly under green blanket
     const pillowProp = new THREE.Group();
     const pillowMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.66, 28, 20),
+      new THREE.SphereGeometry(0.66, 48, 36),
       pureWhiteMat
     );
     pillowMesh.scale.set(0.9, 0.34, 1.15);
@@ -983,12 +975,12 @@ export function Panda3DAvatar({
           const mobileNow = w < 640 || w / h < 0.95;
           if (mobileNow !== stateRef.current.isMobile) {
             stateRef.current.isMobile = mobileNow;
-            stateRef.current.baseZoomZ = mobileNow ? 9.4 : 7.4;
+            stateRef.current.baseZoomZ = mobileNow ? 11 : 7.4;
             stateRef.current.zoomZ = stateRef.current.baseZoomZ;
           }
           camera.aspect = w / h;
-          camera.position.y = mobileNow ? 1.55 : 1.38;
-          camera.lookAt(0, mobileNow ? 0.28 : 0.42, 0);
+          camera.position.y = mobileNow ? 1.9 : 1.38;
+          camera.lookAt(0, mobileNow ? 0.7 : 0.42, 0);
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
         }
@@ -1014,7 +1006,7 @@ export function Panda3DAvatar({
       whiteFurMat.color.set(cust.furColor);
       darkFurMat.color.set(cust.accentColor);
       outfitMat.color.set(cust.outfitColor);
-      floorMat.color.setHex(FLOOR_COLORS[cust.backdrop]);
+      floorMat.opacity = cust.backdrop === "night" ? 0.32 : 0.16;
 
       const hasBlush = cust.blushColor !== "none";
       leftCheek.visible = hasBlush;
@@ -1091,9 +1083,9 @@ export function Panda3DAvatar({
       // Auto-adjust zoom on mobile when sick so lying head + pillow never clip off-screen
       const desiredZoom =
         s.isMobile && s.condition === "sick"
-          ? 11.4
+          ? 12.6
           : s.isMobile
-            ? 9.4
+            ? 11
             : s.baseZoomZ;
       if (!s.isDragging && Math.abs(s.zoomZ - s.baseZoomZ) < 0.05) {
         s.zoomZ = desiredZoom;
@@ -1448,7 +1440,7 @@ export function Panda3DAvatar({
 
   return (
     <div
-      className={`relative flex h-full w-full select-none items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-b ${BACKDROP_CLASSES[customization.backdrop]} ring-1 ring-ink-100 shadow-card ${className}`}
+      className={`relative flex h-full w-full select-none items-center justify-center overflow-hidden rounded-[28px] bg-gradient-to-b ${BACKDROP_CLASSES[customization.backdrop]} ${className}`}
     >
       {/* Interactive 3D Canvas Layer */}
       <div
@@ -1476,7 +1468,7 @@ export function Panda3DAvatar({
       {/* Speech Bubble */}
       {(breathingCue !== "off" || hovered || bubbleText) && (
         <div
-          className={`pointer-events-none absolute top-20 left-1/2 z-10 max-w-[80%] -translate-x-1/2 rounded-2xl bg-white/95 px-4 py-2 text-center text-xs font-medium text-ink-900 shadow-card ring-1 ring-ink-100 backdrop-blur transition-all duration-200 sm:top-5 ${
+          className={`pointer-events-none absolute top-[132px] left-1/2 z-10 max-w-[80%] -translate-x-1/2 rounded-2xl bg-white/95 px-4 py-2 text-center text-xs font-medium text-ink-900 shadow-card ring-1 ring-ink-100 backdrop-blur transition-all duration-200 sm:top-[124px] ${
             breathingCue !== "off" || hovered ? "opacity-100" : "opacity-90"
           }`}
         >

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, EyeOff, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, EyeOff, Power, ShieldCheck, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 
 /*
@@ -140,10 +140,16 @@ export function GuardDemo() {
             ))}
           </div>
         </fieldset>
-        <p className="mt-8 rounded-2xl bg-ink-50 p-4 text-[13px] leading-relaxed text-ink-600">
-          Contoh menu terverifikasi dengan aturan yang sama seperti di aplikasi. Menu yang gizinya masih perkiraan selalu diberi label
-          <span className="font-medium text-ink-800"> Estimasi</span> dan tidak pernah ditandai aman.
-        </p>
+        <ul className="mt-8 space-y-2.5 rounded-2xl bg-ink-50 p-4 text-[13px] leading-relaxed text-ink-700">
+          <li className="flex gap-2.5">
+            <SlidersHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            Di aplikasi, tambah sendiri makanan yang ingin kamu hindari.
+          </li>
+          <li className="flex gap-2.5">
+            <Power className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
+            Medical Guard bisa dimatikan kapan saja dari halaman rekomendasi.
+          </li>
+        </ul>
       </div>
 
       <div>

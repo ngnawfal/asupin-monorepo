@@ -167,7 +167,7 @@ export default function EdukasiPage() {
   return (
     <AppShell title="Edukasi Gizi">
       <div className="space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Segmented<View>
             label="Tampilan tips"
             value={tab}
@@ -196,7 +196,11 @@ export default function EdukasiPage() {
           />
 
           {tab === "all" && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Kategori tips">
+            <div
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
+              role="group"
+              aria-label="Kategori tips"
+            >
               {CATEGORIES.map((c) => {
                 const active = category === c.code;
                 return (
@@ -205,7 +209,7 @@ export default function EdukasiPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCategory(c.code)}
-                    className={`press inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+                    className={`press inline-flex h-9 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-semibold max-sm:h-8 max-sm:px-3.5 max-sm:text-[12.5px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
                       active
                         ? "bg-forest text-white"
                         : "bg-surface text-ink-700 ring-1 ring-ink-100 hover:bg-ink-50 hover:text-ink-900"

@@ -282,6 +282,7 @@ export function AppShell({
   action,
   fitScreen = false,
   hideActionOnMobile = false,
+  actionBesideTitle = false,
 }: {
   children: React.ReactNode;
   title?: string;
@@ -289,6 +290,8 @@ export function AppShell({
   fitScreen?: boolean;
   /** Skip the full-width page action below `lg` when the page already offers it in its own content. */
   hideActionOnMobile?: boolean;
+  /** Below `lg`, put the (compact) page action on the title row instead of a full-width row under it. */
+  actionBesideTitle?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -598,13 +601,14 @@ export function AppShell({
         >
           {/* Mobile page header (desktop renders it in the top bar; single <h1> in DOM) */}
           {title && !isDesktop && (
-            <div className="mb-3 sm:mb-4 lg:hidden">
-              <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
+            <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4 lg:hidden">
+              <h1 className="min-w-0 truncate text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
                 {title}
               </h1>
+              {action && actionBesideTitle && <div className="flex shrink-0 items-center gap-2">{action}</div>}
             </div>
           )}
-          {action && !inlineAction && (
+          {action && !inlineAction && !(actionBesideTitle && !isDesktop) && (
             <div
               className={`mb-5 w-full [&>*]:w-full sm:[&>*]:w-auto sm:justify-end ${
                 hideActionOnMobile ? "hidden lg:flex" : "flex"

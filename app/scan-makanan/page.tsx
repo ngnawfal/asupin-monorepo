@@ -181,9 +181,11 @@ export default function ScanMakananPage() {
   return (
     <AppShell
       title="Scan Makanan"
+      actionBesideTitle
       action={
-        <ButtonLink href="/tracker" variant="secondary">
-          Lihat Catatan Makan
+        <ButtonLink href="/tracker" variant="secondary" className="max-sm:h-10 max-sm:px-4">
+          <span className="sm:hidden">Catatan</span>
+          <span className="hidden sm:inline">Lihat Catatan Makan</span>
         </ButtonLink>
       }
     >

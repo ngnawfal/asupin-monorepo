@@ -1,3 +1,4 @@
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ds/LogoMark";
@@ -12,8 +13,9 @@ import {
   Wind,
   type LucideIcon,
 } from "lucide-react";
-import { AppPreview } from "@/components/illustrations/AppPreview";
-import { FitBox } from "@/components/illustrations/FitBox";
+import loginPhoto from "@/public/images/login-salad.webp";
+import registerPhoto from "@/public/images/nasi-lauk.webp";
+import onboardingPhoto from "@/public/images/jogging.webp";
 
 const VALUE_PROPS: { icon: LucideIcon; label: string; desc: string }[] = [
   { icon: ShieldCheck, label: "Medical Guard", desc: "Menu dicek sesuai kondisimu" },
@@ -21,14 +23,36 @@ const VALUE_PROPS: { icon: LucideIcon; label: string; desc: string }[] = [
   { icon: Wind, label: "Mode Tenang", desc: "Check-in mood & latihan napas" },
 ];
 
+const PHOTOS: Record<"login" | "register" | "onboarding", { src: StaticImageData; alt: string; position: string; sizes: string }> = {
+  login: {
+    src: loginPhoto,
+    alt: "Perempuan makan salad sayur di samping laptop",
+    position: "object-[30%_50%]",
+    // Landscape photo in a tall panel: cover crops the sides, so ask for more width than the panel.
+    sizes: "100vw",
+  },
+  register: {
+    src: registerPhoto,
+    alt: "Sepiring nasi, ayam goreng, tempe, sambal, dan sayur sop",
+    position: "object-center",
+    sizes: "50vw",
+  },
+  onboarding: {
+    src: onboardingPhoto,
+    alt: "Laki-laki jogging pagi di jalan kota",
+    position: "object-[60%_50%]",
+    sizes: "100vw",
+  },
+};
+
 /** Coral deepened enough to pass 4.5:1 on white and on coral-soft. */
 export const CORAL_TEXT = "text-[color-mix(in_oklab,var(--coral),black_38%)]";
 
 /**
  * Shared shell for login, register and onboarding.
  *
- * Desktop (lg+): two equal panels inside the page frame. Left: forest brand panel (headline,
- * floating app preview, three value props). Right: a white panel with the form sitting directly
+ * Desktop (lg+): two equal panels inside the page frame. Left: a lifestyle photo under a dark
+ * forest overlay, with the logo, headline and three value props on top. Right: a white panel with the form sitting directly
  * on it (no nested card), vertically centred, scrolling on its own when taller than the screen.
  *
  * Mobile/tablet: a short forest brand band on top and the form on a white sheet that overlaps it,
@@ -44,20 +68,37 @@ export function AuthLayout({
   title,
   footer,
   narrow = false,
+  photo = "login",
 }: {
   children: ReactNode;
   title: ReactNode;
   footer?: ReactNode;
   narrow?: boolean;
   compact?: boolean;
+  /** Which photo the desktop brand panel shows. */
+  photo?: keyof typeof PHOTOS;
 }) {
+  const shot = PHOTOS[photo];
   const column = narrow ? "max-w-[420px]" : "max-w-[540px]";
 
   return (
     <div className="flex min-h-dvh w-full flex-col bg-forest lg:grid lg:h-dvh lg:grid-cols-2 lg:gap-3 lg:overflow-hidden lg:bg-transparent lg:p-3">
       {/* ---- Desktop brand panel ---------------------------------------------------------- */}
-      <aside className="surface-forest relative hidden min-h-0 overflow-hidden rounded-[28px] shadow-float lg:flex lg:flex-col">
-        <div className="flex min-h-0 flex-1 flex-col px-10 pb-8 pt-9 xl:px-12 xl:pt-10">
+      <aside className="relative hidden min-h-0 overflow-hidden rounded-[28px] bg-forest shadow-float lg:flex lg:flex-col">
+        <Image
+          src={shot.src}
+          alt={shot.alt}
+          fill
+          priority
+          placeholder="blur"
+          sizes={shot.sizes}
+          className={`object-cover ${shot.position}`}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--forest),transparent_45%)_0%,color-mix(in_oklab,var(--forest),transparent_80%)_30%,color-mix(in_oklab,var(--forest),transparent_25%)_62%,var(--forest)_100%)]"
+        />
+        <div className="relative flex min-h-0 flex-1 flex-col px-10 pb-8 pt-9 xl:px-12 xl:pt-10">
           <Link
             href="/"
             aria-label="Asupin, ke halaman utama"
@@ -66,31 +107,24 @@ export function AuthLayout({
             <Logo />
           </Link>
 
-          <div className="mt-10 [@media(max-height:780px)]:mt-6">
+          <div className="mt-auto">
             <p className="max-w-[520px] text-[40px] font-light leading-[1.06] tracking-[-0.035em] text-white xl:text-[48px] [@media(max-height:780px)]:text-[34px]">
               Makan aman, hemat,
               <span className="block text-lime">dan tenang.</span>
             </p>
-          </div>
 
-          {/* The preview scales to whatever room is left and hides itself on very short screens. */}
-          <div className="relative my-6 min-h-0 flex-1">
-            <FitBox width={500} height={380} maxScale={1.05} minScale={0.55}>
-              <AppPreview />
-            </FitBox>
+            <ul className="mt-8 grid grid-cols-3 gap-3 [@media(max-height:680px)]:hidden">
+              {VALUE_PROPS.map(({ icon: Icon, label, desc }) => (
+                <li key={label} className="glass rounded-2xl p-3.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lime/15">
+                    <Icon className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <p className="mt-2.5 text-[13px] font-semibold text-white">{label}</p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-white/70">{desc}</p>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <ul className="grid grid-cols-3 gap-3 [@media(max-height:680px)]:hidden">
-            {VALUE_PROPS.map(({ icon: Icon, label, desc }) => (
-              <li key={label} className="glass rounded-2xl p-3.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lime/15">
-                  <Icon className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <p className="mt-2.5 text-[13px] font-semibold text-white">{label}</p>
-                <p className="mt-0.5 text-[12px] leading-snug text-white/65">{desc}</p>
-              </li>
-            ))}
-          </ul>
         </div>
       </aside>
 
