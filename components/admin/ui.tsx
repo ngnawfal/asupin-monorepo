@@ -35,12 +35,10 @@ export function dangerButtonClass(size: ButtonSize = "md", extra = "") {
 /** Page header (title + one-line purpose) and the page body. */
 export function AdminPage({
   title,
-  subtitle,
   actions,
   children,
 }: {
   title: string;
-  subtitle: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -51,7 +49,6 @@ export function AdminPage({
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
             {title}
           </h1>
-          <p className="mt-1 text-sm leading-relaxed text-ink-600">{subtitle}</p>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>}
       </header>

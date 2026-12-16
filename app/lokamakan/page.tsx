@@ -241,7 +241,6 @@ function LokaMakanContent() {
   return (
     <AppShell
       title="LokaMakan"
-      subtitle="Jelajahi warung di sekitarmu dan cek menu yang aman untukmu."
     >
       <div className="space-y-5">
         {/* Search & filters */}

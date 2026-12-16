@@ -12,7 +12,6 @@ import {
   ButtonLink,
   Card,
   CardHeader,
-  Eyebrow,
   ProgressBar,
   TONE_VAR,
   type Tone,
@@ -153,8 +152,7 @@ export function WellbeingPanel({ wellbeing }: { wellbeing: Wellbeing }) {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <RingPlaceholder />
           <div className="min-w-0">
-            <Eyebrow>Skor kesejahteraan</Eyebrow>
-            <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+            <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
               Skor kesejahteraanmu belum muncul
             </h2>
             <p className="mt-1 max-w-prose text-sm leading-relaxed text-ink-600">

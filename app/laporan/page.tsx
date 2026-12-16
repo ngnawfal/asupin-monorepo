@@ -361,7 +361,6 @@ export default function LaporanPage() {
   return (
     <AppShell
       title="Laporan mingguan"
-      subtitle="Lihat pola makan, budget, dan suasana hatimu minggu ini."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <div className="card-raise inline-flex items-center gap-1 rounded-full bg-surface p-1">
@@ -519,7 +518,7 @@ export default function LaporanPage() {
                 <Card className="min-w-0">
                   <CardHeader
                     title="Kalori per hari"
-                    description={`Target ${kcal(report.target_kcal)} kkal per hari. Sentuh batang untuk rinciannya.`}
+                    description={`Target ${kcal(report.target_kcal)} kkal per hari`}
                   />
                   <WeekChart key={report.week_start} report={report} />
                 </Card>
@@ -528,7 +527,6 @@ export default function LaporanPage() {
                   <Card className="min-w-0">
                     <CardHeader
                       title="Saran minggu ini"
-                      description="Langkah kecil dari pola makanmu."
                     />
                     <ul className="divide-y divide-ink-100">
                       {report.advice.map((item, idx) => (

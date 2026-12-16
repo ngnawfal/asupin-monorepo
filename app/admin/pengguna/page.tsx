@@ -188,7 +188,7 @@ export default function AdminUsersPage() {
   const pendingName = pending ? pending.user.name || pending.user.email : "";
 
   return (
-    <AdminPage title="Pengguna" subtitle="Cari akun, atur siapa yang jadi admin, dan hapus akun yang tidak dipakai.">
+    <AdminPage title="Pengguna">
       <Card tight className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchField
           id="admin-user-search"

@@ -176,13 +176,7 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
     <Card data-tour="timeline" aria-labelledby="meal-timeline-title" className={className}>
       <CardHeader
         title={<span id="meal-timeline-title">Jadwal makan hari ini</span>}
-        description={
-          done > 0
-            ? `${done} makan sudah dicatat. Ketuk satu untuk membuka catatan.`
-            : events.length > 0
-              ? "Belum ada yang dicatat. Ini waktu makan dari pengingatmu."
-              : "Yang sudah kamu makan dan yang masih dijadwalkan."
-        }
+        description={done > 0 ? `${done} sudah dicatat` : undefined}
         action={
           <Link
             href="/tracker"
@@ -221,10 +215,7 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
       ) : (
         <>
           {/* Mobile/narrow-screen scroll affordance + accessible nudge buttons */}
-          <div className="mb-2 flex items-center justify-between gap-2 md:hidden">
-            <p className="text-[11px] font-medium text-ink-500">
-              Geser ke samping untuk melihat jam lain
-            </p>
+          <div className="mb-2 flex items-center justify-end gap-2 md:hidden">
             <div className="flex items-center gap-1">
               <button
                 type="button"

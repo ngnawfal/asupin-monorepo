@@ -139,9 +139,6 @@ function LogMenuDialog({
             >
               Catat makan
             </h2>
-            <p className="mt-0.5 text-[13px] text-ink-500">
-              Gizi dihitung otomatis sesuai porsi.
-            </p>
           </div>
           <IconButton label="Tutup" onClick={onClose}>
             <X className="h-[18px] w-[18px]" />

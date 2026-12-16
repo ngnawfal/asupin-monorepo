@@ -1,3 +1,4 @@
+import { isGuardOff } from "./guardPref";
 import type {
   ActivityListResponse,
   ActivityRecommendation,
@@ -274,6 +275,21 @@ async function request<T>(
   return (json as ApiSuccessResponse<T>).data;
 }
 
+/**
+ * Runs a recommendation request with the user's Medical Guard on/off choice.
+ * When the guard is off and the backend rejects the extra field, it retries without it.
+ */
+async function withGuardPref<T>(run: (guardOff: boolean) => Promise<T>): Promise<T> {
+  const off = isGuardOff();
+  if (!off) return run(false);
+  try {
+    return await run(true);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 400 || err.status === 422)) return run(false);
+    throw err;
+  }
+}
+
 export const api = {
   // Auth
   register: (payload: RegisterRequest) =>
@@ -419,15 +435,21 @@ export const api = {
     radius_m?: number;
     limit?: number;
   }) =>
-    request<RecommendationResponse>("/recommendations/search", {
-      method: "POST",
-      body: payload,
-    }),
+    withGuardPref(
+      (off) =>
+        request<RecommendationResponse>("/recommendations/search", {
+          method: "POST",
+          body: off ? { ...payload, medical_guard: false } : payload,
+        })
+    ),
 
   getTodayRecommendations: (lat: number, lng: number, limit = 5) =>
-    request<RecommendationResponse>("/recommendations/today", {
-      query: { lat, lng, limit },
-    }),
+    withGuardPref(
+      (off) =>
+        request<RecommendationResponse>("/recommendations/today", {
+          query: off ? { lat, lng, limit, medical_guard: "false" } : { lat, lng, limit },
+        })
+    ),
 
   // Tracker
   logMeal: (payload: {

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Loader2, X } from "lucide-react";
-import { Button, buttonClass, Eyebrow, IconButton } from "@/components/ds";
+import { Button, buttonClass, IconButton } from "@/components/ds";
 import { dangerButtonClass } from "./ui";
 
 const FOCUSABLE =
@@ -166,19 +166,20 @@ export function ConfirmDialog({
 export function Drawer({
   open,
   title,
-  eyebrow,
   description,
   onClose,
   footer,
   children,
+  placement = "side",
 }: {
   open: boolean;
   title: string;
-  eyebrow?: string;
   description?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
+  /** "side" slides in from the right; "center" is a bottom sheet on mobile and a centered modal from sm up. */
+  placement?: "side" | "center";
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -199,11 +200,14 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="anim-rise absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-float outline-none sm:inset-y-3 sm:right-3 sm:max-w-[560px] sm:rounded-3xl"
+        className={
+          placement === "center"
+            ? "anim-rise absolute inset-x-0 bottom-0 flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-surface shadow-float outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(720px,calc(100dvh-48px))] sm:max-w-[520px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+            : "anim-rise absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-float outline-none sm:inset-y-3 sm:right-3 sm:max-w-[560px] sm:rounded-3xl"
+        }
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink-100 px-5 pt-5 pb-4 sm:px-6">
           <div className="min-w-0">
-            {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
             <h2 id={titleId} className="truncate text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
               {title}
             </h2>

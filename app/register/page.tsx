@@ -3,16 +3,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApp } from "@/components/providers/AppProvider";
 import { buttonClass } from "@/components/ds";
 import {
+  AuthDivider,
   AuthError,
   AuthField,
   AuthLayout,
+  GuestOption,
   ProgressSteps,
-  authInputCompactClass,
+  authInputClass,
+  authLinkClass,
 } from "@/components/layout/AuthLayout";
 
 type Field = "name" | "email" | "password" | "confirm";
@@ -132,57 +135,67 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
-      compact
+      narrow
       title="Buat akun Asupin"
-      subtitle="Cukup nama, email dan password. Profil gizi kamu isi di langkah berikutnya."
+      footer={
+        <>
+          Sudah punya akun?{" "}
+          <Link href="/login" className={authLinkClass}>
+            Masuk
+          </Link>
+        </>
+      }
     >
-      <div className="mb-4">
-        <ProgressSteps compact steps={["Akun", "Profil gizi"]} current={0} />
+      <div className="mb-6">
+        <ProgressSteps steps={["Akun", "Profil gizi"]} current={0} />
       </div>
 
       <AuthError message={errorMsg} />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AuthField compact id="reg-name" label="Nama atau panggilan" error={fieldErrors.name}>
-            <input
-              id="reg-name"
-              type="text"
-              required
-              autoComplete="name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                clearError("name");
-              }}
-              placeholder="Contoh: Budi"
-              aria-invalid={Boolean(fieldErrors.name)}
-              aria-describedby={describedBy("name")}
-              className={authInputCompactClass}
-            />
-          </AuthField>
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <AuthField id="reg-name" label="Nama atau panggilan" error={fieldErrors.name}>
+          <input
+            id="reg-name"
+            type="text"
+            required
+            autoComplete="name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearError("name");
+            }}
+            placeholder="Contoh: Budi"
+            aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby={describedBy("name")}
+            className={authInputClass}
+          />
+        </AuthField>
 
-          <AuthField compact id="reg-email" label="Email" error={fieldErrors.email}>
-            <input
-              id="reg-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                clearError("email");
-              }}
-              placeholder="budi@kampus.ac.id"
-              aria-invalid={Boolean(fieldErrors.email)}
-              aria-describedby={describedBy("email")}
-              className={authInputCompactClass}
-            />
-          </AuthField>
-        </div>
+        <AuthField id="reg-email" label="Email" error={fieldErrors.email}>
+          <input
+            id="reg-email"
+            type="email"
+            required
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearError("email");
+            }}
+            placeholder="budi@kampus.ac.id"
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={describedBy("email")}
+            className={authInputClass}
+          />
+        </AuthField>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-          <AuthField compact id="reg-password" label="Password" error={fieldErrors.password}>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-3">
+          <AuthField
+            id="reg-password"
+            label="Password"
+            error={fieldErrors.password}
+          >
             <div className="relative">
               <input
                 id="reg-password"
@@ -198,21 +211,21 @@ export default function RegisterPage() {
                 placeholder="Min. 8 karakter"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={describedBy("password")}
-                className={`${authInputCompactClass} pr-11`}
+                className={`${authInputClass} pr-12`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                 aria-pressed={showPassword}
-                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </AuthField>
 
-          <AuthField compact id="reg-confirm" label="Ulangi password" error={fieldErrors.confirm}>
+          <AuthField id="reg-confirm" label="Ulangi password" error={fieldErrors.confirm}>
             <input
               id="reg-confirm"
               type={showPassword ? "text" : "password"}
@@ -226,7 +239,7 @@ export default function RegisterPage() {
               placeholder="Ketik ulang"
               aria-invalid={Boolean(fieldErrors.confirm)}
               aria-describedby={describedBy("confirm")}
-              className={authInputCompactClass}
+              className={authInputClass}
             />
           </AuthField>
         </div>
@@ -235,7 +248,7 @@ export default function RegisterPage() {
           type="submit"
           disabled={busy}
           aria-busy={submitting}
-          className={buttonClass("primary", "md", "mt-1 w-full")}
+          className={buttonClass("primary", "lg", "!mt-6 w-full")}
         >
           {submitting ? (
             <>
@@ -251,40 +264,9 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <div className="my-3.5 flex items-center gap-3" aria-hidden="true">
-        <span className="h-px flex-1 bg-ink-100" />
-        <span className="text-[12px] font-medium text-ink-500">atau lihat dulu</span>
-        <span className="h-px flex-1 bg-ink-100" />
-      </div>
+      <AuthDivider>atau lihat dulu</AuthDivider>
 
-      <button
-        type="button"
-        onClick={handleGuest}
-        disabled={busy}
-        aria-busy={guestLoading}
-        aria-describedby="reg-guest-note"
-        className={buttonClass("secondary", "md", "w-full")}
-      >
-        {guestLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <UserRound className="h-4 w-4 text-brand" />
-        )}
-        Coba sebagai tamu
-      </button>
-      <p id="reg-guest-note" className="mt-1.5 text-center text-[12px] leading-snug text-ink-500">
-        Tanpa daftar. Berisi profil contoh (maag/GERD + alergi kacang) dan dihapus otomatis dalam 24 jam.
-      </p>
-
-      <p className="mt-4 border-t border-ink-100 pt-3.5 text-center text-sm text-ink-600">
-        Sudah punya akun?{" "}
-        <Link
-          href="/login"
-          className="rounded-full font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-        >
-          Masuk
-        </Link>
-      </p>
+      <GuestOption id="reg-guest-note" busy={busy} loading={guestLoading} onClick={handleGuest} />
     </AuthLayout>
   );
 }

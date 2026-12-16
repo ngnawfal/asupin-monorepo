@@ -1,116 +1,130 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoMark } from "@/components/ds/LogoMark";
-import { CalendarClock, Check, CircleAlert, ShieldCheck, Wind, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  CircleAlert,
+  Loader2,
+  ShieldCheck,
+  UserRound,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
 import { AppPreview } from "@/components/illustrations/AppPreview";
 import { FitBox } from "@/components/illustrations/FitBox";
 
-const VALUE_PROPS: { icon: LucideIcon; label: string }[] = [
-  { icon: ShieldCheck, label: "Medical Guard" },
-  { icon: CalendarClock, label: "Mode Tanggal Tua" },
-  { icon: Wind, label: "Mode Tenang" },
+const VALUE_PROPS: { icon: LucideIcon; label: string; desc: string }[] = [
+  { icon: ShieldCheck, label: "Medical Guard", desc: "Menu dicek sesuai kondisimu" },
+  { icon: CalendarClock, label: "Tanggal Tua", desc: "Rencana makan sesuai sisa uang" },
+  { icon: Wind, label: "Mode Tenang", desc: "Check-in mood & latihan napas" },
 ];
 
 /** Coral deepened enough to pass 4.5:1 on white and on coral-soft. */
 export const CORAL_TEXT = "text-[color-mix(in_oklab,var(--coral),black_38%)]";
 
 /**
- * Shared shell for login, register and onboarding. Desktop: a forest story panel with a floating
- * app preview on the left, the form card on a canvas panel on the right. Mobile: a compact forest
- * header strip with the form card overlapping it.
+ * Shared shell for login, register and onboarding.
+ *
+ * Desktop (lg+): two equal panels inside the page frame. Left: forest brand panel (headline,
+ * floating app preview, three value props). Right: a white panel with the form sitting directly
+ * on it (no nested card), vertically centred, scrolling on its own when taller than the screen.
+ *
+ * Mobile/tablet: a short forest brand band on top and the form on a white sheet that overlaps it,
+ * full width, so inputs and buttons get the whole screen width.
+ *
+ * `narrow` (login/register) keeps the form at a comfortable reading width; onboarding uses the
+ * default, slightly wider column for its option grids. `footer` sits under the form, separated by
+ * a hairline (e.g. "Belum punya akun? Daftar"). `compact` is accepted for older callers and ignored:
+ * every auth screen now shares one spacing scale.
  */
 export function AuthLayout({
   children,
   title,
-  subtitle,
-  compact = false,
+  footer,
+  narrow = false,
 }: {
   children: ReactNode;
   title: ReactNode;
-  subtitle?: ReactNode;
+  footer?: ReactNode;
+  narrow?: boolean;
   compact?: boolean;
 }) {
-  return (
-    <div className="flex min-h-dvh w-full flex-col bg-canvas lg:h-dvh lg:flex-row lg:gap-3 lg:overflow-hidden lg:bg-transparent lg:p-3">
-      {/* Desktop story panel */}
-      <aside className="surface-forest relative hidden rounded-[32px] shadow-float lg:sticky lg:flex lg:h-[calc(100dvh-24px)] lg:w-[60%] lg:flex-col">
-        <div className="flex flex-1 flex-col px-10 pb-8 pt-9 xl:px-14 xl:pt-12">
-          <Logo onDark />
-          <p className="mt-10 max-w-[560px] text-[44px] font-light leading-[1.06] tracking-[-0.035em] text-white xl:text-[56px] [@media(max-height:760px)]:mt-6 [@media(max-height:760px)]:text-[38px]">
-            Makan aman, hemat,{" "}
-            <span className="block text-lime">dan tenang.</span>
-          </p>
-          <p className="mt-4 max-w-[440px] text-[15px] leading-relaxed text-white/70">
-            Asupin memilihkan menu dekat kampus yang pas dengan budget, kalori, dan kondisi kesehatanmu.
-          </p>
+  const column = narrow ? "max-w-[420px]" : "max-w-[540px]";
 
+  return (
+    <div className="flex min-h-dvh w-full flex-col bg-forest lg:grid lg:h-dvh lg:grid-cols-2 lg:gap-3 lg:overflow-hidden lg:bg-transparent lg:p-3">
+      {/* ---- Desktop brand panel ---------------------------------------------------------- */}
+      <aside className="surface-forest relative hidden min-h-0 overflow-hidden rounded-[28px] shadow-float lg:flex lg:flex-col">
+        <div className="flex min-h-0 flex-1 flex-col px-10 pb-8 pt-9 xl:px-12 xl:pt-10">
+          <Link
+            href="/"
+            aria-label="Asupin, ke halaman utama"
+            className="self-start rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime focus-visible:ring-offset-2 focus-visible:ring-offset-forest"
+          >
+            <Logo />
+          </Link>
+
+          <div className="mt-10 [@media(max-height:780px)]:mt-6">
+            <p className="max-w-[520px] text-[40px] font-light leading-[1.06] tracking-[-0.035em] text-white xl:text-[48px] [@media(max-height:780px)]:text-[34px]">
+              Makan aman, hemat,
+              <span className="block text-lime">dan tenang.</span>
+            </p>
+          </div>
+
+          {/* The preview scales to whatever room is left and hides itself on very short screens. */}
           <div className="relative my-6 min-h-0 flex-1">
-            <FitBox width={500} height={380} maxScale={1.12}>
+            <FitBox width={500} height={380} maxScale={1.05} minScale={0.55}>
               <AppPreview />
             </FitBox>
           </div>
 
-          <ul className="flex flex-wrap gap-2 [@media(max-height:700px)]:hidden">
-            {VALUE_PROPS.map(({ icon: Icon, label }) => (
-              <li
-                key={label}
-                className="glass inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-white"
-              >
-                <Icon className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
-                {label}
+          <ul className="grid grid-cols-3 gap-3 [@media(max-height:680px)]:hidden">
+            {VALUE_PROPS.map(({ icon: Icon, label, desc }) => (
+              <li key={label} className="glass rounded-2xl p-3.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lime/15">
+                  <Icon className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <p className="mt-2.5 text-[13px] font-semibold text-white">{label}</p>
+                <p className="mt-0.5 text-[12px] leading-snug text-white/65">{desc}</p>
               </li>
             ))}
           </ul>
         </div>
       </aside>
 
-      {/* Form column */}
-      <main className="flex flex-1 flex-col lg:h-[calc(100dvh-24px)] lg:overflow-y-auto lg:rounded-[32px] lg:bg-canvas">
-        <div
-          className={
-            compact
-              ? "flex flex-1 flex-col items-center justify-center px-4 py-4 sm:px-6 lg:py-4"
-              : "flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:py-8"
-          }
-        >
-          {/* Mobile: the story panel is hidden, so keep the brand above the card. */}
-          <div className="mb-4 w-full max-w-[560px] lg:hidden">
+      {/* ---- Form panel ------------------------------------------------------------------- */}
+      <main className="flex flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:rounded-[28px] lg:bg-surface lg:shadow-float">
+        {/* Mobile/tablet brand band (the desktop brand panel is hidden below lg). */}
+        <header className="surface-forest px-5 pb-10 pt-[max(20px,env(safe-area-inset-top))] sm:px-8 lg:hidden">
+          <div className={`mx-auto w-full ${column}`}>
             <Link
               href="/"
               aria-label="Asupin, ke halaman utama"
-              className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime"
             >
               <Logo />
             </Link>
+            <p className="mt-5 hidden text-[26px] font-light leading-tight tracking-[-0.02em] text-white sm:block">
+              Makan aman, hemat, <span className="text-lime">dan tenang.</span>
+            </p>
           </div>
-          <div
-            className={
-              compact
-                ? "anim-rise card-raise w-full max-w-[560px] rounded-3xl bg-surface p-5 sm:p-6"
-                : "anim-rise card-raise w-full max-w-[560px] rounded-3xl bg-surface p-6 sm:p-8"
-            }
-          >
-            <h1
-              className={
-                compact
-                  ? "text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[24px]"
-                  : "text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[28px]"
-              }
-            >
-              {title}
-            </h1>
-            {subtitle && (
-              <p
-                className={
-                  compact
-                    ? "mt-1 text-[13px] leading-snug text-ink-600"
-                    : "mt-2 text-sm leading-relaxed text-ink-600"
-                }
-              >
-                {subtitle}
-              </p>
+        </header>
+
+        <div className="-mt-6 flex flex-1 flex-col rounded-t-[28px] bg-surface px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:mt-0 lg:rounded-none lg:bg-transparent lg:px-10 lg:py-10">
+          <div className={`anim-rise mx-auto flex w-full flex-1 flex-col lg:justify-center ${column}`}>
+            <div>
+              <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink-950 sm:text-[30px]">
+                {title}
+              </h1>
+            </div>
+
+            <div className="mt-6 sm:mt-7">{children}</div>
+
+            {footer && (
+              <div className="mt-8 border-t border-ink-100 pt-6 text-center text-sm text-ink-600">{footer}</div>
             )}
-            <div className={compact ? "mt-4" : "mt-6"}>{children}</div>
           </div>
         </div>
       </main>
@@ -118,14 +132,31 @@ export function AuthLayout({
   );
 }
 
-function Logo({ onDark = false }: { onDark?: boolean }) {
+/** Brand lock-up on the forest surfaces: mascot on a soft white tile so it reads on dark green. */
+function Logo() {
   return (
     <div className="inline-flex items-center gap-2.5">
-      <LogoMark size={40} className={onDark ? "ring-1 ring-white/15" : ""} />
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 shadow-card">
+        <LogoMark size={34} />
+      </span>
       <div className="leading-none">
-        <p className={`text-lg font-semibold tracking-[-0.02em] ${onDark ? "text-white" : "text-ink-950"}`}>Asupin</p>
-        <p className={`mt-1 text-[11px] font-medium ${onDark ? "text-white/60" : "text-ink-500"}`}>Sehat &amp; hemat</p>
+        <p className="text-lg font-semibold tracking-[-0.02em] text-white">Asupin</p>
       </div>
+    </div>
+  );
+}
+
+/** Link style for the "switch between login and register" line and other inline auth links. */
+export const authLinkClass =
+  "rounded-full font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
+/** Text divider between the main form and the guest option. */
+export function AuthDivider({ children = "atau" }: { children?: ReactNode }) {
+  return (
+    <div className="my-6 flex items-center gap-3" aria-hidden="true">
+      <span className="h-px flex-1 bg-ink-100" />
+      <span className="text-[12px] font-medium text-ink-500">{children}</span>
+      <span className="h-px flex-1 bg-ink-100" />
     </div>
   );
 }
@@ -180,10 +211,10 @@ export function ProgressSteps({
 }
 
 export const authInputClass =
-  "h-12 w-full rounded-2xl bg-ink-50 px-4 text-base text-ink-950 ring-1 ring-transparent transition-[background-color,box-shadow] placeholder:text-ink-500 hover:bg-ink-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand sm:text-[15px] aria-[invalid=true]:bg-coral-soft/50 aria-[invalid=true]:ring-coral";
+  "h-12 w-full rounded-2xl bg-ink-50 px-4 text-base text-ink-950 ring-1 ring-ink-100 transition-[background-color,box-shadow] placeholder:text-ink-400 hover:bg-ink-100/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand sm:text-[15px] aria-[invalid=true]:bg-coral-soft/50 aria-[invalid=true]:ring-coral";
 
-export const authInputCompactClass =
-  "h-10 w-full rounded-xl bg-ink-50 px-3.5 text-sm text-ink-950 ring-1 ring-transparent transition-[background-color,box-shadow] placeholder:text-ink-500 hover:bg-ink-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand aria-[invalid=true]:bg-coral-soft/50 aria-[invalid=true]:ring-coral";
+/** Same as `authInputClass`; kept so older imports keep compiling. */
+export const authInputCompactClass = authInputClass;
 
 /** Inline validation message (coral icon + deep coral text). */
 export function AuthFieldError({
@@ -226,10 +257,7 @@ export function AuthField({
 }) {
   return (
     <div className={className}>
-      <label
-        htmlFor={id}
-        className={`${compact ? "mb-1 text-[12px]" : "mb-2 text-[13px]"} block font-medium text-ink-800`}
-      >
+      <label htmlFor={id} className={`${compact ? "mb-1" : "mb-2"} block text-[13px] font-medium text-ink-800`}>
         {label}
       </label>
       {children}
@@ -238,7 +266,11 @@ export function AuthField({
           {error}
         </AuthFieldError>
       ) : (
-        hint && <p className={`${compact ? "mt-1 text-[12px]" : "mt-2 text-[13px]"} text-ink-500`}>{hint}</p>
+        hint && (
+          <p id={`${id}-hint`} className={`${compact ? "mt-1 text-[12px]" : "mt-2 text-[13px]"} text-ink-500`}>
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
@@ -255,5 +287,49 @@ export function AuthError({ message }: { message: string | null }) {
       <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-coral" strokeWidth={2} aria-hidden="true" />
       {message}
     </div>
+  );
+}
+
+/** Guest entry as a tappable row with its explanation inside, instead of a button plus loose small print. */
+export function GuestOption({
+  id,
+  busy,
+  loading,
+  onClick,
+}: {
+  id: string;
+  busy: boolean;
+  loading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-busy={loading}
+      aria-describedby={id}
+      className="press group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl bg-surface p-3.5 text-left ring-1 ring-ink-200 transition-colors hover:bg-mint-soft hover:ring-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+        {loading ? (
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+        ) : (
+          <UserRound className="h-5 w-5" aria-hidden="true" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-ink-950">
+          {loading ? "Menyiapkan akun tamu…" : "Coba sebagai tamu"}
+        </span>
+        <span id={id} className="mt-0.5 block text-[13px] leading-snug text-ink-500">
+          Tanpa daftar. Profil contoh (maag/GERD + alergi kacang), dihapus otomatis dalam 24 jam.
+        </span>
+      </span>
+      <ArrowRight
+        className="h-4 w-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+        aria-hidden="true"
+      />
+    </button>
   );
 }

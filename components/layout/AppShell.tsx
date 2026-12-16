@@ -279,15 +279,16 @@ function LocationPill({
 export function AppShell({
   children,
   title,
-  subtitle,
   action,
   fitScreen = false,
+  hideActionOnMobile = false,
 }: {
   children: React.ReactNode;
   title?: string;
-  subtitle?: string;
   action?: React.ReactNode;
   fitScreen?: boolean;
+  /** Skip the full-width page action below `lg` when the page already offers it in its own content. */
+  hideActionOnMobile?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -529,9 +530,6 @@ export function AppShell({
                   {title}
                 </h1>
               )}
-              {title && isDesktop && subtitle && (
-                <p className="mt-1 text-sm leading-relaxed text-ink-500">{subtitle}</p>
-              )}
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
@@ -600,15 +598,20 @@ export function AppShell({
         >
           {/* Mobile page header (desktop renders it in the top bar; single <h1> in DOM) */}
           {title && !isDesktop && (
-            <div className="mb-4 lg:hidden">
+            <div className="mb-3 sm:mb-4 lg:hidden">
               <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink-950 sm:text-[30px]">
                 {title}
               </h1>
-              {subtitle && <p className="mt-1 text-sm leading-relaxed text-ink-500">{subtitle}</p>}
             </div>
           )}
           {action && !inlineAction && (
-            <div className="mb-5 flex w-full [&>*]:w-full sm:[&>*]:w-auto sm:justify-end">{action}</div>
+            <div
+              className={`mb-5 w-full [&>*]:w-full sm:[&>*]:w-auto sm:justify-end ${
+                hideActionOnMobile ? "hidden lg:flex" : "flex"
+              }`}
+            >
+              {action}
+            </div>
           )}
           {children}
         </main>

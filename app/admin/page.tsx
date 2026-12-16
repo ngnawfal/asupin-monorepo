@@ -120,7 +120,6 @@ function OverviewBody({ data }: { data: AdminOverview }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">14 hari terakhir</h2>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">Pilih batang untuk melihat angka per hari.</p>
             </div>
             <Segmented<DailyMetric>
               label="Data grafik"
@@ -138,7 +137,7 @@ function OverviewBody({ data }: { data: AdminOverview }) {
         </Card>
 
         <Card className="min-w-0">
-          <CardHeader title="Aktivitas 7 hari" description="Fitur yang dipakai pengguna minggu ini." />
+          <CardHeader title="Aktivitas 7 hari" />
           <ul className="divide-y divide-ink-100">
             <ActivityRow icon={Smile} label="Cek mood" value={activity.mood_checkins_7d} context="Kondisi & Napas" />
             <ActivityRow icon={MessageCircle} label="Pesan ke asisten" value={activity.chat_messages_7d} context="Asisten AI" />
@@ -152,7 +151,6 @@ function OverviewBody({ data }: { data: AdminOverview }) {
       <Card>
         <CardHeader
           title="Data aplikasi"
-          description="Isi database yang dipakai rekomendasi."
           action={
             <Link href="/admin/warung" aria-label="Kelola warung & menu" title="Kelola warung & menu" className={OPEN_LINK}>
               <ArrowUpRight className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
@@ -208,7 +206,6 @@ export default function AdminOverviewPage() {
   return (
     <AdminPage
       title="Ringkasan"
-      subtitle="Pantau pengguna, aktivitas, dan isi data Asupin dalam satu layar."
       actions={
         <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />

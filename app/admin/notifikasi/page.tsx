@@ -101,10 +101,10 @@ export default function AdminNotificationsPage() {
   }
 
   return (
-    <AdminPage title="Notifikasi" subtitle="Kirim pengumuman singkat ke ponsel pengguna yang mengaktifkan notifikasi.">
+    <AdminPage title="Notifikasi">
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="min-w-0">
-          <CardHeader title="Tulis notifikasi" description="Pendek dan jelas: judul maksimal 60 huruf, isi 180 huruf." />
+          <CardHeader title="Tulis notifikasi" description="Judul maks. 60 huruf, isi 180 huruf." />
           <form
             className="space-y-4"
             noValidate
@@ -192,7 +192,7 @@ export default function AdminNotificationsPage() {
 
         <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
           <Card>
-            <CardHeader title="Pratinjau" description="Kira-kira begini tampilannya di layar kunci." />
+            <CardHeader title="Pratinjau" />
             <PhonePreview title={title.trim()} body={body.trim()} url={url.trim()} />
           </Card>
         </div>

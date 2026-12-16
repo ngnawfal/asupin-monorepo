@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Button, Eyebrow, IconButton } from "@/components/ds";
+import { Button, IconButton } from "@/components/ds";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { ActivitySession, TrackPoint } from "@/lib/types";
 import {
@@ -536,7 +536,6 @@ export function ShareCardStudio({
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink-100 px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <Eyebrow className="mb-1">Bagikan aktivitas</Eyebrow>
             <h2
               id="share-studio-title"
               className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950"

@@ -15,7 +15,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Eyebrow, LogoMark } from "@/components/ds";
+import { LogoMark } from "@/components/ds";
 import { FitBox } from "@/components/illustrations/FitBox";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
@@ -51,20 +51,17 @@ const NAV = [
 const CONTAINER = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 
 function SectionHead({
-  eyebrow,
   title,
   children,
   className = "",
 }: {
-  eyebrow: string;
   title: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
   return (
     <div className={className}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="mt-3 text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]">
+      <h2 className="text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]">
         {title}
       </h2>
       {children && <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-600 sm:text-base">{children}</p>}
@@ -326,10 +323,9 @@ export default function LandingPage() {
         <section id="kenapa" className={`${CONTAINER} py-20 sm:py-28`} aria-labelledby="kenapa-title">
           <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
             <Reveal className="md:sticky md:top-28 md:self-start">
-              <Eyebrow>Kenapa Asupin</Eyebrow>
               <h2
                 id="kenapa-title"
-                className="mt-3 text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]"
+                className="text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]"
               >
                 Memilih makan seharusnya tidak menambah beban.
               </h2>
@@ -362,7 +358,7 @@ export default function LandingPage() {
         {/* Features */}
         <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-20 sm:pb-28`} aria-labelledby="fitur-title">
           <Reveal>
-            <SectionHead eyebrow="Fitur" title={<span id="fitur-title">Semua yang kamu butuhkan untuk makan lebih baik</span>}>
+            <SectionHead title={<span id="fitur-title">Semua yang kamu butuhkan untuk makan lebih baik</span>}>
               Dari memilih menu sampai menjaga suasana hati, dalam satu aplikasi yang ringan dibuka dari HP.
             </SectionHead>
           </Reveal>
@@ -389,7 +385,7 @@ export default function LandingPage() {
           <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
             <div className={CONTAINER}>
               <Reveal>
-                <SectionHead eyebrow="Cara kerja" title={<span id="cara-title">Tiga langkah, langsung dapat menu</span>}>
+                <SectionHead title={<span id="cara-title">Tiga langkah, langsung dapat menu</span>}>
                   Tidak perlu menghitung kalori sendiri. Asupin menghitung kebutuhanmu dari data tubuh dan aktivitas.
                 </SectionHead>
               </Reveal>
@@ -417,7 +413,7 @@ export default function LandingPage() {
         {/* Medical Guard demo */}
         <section id="medical-guard" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="guard-title">
           <Reveal>
-            <SectionHead eyebrow="Coba langsung" title={<span id="guard-title">Lihat Medical Guard bekerja</span>}>
+            <SectionHead title={<span id="guard-title">Lihat Medical Guard bekerja</span>}>
               Pilih kondisi dan alergi. Daftar menu langsung menyesuaikan, memakai aturan yang sama dengan aplikasi.
             </SectionHead>
           </Reveal>
@@ -429,7 +425,7 @@ export default function LandingPage() {
         {/* Facts */}
         <section className={`${CONTAINER} pb-20 sm:pb-28`} aria-labelledby="data-title">
           <Reveal>
-            <SectionHead eyebrow="Data" title={<span id="data-title">Dibangun di atas data nyata</span>}>
+            <SectionHead title={<span id="data-title">Dibangun di atas data nyata</span>}>
               Angka per Desember 2026. Area dan menu terus bertambah setiap kali ada pencarian di tempat baru.
             </SectionHead>
           </Reveal>
@@ -453,8 +449,7 @@ export default function LandingPage() {
           <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
             <div className={`${CONTAINER} grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16`}>
               <Reveal className="md:sticky md:top-28 md:self-start">
-                <SectionHead
-                  eyebrow="Aman dan jujur"
+                <SectionHead 
                   title={<span id="keamanan-title">Dirancang hati-hati, karena ini soal kesehatan</span>}
                 />
               </Reveal>
@@ -477,7 +472,7 @@ export default function LandingPage() {
         <section id="faq" className={`${CONTAINER} scroll-mt-24 py-20 sm:py-28`} aria-labelledby="faq-title">
           <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
             <Reveal className="md:sticky md:top-28 md:self-start">
-              <SectionHead eyebrow="FAQ" title={<span id="faq-title">Pertanyaan yang sering muncul</span>} />
+              <SectionHead title={<span id="faq-title">Pertanyaan yang sering muncul</span>} />
             </Reveal>
             <div className="border-b border-ink-200/70">
               {FAQ.map((item) => (

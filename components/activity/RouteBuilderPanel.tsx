@@ -589,7 +589,6 @@ export function RouteBuilderPanel({
       <Card>
         <CardHeader
           title={`Rute tersimpan (${savedRoutes.length})`}
-          description="Pakai ulang rute favoritmu sebagai panduan garis biru di peta live."
         />
 
         {savedRoutes.length === 0 ? (

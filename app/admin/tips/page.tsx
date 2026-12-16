@@ -105,9 +105,7 @@ function TipEditor({
     <Drawer
       open
       onClose={onClose}
-      eyebrow="Tips edukasi"
       title={tip ? "Ubah tips" : "Tips baru"}
-      description="Tips tampil di halaman Edukasi Gizi untuk pengguna yang relevan."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -286,7 +284,7 @@ export default function AdminTipsPage() {
   );
 
   return (
-    <AdminPage title="Tips edukasi" subtitle="Tulis dan rapikan tips gizi yang dibaca pengguna di Edukasi Gizi." actions={newTip}>
+    <AdminPage title="Tips edukasi" actions={newTip}>
       <Card tight>
         <SearchField
           id="admin-tip-search"

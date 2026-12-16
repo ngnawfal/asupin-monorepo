@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { Check, Compass, PartyPopper, X } from "lucide-react";
-import { Button, ButtonLink, Card, Eyebrow, IconButton, ProgressBar } from "@/components/ds";
+import { Button, ButtonLink, Card, IconButton, ProgressBar } from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import type { DashboardSummary } from "@/lib/types";
 import { revealTarget } from "./dom";
@@ -109,16 +109,12 @@ export function StartChecklist({
   }
 
   return (
-    <Card className={className} aria-labelledby="start-checklist-title">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <Card className={`@container ${className}`} aria-labelledby="start-checklist-title">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <Eyebrow className="mb-1">Panduan awal</Eyebrow>
           <h2 id="start-checklist-title" className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
             Mulai di sini
           </h2>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
-            Empat langkah singkat untuk pengguna baru. Bisa ditutup kapan saja.
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button variant="ghost" size="sm" onClick={startTour} title="Tur singkat tentang halaman ini">
@@ -142,9 +138,9 @@ export function StartChecklist({
         valueLabel={`${doneCount}/${steps.length} selesai`}
       />
 
-      <ol className="mt-4 grid gap-2 lg:grid-cols-2">
+      <ol className="mt-4 grid gap-2 @2xl:grid-cols-2">
         {steps.map(({ action, ...step }, i) => (
-          <li key={step.title} className="flex items-center gap-3 rounded-2xl bg-canvas px-3 py-3">
+          <li key={step.title} className="flex items-center gap-3 rounded-2xl bg-canvas px-3 py-2.5 sm:py-3">
             <span
               className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                 step.done
@@ -165,7 +161,6 @@ export function StartChecklist({
                 {step.title}
                 <span className="sr-only">{step.done ? " (selesai)" : " (belum)"}</span>
               </p>
-              <p className="text-[13px] leading-snug text-ink-500">{step.why}</p>
             </div>
             {step.done ? (
               <span className="shrink-0 px-2 text-[12px] font-medium text-brand" aria-hidden="true">

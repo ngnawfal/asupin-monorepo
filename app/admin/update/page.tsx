@@ -221,7 +221,7 @@ function ServerCard({ system }: { system: AdminSystem }) {
   const { api: apiInfo, features, deploy } = system;
   return (
     <Card className="min-w-0">
-      <CardHeader title="Server" description="Versi yang sedang berjalan dan fitur yang aktif." />
+      <CardHeader title="Server" />
       <dl className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl bg-ink-50 px-4 py-3">
           <dt className="text-[12px] text-ink-600">Versi API</dt>
@@ -452,7 +452,6 @@ export default function AdminUpdatePage() {
   return (
     <AdminPage
       title="Update aplikasi"
-      subtitle="Pasang versi terbaru frontend dan backend dari branch yang kamu pilih."
       actions={
         system && (
           <>
@@ -535,10 +534,9 @@ export default function AdminUpdatePage() {
                   <>
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <Eyebrow className="mb-1">{shownJob.id === latestId ? "Proses terakhir" : "Proses sebelumnya"}</Eyebrow>
                         <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">{jobTitle(shownJob)}</h2>
                         <p className="mt-0.5 text-[13px] text-ink-500">
-                          Oleh {shownJob.requested_by} · {fmtDateTime(shownJob.requested_at)}
+                          {shownJob.id === latestId ? "Proses terakhir" : "Proses sebelumnya"} · Oleh {shownJob.requested_by} · {fmtDateTime(shownJob.requested_at)}
                           {shownJob.finished_at && ` · selesai ${fmtRelative(shownJob.finished_at)}`}
                         </p>
                       </div>
@@ -585,7 +583,7 @@ export default function AdminUpdatePage() {
 
               {deploy && deploy.history.length > 0 && (
                 <Card className="min-w-0">
-                  <CardHeader title="Riwayat" description="10 proses terakhir. Pilih untuk melihat langkah dan catatannya." />
+                  <CardHeader title="Riwayat" description="10 proses terakhir" />
                   <ul className="space-y-1.5">
                     {deploy.history.map((job) => {
                       const active = job.id === shownId;

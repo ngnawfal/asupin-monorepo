@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
-import { Button, Card, CardHeader, Eyebrow, SlotChip } from "@/components/ds";
+import { Button, Card, CardHeader, SlotChip } from "@/components/ds";
 import { MedicalDisclaimer } from "@/components/ui/MedicalBadge";
 import { api, ApiError } from "@/lib/api";
 import { formatDateID, formatRupiah } from "@/lib/format";
@@ -122,14 +122,12 @@ export default function TanggalTuaPage() {
   return (
     <AppShell
       title="Mode tanggal tua"
-      subtitle="Sisa uang sedikit? Susun rencana makan sampai akhir bulan."
     >
       <div className="space-y-5">
         {/* Form */}
         <Card as="div">
           <CardHeader
             title="Atur rencana"
-            description="Asupin memilih warung sekitar dan resep kos yang tetap cukup gizi dan aman untuk kondisimu."
           />
           <form id="tt-form" onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]">
@@ -324,7 +322,7 @@ export default function TanggalTuaPage() {
             <aside className="space-y-4 xl:sticky xl:top-24 xl:order-2">
               <Card tone="forest" className="anim-rise">
                 <div className="flex items-start justify-between gap-3">
-                  <Eyebrow className="text-white/60">Ringkasan rencana</Eyebrow>
+                  <h2 className="text-[15px] font-semibold text-white">Ringkasan rencana</h2>
                   <span className="glass inline-flex h-7 items-center rounded-full px-3 text-[11px] font-medium text-white">
                     {plan.relaxed ? "Dengan relaksasi" : "Target optimal"}
                   </span>
@@ -389,7 +387,6 @@ export default function TanggalTuaPage() {
             <Card className="xl:order-1">
               <CardHeader
                 title="Rencana per hari"
-                description="Catat tiap menu saat kamu benar-benar memakannya."
                 action={
                   <span className="num inline-flex h-8 items-center rounded-full bg-lime px-3 text-[12px] font-semibold text-forest">
                     {plan.days.length} hari

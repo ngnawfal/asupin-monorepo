@@ -252,7 +252,6 @@ export default function OnboardingPage() {
   return (
     <AuthLayout
       title="Lengkapi profil gizimu"
-      subtitle="Tiga langkah singkat supaya target kalori dan Medical Guard pas untukmu."
     >
       <div className="mb-6">
         <ProgressSteps steps={STEPS} current={step} />

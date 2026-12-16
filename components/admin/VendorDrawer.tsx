@@ -289,7 +289,6 @@ export function VendorDrawer({
       <Drawer
         open={vendorId !== null}
         onClose={onClose}
-        eyebrow="Warung"
         title={detail?.name ?? fallbackName}
         description={
           detail ? `${sourceLabel(detail.source)} · ${detail.type} · ${fmtNum(detail.menu_items.length)} menu` : "Memuat detail…"

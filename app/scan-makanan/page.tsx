@@ -181,7 +181,6 @@ export default function ScanMakananPage() {
   return (
     <AppShell
       title="Scan Makanan"
-      subtitle="Foto makananmu untuk deteksi porsi, estimasi gizi, dan cek Medical Guard."
       action={
         <ButtonLink href="/tracker" variant="secondary">
           Lihat Catatan Makan
@@ -192,8 +191,8 @@ export default function ScanMakananPage() {
         <Card as="div" className="anim-rise">
           <form onSubmit={handleUploadScan}>
             <CardHeader
-              title="Upload Foto Makanan (JPEG/PNG/WebP, maks 5 MB)"
-              description="Metadata EXIF/GPS otomatis dihapus server demi privasi. Porsi 2D adalah estimasi dan wajib dikonfirmasi sebelum disimpan."
+              title="Upload foto makanan"
+              description="Data lokasi di foto dihapus otomatis. Porsinya perkiraan, jadi cek dulu sebelum disimpan."
               action={
                 <span
                   className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand"
@@ -329,7 +328,7 @@ export default function ScanMakananPage() {
               }, 0);
               return (
                 <Card className="anim-rise">
-                  <CardHeader title="Hasil scan" description="Sesuaikan gram tiap item, lalu simpan." />
+                  <CardHeader title="Hasil scan" />
                   <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-950 ring-1 ring-amber-200/80">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
                     {scanResult.limitations}

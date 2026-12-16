@@ -116,7 +116,6 @@ export default function AdminAuditPage() {
   return (
     <AdminPage
       title="Log aktivitas"
-      subtitle="Catatan semua perubahan yang dilakukan admin, terbaru di atas."
       actions={
         <Button variant="secondary" size="sm" onClick={reload} disabled={loading}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />

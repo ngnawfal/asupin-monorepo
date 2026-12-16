@@ -324,7 +324,6 @@ export default function ProfilPage() {
   return (
     <AppShell
       title="Profil & Medical Guard"
-      subtitle="Atur data tubuh, kondisi kesehatan, budget, dan pengingat."
     >
       <div className="space-y-5">
         {/* Profile hero */}
@@ -431,12 +430,12 @@ export default function ProfilPage() {
         )}
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           {/* Profile form */}
           <Card as="div">
             <form onSubmit={handleSaveProfile}>
               <CardHeader
                 title="Data tubuh & budget"
-                description="Dipakai untuk menghitung target gizi dan memilih menu sesuai dompetmu."
               />
 
               <Eyebrow className="mb-3">Data diri</Eyebrow>
@@ -566,13 +565,31 @@ export default function ProfilPage() {
               </div>
             </form>
           </Card>
+          {/* Account */}
+          <Card className="order-last flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between lg:order-none lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
+                Keamanan & privasi akun
+              </h2>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2.5">
+              <Button variant="secondary" onClick={logout} className="flex-1 sm:flex-none">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Keluar
+              </Button>
+              <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)} className="flex-1 sm:flex-none">
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Hapus akun
+              </Button>
+            </div>
+          </Card>
+          </div>
 
           <div className="space-y-5">
             {/* Medical Guard */}
             <Card>
               <CardHeader
                 title="Medical Guard"
-                description="Pilih kondisi dan alergimu. Menu yang tidak cocok akan ditandai."
                 action={
                   <span
                     className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand"
@@ -634,29 +651,24 @@ export default function ProfilPage() {
               <p className="mb-2 mt-5 text-[12px] font-medium text-ink-600">
                 <label htmlFor="pf-avoid">Makanan yang dihindari</label>
               </p>
-              <FoodTagInput id="pf-avoid" value={avoidFoods} onChange={setAvoidFoods} describedBy="pf-avoid-hint" />
-              <p id="pf-avoid-hint" className="mt-2 text-[13px] text-ink-500">
-                Menu yang nama atau bahannya memuat kata ini tidak akan direkomendasikan.
-              </p>
+              <FoodTagInput id="pf-avoid" value={avoidFoods} onChange={setAvoidFoods} />
 
-              {profile && profile.medical_guard_rules.length > 0 && (
-                <div className="mt-5 rounded-2xl bg-ink-50 p-3.5">
-                  <p className="mb-2 text-[12px] font-medium text-ink-600">Aturan aktif saat ini</p>
-                  <div className="flex flex-wrap gap-1.5">
+              <div className="mt-5 flex flex-col gap-4 border-t border-ink-100 pt-4 sm:flex-row sm:items-end sm:justify-between">
+                {profile && profile.medical_guard_rules.length > 0 ? (
+                  <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label="Aturan aktif saat ini">
                     {profile.medical_guard_rules.map((r) => (
-                      <span
+                      <li
                         key={r}
-                        className="inline-flex h-7 items-center rounded-full bg-white px-3 text-[12px] font-medium text-ink-800 ring-1 ring-ink-100"
+                        className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-[12px] font-medium text-brand-deep"
                       >
                         {RULE_KEY_LABELS[r] || r}
-                      </span>
+                      </li>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-5 flex justify-end">
-                <Button disabled={savingMedical} onClick={handleSaveMedical} className="w-full sm:w-auto">
+                  </ul>
+                ) : (
+                  <span />
+                )}
+                <Button disabled={savingMedical} onClick={handleSaveMedical} className="w-full shrink-0 sm:w-auto">
                   {savingMedical ? (
                     <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
@@ -671,7 +683,6 @@ export default function ProfilPage() {
             <Card id="pengingat" className="scroll-mt-24">
               <CardHeader
                 title="Pengingat makan"
-                description="Atur jam pengingat untuk tiap waktu makan."
               />
 
               <PushToggle />
@@ -690,7 +701,6 @@ export default function ProfilPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-ink-950">Makan {rem.slot}</p>
-                        <p className="text-[12px] text-ink-500">{rem.enabled ? "Aktif" : "Mati"}</p>
                       </div>
                       <input
                         type="time"
@@ -723,28 +733,6 @@ export default function ProfilPage() {
           </div>
         </div>
 
-        {/* Account */}
-        <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950">
-              Keamanan & privasi akun
-            </h2>
-            <p className="mt-0.5 max-w-xl text-[13px] leading-relaxed text-ink-500">
-              Keluar dari sesi saat ini atau hapus permanen akun beserta seluruh
-              catatan makan dan data kesehatanmu.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2.5">
-            <Button variant="secondary" onClick={logout} className="flex-1 sm:flex-none">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Keluar
-            </Button>
-            <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)} className="flex-1 sm:flex-none">
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Hapus akun
-            </Button>
-          </div>
-        </Card>
       </div>
 
       {/* Delete account confirmation */}

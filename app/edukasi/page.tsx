@@ -165,7 +165,7 @@ export default function EdukasiPage() {
   }
 
   return (
-    <AppShell title="Edukasi Gizi" subtitle="Tips gizi singkat sesuai kondisimu.">
+    <AppShell title="Edukasi Gizi">
       <div className="space-y-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Segmented<View>

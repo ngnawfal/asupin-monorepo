@@ -36,13 +36,11 @@ export function Card({
 /** Card heading: title, optional subtitle, and a right-side action (usually an IconButton). */
 export function CardHeader({
   title,
-  eyebrow,
   description,
   action,
   onDark = false,
 }: {
   title: ReactNode;
-  eyebrow?: string;
   description?: ReactNode;
   action?: ReactNode;
   onDark?: boolean;
@@ -50,7 +48,6 @@ export function CardHeader({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <Eyebrow className={`mb-1 ${onDark ? "text-white/60" : ""}`}>{eyebrow}</Eyebrow>}
         <h2
           className={`text-[17px] font-semibold tracking-[-0.01em] ${onDark ? "text-white" : "text-ink-950"}`}
         >

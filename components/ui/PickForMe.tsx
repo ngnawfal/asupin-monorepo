@@ -12,11 +12,8 @@ import {
   MapPin,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Shuffle,
   TriangleAlert,
-  Wallet,
-  type LucideIcon,
 } from "lucide-react";
 import { buttonClass, Card, Eyebrow } from "@/components/ds";
 import { markPickTried } from "@/components/guide/FirstRun";
@@ -104,13 +101,6 @@ const GLASS_BTN =
 const GLASS_PILL =
   "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium whitespace-nowrap";
 
-/** Decorative floating glass chips beside the idle headline: what a pick looks at. */
-const HERO_CHIPS: { icon: LucideIcon; text: string; pos: string; accent?: boolean }[] = [
-  { icon: Wallet, text: "Rp15.000", pos: "left-2 top-3" },
-  { icon: ShieldCheck, text: "Aman untuk maag", pos: "right-0 top-[64px]", accent: true },
-  { icon: MapPin, text: "350 m", pos: "left-8 bottom-2" },
-];
-
 export function PickForMe({
   onLogged,
   footer,
@@ -185,59 +175,34 @@ export function PickForMe({
       tone="forest"
       data-tour="pick"
       aria-labelledby="pick-for-me-title"
-      className={`@container relative overflow-hidden ${className}`}
+      className={`@container relative overflow-hidden !p-4 sm:!p-5 ${className}`}
     >
-      <div className="flex items-center justify-between gap-6">
-        <div className="min-w-0">
-          <Eyebrow className="!text-lime">Pilihkan aku</Eyebrow>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-lime ring-1 ring-inset ring-white/15 @sm:flex"
+            aria-hidden="true"
+          >
+            <Shuffle className="h-[18px] w-[18px]" />
+          </span>
           <h2
             id="pick-for-me-title"
-            className={`mt-2 font-medium text-white ${
-              idle
-                ? "text-[28px] leading-[1.1] tracking-[-0.03em] @lg:text-[36px]"
-                : "text-[20px] leading-tight tracking-[-0.02em]"
-            }`}
+            className="text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white @lg:text-[18px]"
           >
             Bingung mau makan apa?
           </h2>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70">
-            Satu ketukan, satu menu dekat yang pas budget dan aman untuk kondisimu.
-          </p>
-          {idle && (
-            <button type="button" onClick={pick} className={buttonClass("lime", "lg", "anim-glow mt-6")}>
-              <Shuffle className="h-4 w-4" aria-hidden="true" />
-              Pilihkan aku
-            </button>
-          )}
         </div>
-
         {idle && (
-          <div className="relative hidden h-[168px] w-[232px] shrink-0 @lg:block" aria-hidden="true">
-            <span className="absolute left-1/2 top-1/2 h-[150px] w-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10" />
-            <span className="absolute left-1/2 top-1/2 h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-white/15" />
-            {HERO_CHIPS.map(({ icon: Icon, text, pos, accent }, i) => (
-              <span
-                key={text}
-                className={`glass anim-rise absolute flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[13px] font-medium text-white shadow-float ${pos}`}
-                style={{ "--d": `${120 + i * 90}ms` } as React.CSSProperties}
-              >
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full ${
-                    accent ? "bg-lime text-forest" : "bg-white/15 text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
-                </span>
-                <span className="num">{text}</span>
-              </span>
-            ))}
-          </div>
+          <button type="button" onClick={pick} className={buttonClass("lime", "md", "shrink-0 !px-4")}>
+            <Shuffle className="h-4 w-4" aria-hidden="true" />
+            Pilihkan aku
+          </button>
         )}
       </div>
 
       <div aria-live="polite" role="status">
         {effectiveStatus === "loading" && (
-          <div className="glass mt-5 space-y-3 rounded-2xl p-4 @lg:p-5" aria-busy="true">
+          <div className="glass mt-4 space-y-3 rounded-2xl p-4 @lg:p-5" aria-busy="true">
             <p className="inline-flex items-center gap-2 text-sm text-white/85">
               <Loader2 className="h-4 w-4 animate-spin text-lime motion-reduce:animate-none" aria-hidden="true" />
               Memilih yang aman untuk kamu...
@@ -253,7 +218,7 @@ export function PickForMe({
         )}
 
         {effectiveStatus === "error" && (
-          <div className="anim-rise mt-5 flex flex-col gap-3 rounded-2xl bg-coral-soft p-4 @md:flex-row @md:items-center @md:justify-between">
+          <div className="anim-rise mt-4 flex flex-col gap-3 rounded-2xl bg-coral-soft p-4 @md:flex-row @md:items-center @md:justify-between">
             <p className="flex items-start gap-2 text-sm text-ink-900">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral" aria-hidden="true" />
               {errorMsg}
@@ -266,7 +231,7 @@ export function PickForMe({
         )}
 
         {effectiveStatus === "empty" && result && (
-          <div className="anim-rise mt-5 space-y-4 rounded-2xl bg-surface p-4 text-ink-900 @lg:p-5">
+          <div className="anim-rise mt-4 space-y-4 rounded-2xl bg-surface p-4 text-ink-900 @lg:p-5">
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                 <AlertCircle className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -309,7 +274,7 @@ export function PickForMe({
           <article
             key={`${item.menu_id}-${index}`}
             aria-label="Pilihan menu untukmu"
-            className="glass anim-rise mt-5 space-y-4 rounded-2xl p-4 @lg:p-5"
+            className="glass anim-rise mt-4 space-y-4 rounded-2xl p-4 @lg:p-5"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -423,7 +388,9 @@ export function PickForMe({
         )}
       </div>
 
-      {footer && <div className="mt-6 border-t border-white/10 pt-5">{footer}</div>}
+      {footer && (
+        <div className={idle ? "mt-4" : "mt-5 border-t border-white/10 pt-4"}>{footer}</div>
+      )}
 
       <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} onLogged={onLogged} />
     </Card>

@@ -80,7 +80,7 @@ export function HeroComposite() {
         </div>
 
         <div className="surface-forest mt-3 rounded-2xl p-4 text-white">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-lime">Pilihan untukmu</p>
+          <p className="text-[12px] font-semibold text-white/80">Pilihan untukmu</p>
           <div className="mt-1.5 flex items-start justify-between gap-3">
             <div>
               <p className="text-[16px] font-semibold leading-snug tracking-[-0.01em]">Nasi tim ayam + sayur bening</p>

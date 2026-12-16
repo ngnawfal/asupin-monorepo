@@ -177,7 +177,7 @@ export default function AdminGuardPage() {
   const groups = data ? groupRules(data) : [];
 
   return (
-    <AdminPage title="Medical Guard" subtitle="Atur cara Asupin menyaring menu untuk setiap kondisi dan alergi.">
+    <AdminPage title="Medical Guard">
       <div className="flex items-center gap-3 rounded-3xl bg-lime-soft px-4 py-3 ring-1 ring-lime-deep/30 sm:px-5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime text-forest" aria-hidden="true">
           <Zap className="h-4 w-4" strokeWidth={2} />
@@ -209,7 +209,6 @@ export default function AdminGuardPage() {
         groups.map((g) => (
           <Card key={g.key} className="min-w-0">
             <CardHeader
-              eyebrow={g.kind}
               title={g.label}
               action={<Pill tone="ink">{fmtNum(g.rules.length)} aturan</Pill>}
             />

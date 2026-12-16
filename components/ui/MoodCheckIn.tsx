@@ -150,7 +150,7 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
   if (phase === "done-today") {
     return (
       <Card className={`anim-rise ${className}`} aria-label="Check-in mood">
-        <CardHeader eyebrow="Mood hari ini" title="Sudah check-in hari ini" />
+        <CardHeader title="Sudah check-in hari ini" />
         <div className="-mt-1 flex items-start gap-3 rounded-2xl bg-teal-soft/60 p-3.5">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-deep" aria-hidden="true" />
           <p className="text-[13px] leading-relaxed text-ink-700">
@@ -175,7 +175,7 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
     const level = saved.mood as MoodLevel;
     return (
       <Card className={`anim-rise ${className}`} aria-label="Check-in mood">
-        <CardHeader eyebrow="Mood hari ini" title={MOOD_LABELS[level]} />
+        <CardHeader title={`Mood hari ini: ${MOOD_LABELS[level]}`} />
         <div role="status" aria-live="polite" className="-mt-1 flex items-start gap-3.5">
           <span className="anim-pop shrink-0 rounded-full ring-2 ring-teal ring-offset-2">
             <MoodFace level={level} size={52} selected decorative />
@@ -214,9 +214,7 @@ export function MoodCheckIn({ onSaved, className = "" }: MoodCheckInProps) {
   return (
     <Card className={className} aria-labelledby="mood-checkin-title">
       <CardHeader
-        eyebrow="Mood hari ini"
         title={<span id="mood-checkin-title">Gimana perasaanmu hari ini?</span>}
-        description="Satu ketukan cukup. Catatan ini hanya untukmu."
       />
 
       <div role="group" aria-label="Pilih perasaanmu" className="grid grid-cols-5 gap-1">

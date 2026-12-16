@@ -364,7 +364,6 @@ function AsistenContent() {
   return (
     <AppShell
       title="Asisten AI"
-      subtitle="Teman ngobrol, konsultasi gizi, dan pencari makan terdekat."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -532,11 +531,6 @@ function AsistenContent() {
                   />
                   <p className="mt-4 text-[20px] font-light tracking-[-0.02em] text-ink-950 sm:text-[24px]">
                     Halo! Mau curhat, konsultasi, atau cari makan?
-                  </p>
-                  <p className="mt-1.5 max-w-md text-sm leading-relaxed text-ink-600">
-                    Cerita apa aja — mulai dari hari yang capek, pola makan &
-                    asupan hari ini, sampai cari tempat makan dekat sini.
-                    Makin sering ngobrol, Asupin makin kenal karaktermu.
                   </p>
                   <div className="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
                     {QUICK_PROMPTS.map((qp) => (

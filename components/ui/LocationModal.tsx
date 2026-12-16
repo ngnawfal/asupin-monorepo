@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import { FlaskConical, Loader2, MapPin, Navigation, Search, X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
-import { Button, Eyebrow } from "@/components/ds";
+import { Button } from "@/components/ds";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface NominatimItem {
@@ -92,16 +92,12 @@ export function LocationModal({
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <Eyebrow className="mb-1">Lokasi</Eyebrow>
             <h2
               id="location-modal-title"
               className="text-[17px] font-semibold tracking-[-0.01em] text-ink-950"
             >
               Atur lokasi pencarian
             </h2>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
-              Asupin mencari warung dan menu di sekitar titik ini.
-            </p>
           </div>
           <button
             type="button"

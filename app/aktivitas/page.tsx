@@ -35,7 +35,6 @@ import {
   Button,
   Card,
   CardHeader,
-  Eyebrow,
   IconButton,
   Segmented,
   StatCard,
@@ -597,7 +596,6 @@ export default function AktivitasPage() {
   return (
     <AppShell
       title="Aktivitas & Lari"
-      subtitle="Rekam lari GPS, gambar rute sendiri, dan seimbangkan surplus kalori."
       action={
         <Button variant="secondary" size="md" onClick={openSampleStudio}>
           <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
@@ -634,8 +632,8 @@ export default function AktivitasPage() {
               <Card tone="forest">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 max-w-xl space-y-1.5">
-                    <Eyebrow className="!text-lime">
-                      <span className="inline-flex items-center gap-1.5">
+                    <p>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-lime/15 px-2.5 py-1 text-[12px] font-semibold text-lime">
                         <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                         {rec.calorie_surplus_kcal > 0
                           ? `Surplus kalori +${rec.calorie_surplus_kcal} kkal`
@@ -643,7 +641,7 @@ export default function AktivitasPage() {
                             ? `Surplus karbo +${Math.round(rec.carbs_surplus_g)} g`
                             : "Keseimbangan gizi & gerak"}
                       </span>
-                    </Eyebrow>
+                    </p>
                     <h2 className="text-[20px] font-semibold leading-snug tracking-[-0.02em] text-white sm:text-[22px]">
                       {rec.headline}
                     </h2>

@@ -167,7 +167,7 @@ function Modal({
 }: {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -197,9 +197,11 @@ function Modal({
             >
               {title}
             </h3>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
-              {description}
-            </p>
+            {description && (
+              <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
+                {description}
+              </p>
+            )}
           </div>
           <IconButton label="Tutup" onClick={onClose}>
             <X className="h-4 w-4" />
@@ -570,7 +572,6 @@ export default function TrackerPage() {
   return (
     <AppShell
       title="Catatan makan"
-      subtitle="Catat apa yang kamu makan hari ini."
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setAutoOpen(true)}>
@@ -758,8 +759,8 @@ export default function TrackerPage() {
             title={<span id="diary-title">Buku makan</span>}
             description={
               rows.length > 0
-                ? `${rows.length} catatan. Kategori dibaca dari jam makan.`
-                : "Semua yang kamu makan di tanggal ini."
+                ? `${rows.length} catatan`
+                : undefined
             }
           />
 
@@ -967,7 +968,6 @@ export default function TrackerPage() {
         <Modal
           id="add-log-title"
           title="Catat makan manual"
-          description="Isi perkiraan gizinya. Angka bisa kamu koreksi nanti."
           onClose={closeAdd}
         >
           <form onSubmit={handleAddManual} className="space-y-4 p-6">
@@ -1014,7 +1014,6 @@ export default function TrackerPage() {
         <Modal
           id="edit-log-title"
           title="Koreksi catatan"
-          description="Perbaiki nama, harga, atau gizinya."
           onClose={closeEdit}
         >
           <form onSubmit={handleSaveEdit} className="space-y-4 p-6">
@@ -1060,7 +1059,6 @@ export default function TrackerPage() {
         <Modal
           id="auto-log-title"
           title="Catat otomatis dari teks"
-          description="Tulis makanan yang baru kamu makan, lalu Asupin menghitung gizinya otomatis."
           onClose={() => setAutoOpen(false)}
         >
           <div className="space-y-4 p-6">

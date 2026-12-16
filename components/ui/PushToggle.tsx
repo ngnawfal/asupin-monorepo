@@ -59,6 +59,17 @@ export function PushToggle({ className = "" }: { className?: string }) {
   const [serverOff, setServerOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
+  // iPhone/iPad only deliver web push to an app added to the home screen.
+  const [needsHomeScreen, setNeedsHomeScreen] = useState(false);
+  useEffect(() => {
+    const ios =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    void Promise.resolve().then(() => setNeedsHomeScreen(ios && !standalone));
+  }, []);
   const [notice, setNotice] = useState<Notice | null>(null);
   const vapidKey = useRef<string | null>(null);
 
@@ -213,9 +224,6 @@ export function PushToggle({ className = "" }: { className?: string }) {
           <p id="push-toggle-label" className="text-sm font-semibold text-ink-950">
             Notifikasi pengingat makan
           </p>
-          <p className="text-[12px] text-ink-500">
-            {enabled ? "Aktif di perangkat ini" : "Kirim pengingat ke perangkat ini"}
-          </p>
         </div>
         <button
           type="button"
@@ -274,10 +282,12 @@ export function PushToggle({ className = "" }: { className?: string }) {
         )}
       </div>
 
-      <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-500">
-        <Smartphone className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Di iPhone/iPad, pasang Asupin ke layar utama dulu agar notifikasi bisa masuk.
-      </p>
+      {needsHomeScreen && (
+        <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-500">
+          <Smartphone className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Pasang Asupin ke layar utama dulu agar notifikasi bisa masuk.
+        </p>
+      )}
     </div>
   );
 }

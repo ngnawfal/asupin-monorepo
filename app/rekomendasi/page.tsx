@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   ChefHat,
   ChevronDown,
+  ChevronRight,
+  Clock,
   Compass,
   Flame,
   Footprints,
@@ -15,6 +17,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  ShieldOff,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -26,7 +29,6 @@ import {
   CardHeader,
   ProgressBar,
   Segmented,
-  SlotChip,
   type Tone,
 } from "@/components/ds";
 import {
@@ -40,12 +42,13 @@ import {
 import { PlaceCoverCard } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
 import { MenuDetailModal } from "@/components/ui/MenuDetailModal";
+import { GuardSettingsDrawer } from "@/components/ui/GuardSettings";
+import { isGuardOff, setGuardOff } from "@/lib/guardPref";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDistance,
   formatRupiah,
   getMapsUrl,
-  RULE_KEY_LABELS,
   VENDOR_TYPE_LABELS,
 } from "@/lib/format";
 import type { MealSlot, Nutrition, RecommendationResponse } from "@/lib/types";
@@ -86,8 +89,12 @@ const LABEL = "mb-2 block text-[12px] font-medium text-ink-600";
 const PILL_SELECT =
   "h-11 w-full cursor-pointer appearance-none rounded-full bg-ink-50 pl-4 pr-10 text-sm font-medium text-ink-900 ring-1 ring-inset ring-ink-100 transition-colors hover:ring-ink-200 focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-const CHIP =
-  "inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[12px] text-ink-600 ring-1 ring-inset ring-ink-100";
+const SLOT_LABELS: Record<string, string> = {
+  Pagi: "Sarapan",
+  Siang: "Makan siang",
+  Malam: "Makan malam",
+  Camilan: "Camilan",
+};
 
 const MACROS: { key: "carbs_g" | "protein_g" | "fat_g"; label: string; tone: Tone; kcalPerG: number }[] = [
   { key: "carbs_g", label: "Karbo", tone: "daun", kcalPerG: 4 },
@@ -223,6 +230,13 @@ function RekomendasiContent() {
 
   const [logMenu, setLogMenu] = useState<LoggableMenu | null>(null);
   const [detailMenuId, setDetailMenuId] = useState<string | null>(null);
+  const [guardOn, setGuardOn] = useState(true);
+  const [guardSheetOpen, setGuardSheetOpen] = useState(false);
+
+  // The on/off choice lives on this device; read it after mount to avoid a hydration mismatch.
+  useEffect(() => {
+    void Promise.resolve().then(() => setGuardOn(!isGuardOff()));
+  }, []);
 
   const runSearch = useCallback(
     async (overrideBudget?: number) => {
@@ -286,6 +300,17 @@ function RekomendasiContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, isAuthenticated, location.lat, location.lng, mode, limit]);
 
+  function rerun() {
+    if (mode === "today") runToday();
+    else runSearch();
+  }
+
+  function changeGuard(on: boolean) {
+    setGuardOn(on);
+    setGuardOff(!on);
+    rerun();
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMode("search");
@@ -300,7 +325,6 @@ function RekomendasiContent() {
   return (
     <AppShell
       title="Rekomendasi menu"
-      subtitle="Masukkan budget, Asupin cari menu aman di sekitarmu."
     >
       <div className="space-y-5">
         {/* Toolbar */}
@@ -453,54 +477,67 @@ function RekomendasiContent() {
 
         {result && !loading && (
           <>
-            {/* Context line */}
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <SlotChip slot={result.context.meal_slot} className="h-8" />
-                <span className={CHIP}>
-                  <Wallet className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
-                  Budget
-                  <span className="num font-medium text-ink-950">
-                    {formatRupiah(result.context.budget_idr)}
-                  </span>
-                </span>
-                <span className={CHIP}>
-                  <Flame className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
-                  Kebutuhan
-                  <span className="num font-medium text-ink-950">
-                    {Math.round(result.context.needs_this_meal.calories)} kkal ·{" "}
-                    {result.context.needs_this_meal.protein_g} g protein
-                  </span>
-                </span>
-                <span className={CHIP}>
-                  <Compass className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
-                  Radius
-                  <span className="num font-medium text-ink-950">
-                    {formatDistance(result.context.searched_radius_m)}
-                  </span>
-                </span>
-              </div>
-
-              {result.context.active_guard_rules.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className="mr-1 inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-600"
-                    title="Aturan Medical Guard dari profil kesehatanmu"
-                  >
-                    <ShieldCheck className="h-4 w-4 text-brand" aria-hidden="true" />
-                    Medical Guard aktif
-                  </span>
-                  {result.context.active_guard_rules.map((r) => (
-                    <span
-                      key={r}
-                      className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-[12px] font-medium text-brand-deep"
-                    >
-                      {RULE_KEY_LABELS[r] || r}
-                    </span>
+            {/* Context summary + Medical Guard */}
+            <section
+              aria-label="Konteks pencarian"
+              className="overflow-hidden rounded-3xl bg-surface shadow-card ring-1 ring-ink-100"
+            >
+              <div className="grid grid-cols-2 gap-px bg-ink-100 sm:grid-cols-4 xl:grid-cols-5">
+                <dl className="contents">
+                  {[
+                    { icon: Clock, label: "Waktu", value: SLOT_LABELS[result.context.meal_slot] ?? result.context.meal_slot },
+                    { icon: Wallet, label: "Budget", value: formatRupiah(result.context.budget_idr) },
+                    {
+                      icon: Flame,
+                      label: "Kebutuhan",
+                      value: `${Math.round(result.context.needs_this_meal.calories)} kkal · ${result.context.needs_this_meal.protein_g} g protein`,
+                    },
+                    { icon: Compass, label: "Radius", value: formatDistance(result.context.searched_radius_m) },
+                  ].map((c) => (
+                    <div key={c.label} className="min-w-0 bg-surface px-4 py-3">
+                      <dt className="flex items-center gap-1.5 text-[12px] text-ink-500">
+                        <c.icon className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
+                        {c.label}
+                      </dt>
+                      <dd className="num mt-0.5 truncate text-sm font-semibold text-ink-950">{c.value}</dd>
+                    </div>
                   ))}
-                </div>
-              )}
-            </div>
+                </dl>
+
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setGuardSheetOpen(true)}
+                  className="group col-span-2 flex min-w-0 cursor-pointer items-center gap-3 bg-surface px-4 py-3 text-left transition-colors hover:bg-ink-50 focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:col-span-4 xl:col-span-1"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-[12px] text-ink-500">
+                      {guardOn ? (
+                        <ShieldCheck className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                      ) : (
+                        <ShieldOff className="h-3.5 w-3.5 text-ink-400" aria-hidden="true" />
+                      )}
+                      Medical Guard
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink-950">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${guardOn ? "bg-brand" : "bg-ink-300"}`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {guardOn
+                          ? `Aktif · ${result.context.active_guard_rules.length} aturan`
+                          : "Mati"}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </section>
 
             {/* Fallback notices */}
             {result.fallback === "radius_expanded" && (
@@ -719,9 +756,7 @@ function RekomendasiContent() {
             {result.home_recipes && result.home_recipes.length > 0 && (
               <Card>
                 <CardHeader
-                  eyebrow="Masak kos"
                   title="Alternatif resep hemat"
-                  description="Kalau warung sekitar belum cocok, ini pilihan masak sendiri."
                   action={
                     <span
                       className="flex h-10 w-10 items-center justify-center rounded-full bg-lime-soft text-forest"
@@ -800,6 +835,14 @@ function RekomendasiContent() {
       </div>
 
       <LogMenuModal menu={logMenu} onClose={() => setLogMenu(null)} />
+      <GuardSettingsDrawer
+        open={guardSheetOpen}
+        guardOn={guardOn}
+        rules={result?.context.active_guard_rules ?? []}
+        onGuardChange={changeGuard}
+        onClose={() => setGuardSheetOpen(false)}
+        onSaved={rerun}
+      />
       <MenuDetailModal
         menuId={detailMenuId}
         onClose={() => setDetailMenuId(null)}
