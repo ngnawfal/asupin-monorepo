@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BadgeAlert, Check, CircleAlert, LifeBuoy, Lock, Plus, ShieldCheck, Stethoscope, type LucideIcon } from "lucide-react";
+import { BadgeAlert, Check, LifeBuoy, Lock, Plus, Stethoscope, type LucideIcon } from "lucide-react";
 import { ButtonLink, LogoMark } from "@/components/ds";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { GuardDemo } from "@/components/landing/GuardDemo";
@@ -245,36 +245,6 @@ export default function LandingPage() {
               className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest/80 via-forest/15 to-transparent lg:block"
             />
 
-            {/* Floating glass widgets, desktop only (like a product shot): what the app does with this plate */}
-            <div aria-hidden="true" className="absolute left-[65%] top-[37%] hidden lg:block">
-              <span className="relative flex h-3.5 w-3.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime opacity-70 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-3.5 w-3.5 rounded-full border-2 border-white bg-lime" />
-              </span>
-              <div className="glass ml-3 mt-3 rounded-2xl !bg-forest/40 px-3.5 py-2.5 text-white">
-                <p className="text-[13px] font-semibold">Tomat + selada</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-white/80">
-                  <CircleAlert className="h-3 w-3 shrink-0" strokeWidth={2} />
-                  sekitar 45 kkal, perkiraan
-                </p>
-              </div>
-            </div>
-            <div
-              aria-hidden="true"
-              className="glass absolute bottom-10 left-[46%] hidden w-[236px] rounded-3xl !bg-forest/35 p-4 text-white lg:block"
-            >
-              <p className="flex items-center gap-2 text-[13px] font-semibold">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
-                  <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={2} />
-                </span>
-                Medical Guard aktif
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-lime px-2.5 py-1 text-[11px] font-semibold text-forest">Maag</span>
-                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-medium">Alergi kacang</span>
-              </div>
-              <p className="mt-3 text-[12px] leading-relaxed text-white/80">Mie ayam pedas turun peringkat sebelum sampai ke kamu.</p>
-            </div>
             <div
               aria-hidden="true"
               className="glass absolute bottom-10 right-[6%] hidden w-[300px] items-center gap-3 rounded-3xl !bg-forest/35 p-3 text-white lg:flex"
