@@ -175,6 +175,19 @@ body {
   animation: asupin-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Landing feature showcase: time left before the next feature. */
+@keyframes feature-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.feature-progress {
+  animation: feature-progress linear forwards;
+}
+
 @keyframes asupin-glow {
   0%,
   100% {

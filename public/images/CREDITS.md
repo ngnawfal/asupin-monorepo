@@ -7,6 +7,10 @@ Foto sudah dipotong dan dikonversi ke WebP.
 | File | Dipakai di | Judul di Pexels | Fotografer | Sumber |
 | --- | --- | --- | --- | --- |
 | hero-makan-sehat.webp | Hero landing | Happy crop Asian woman feeding friend | Sam Lion | https://www.pexels.com/photo/5710180/ |
+| warung-malam.webp | Landing, fitur Pilihkan aku | Night Street Food Scene in East Jakarta | Rizky Arief Imanullah | https://www.pexels.com/photo/38463027/ |
+| sate-malam.webp | Landing, fitur LokaMakan | Street Food Vendor Preparing Chicken Satay at Night | Muhammad Solikin | https://www.pexels.com/photo/36930231/ |
+| scan-hp.webp | Landing, fitur Scan makanan | Authentic Indonesian Meal Captured on Mobile | noen nunik | https://www.pexels.com/photo/37082042/ |
+| mahasiswa-tenang.webp | Landing, fitur Asisten dan Mode Tenang | Happy young Asian student doing homework and listening to music with earphones | Zen Chung | https://www.pexels.com/photo/5538618/ |
 | pasar-sayur.webp | Landing, bagian "Kenapa" | Vibrant Jakarta market scene with fresh produce | ds rexy | https://www.pexels.com/photo/41079487/ |
 | jogging.webp | Landing, CTA akhir; panel onboarding | Man jogging on street in Yogyakarta, Indonesia | Ruyat Supriazi | https://www.pexels.com/photo/33999893/ |
 | login-salad.webp | Panel login (desktop) | Close-up shot of a woman eating vegetables | Kaboompics.com | https://www.pexels.com/photo/8547562/ |

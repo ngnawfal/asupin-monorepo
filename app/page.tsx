@@ -1,28 +1,16 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
-import {
-  BadgeAlert,
-  CircleAlert,
-  CloudRain,
-  HeartPulse,
-  LifeBuoy,
-  Lock,
-  Plus,
-  ShieldCheck,
-  Stethoscope,
-  UserRound,
-  Utensils,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import { LogoMark } from "@/components/ds";
+import type { ReactNode } from "react";
+import { BadgeAlert, Check, CircleAlert, LifeBuoy, Lock, Plus, ShieldCheck, Stethoscope, type LucideIcon } from "lucide-react";
+import { ButtonLink, LogoMark } from "@/components/ds";
+import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
 import { CountUp, Reveal } from "@/components/landing/Motion";
-import { CalmVisual, ChatVisual, GuardVisual, MapVisual, PickVisual, PlanVisual, ReportVisual } from "@/components/landing/visuals";
 import heroPhoto from "@/public/images/hero-makan-sehat.webp";
+import nasiPhoto from "@/public/images/nasi-lauk.webp";
+import saladPhoto from "@/public/images/login-salad.webp";
 import marketPhoto from "@/public/images/pasar-sayur.webp";
 import joggingPhoto from "@/public/images/jogging.webp";
 
@@ -54,115 +42,109 @@ function SectionHead({ title, children, className = "" }: { title: ReactNode; ch
   );
 }
 
-function IconDisc({ icon: Icon, tint }: { icon: LucideIcon; tint: string }) {
-  return (
-    <span className={`${tint} flex h-11 w-11 shrink-0 items-center justify-center rounded-full`}>
-      <Icon className="h-5 w-5 text-forest" strokeWidth={1.75} aria-hidden="true" />
-    </span>
-  );
-}
-
 /* ---- content ------------------------------------------------------------------------------ */
 
-const PROBLEMS = [
+const STEPS: { title: string; body: string; tint: string; visual: ReactNode }[] = [
   {
-    icon: Wallet,
+    title: "Ceritakan dirimu",
+    body: "Tinggi, berat, aktivitas, dan kondisi kesehatan. Kebutuhan gizimu dihitung otomatis. Atau langsung coba sebagai tamu.",
+    tint: "tint-mint",
+    visual: (
+      <div className="w-fit rounded-2xl bg-surface p-4 shadow-card">
+        <p className="text-[12px] text-ink-500">Profil gizi</p>
+        <p className="num mt-1 text-[22px] font-medium tracking-[-0.03em] text-ink-950">
+          2.414 <span className="text-[13px] font-normal text-ink-500">kkal per hari</span>
+        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <span className="rounded-full bg-forest px-2.5 py-1 text-[11px] font-medium text-white">Maag</span>
+          <span className="rounded-full bg-coral-soft px-2.5 py-1 text-[11px] font-medium text-ink-800">Alergi kacang</span>
+        </div>
+      </div>
+    ),
+  },
+  {
+    title: "Tentukan budget",
+    body: "Masukkan uang untuk sekali makan. Asupin mencari yang terdekat, cocok, dan aman dari lokasimu.",
     tint: "tint-lime",
-    title: "Uang makan mepet, apalagi akhir bulan",
-    body: "Harga warung sekitar kampus beda-beda dan sulit dibandingkan saat sedang lapar.",
-    answer: "Asupin menyaring menu sesuai budget sekali makan, dan Mode Tanggal Tua menyusun rencana sampai uangmu cukup.",
+    visual: (
+      <div className="w-fit rounded-2xl bg-surface p-4 shadow-card">
+        <p className="text-[12px] text-ink-500">Budget sekali makan</p>
+        <p className="num mt-1 text-[22px] font-medium tracking-[-0.03em] text-ink-950">Rp15.000</p>
+        <div className="mt-3 flex gap-1.5">
+          {["Rp10rb", "Rp15rb", "Rp20rb"].map((v, i) => (
+            <span
+              key={v}
+              className={`num rounded-full px-2.5 py-1 text-[11px] font-medium ${i === 1 ? "bg-lime text-forest" : "bg-ink-50 text-ink-700"}`}
+            >
+              {v}
+            </span>
+          ))}
+        </div>
+      </div>
+    ),
   },
   {
-    icon: HeartPulse,
-    tint: "tint-coral",
-    title: "Kondisi tubuh tiap orang berbeda",
-    body: "Maag, diabetes, darah tinggi, atau alergi membuat banyak menu tidak cocok untukmu.",
-    answer: "Medical Guard menyembunyikan atau menurunkan menu yang berisiko, dan aturannya bisa kamu atur sendiri.",
-  },
-  {
-    icon: CloudRain,
+    title: "Makan, catat, pantau",
+    body: "Catat yang kamu makan lewat teks atau foto, lalu lihat laporan gizi, budget, dan suasana hati setiap minggu.",
     tint: "tint-teal",
-    title: "Pikiran penuh, makan jadi berantakan",
-    body: "Tugas dan tekanan membuat lupa makan, atau asal makan apa saja.",
-    answer: "Pengingat makan, check-in mood, dan Mode Tenang membantu menjaga ritme harianmu.",
+    visual: (
+      <div className="w-[220px] rounded-2xl bg-surface p-4 shadow-card">
+        <p className="text-[12px] text-ink-500">Hari ini</p>
+        <p className="num mt-1 text-[22px] font-medium tracking-[-0.03em] text-ink-950">
+          904 <span className="text-[13px] font-normal text-ink-500">/ 2.414 kkal</span>
+        </p>
+        <span className="mt-3 block h-1.5 rounded-full bg-ink-100">
+          <span className="block h-full w-[37%] rounded-full bg-brand" />
+        </span>
+      </div>
+    ),
   },
 ];
 
-const FEATURES: {
+const SOURCES = ["TKPI Kemenkes", "OpenStreetMap", "Google Maps", "Healing119.id"];
+
+const PATHS: {
   title: string;
-  body: string;
-  visual: ReactNode;
-  span?: string;
-  forest?: boolean;
-  tint?: string;
+  photo: StaticImageData;
+  alt: string;
+  overlay: string;
+  points: string[];
+  cta: ReactNode;
 }[] = [
   {
-    title: "Pilihkan aku",
-    body: "Bingung mau makan apa? Satu ketukan, satu menu dekat yang pas budget dan aman untuk kondisimu, lengkap dengan alasannya.",
-    visual: <PickVisual />,
-    span: "lg:col-span-2",
-    forest: true,
+    title: "Hemat dan praktis",
+    photo: nasiPhoto,
+    alt: "Sepiring nasi dengan ayam goreng, sayur kuah, dan sambal",
+    overlay: "bg-gradient-to-t from-[#1f1408]/92 via-[#1f1408]/65 to-[#1f1408]/20",
+    points: [
+      "Pilihkan aku: satu menu dekat yang pas budget",
+      "Peta warung dengan harga, jarak jalan kaki, dan jam buka",
+      "Mode Tanggal Tua menyusun rencana makan sampai uangmu cukup",
+    ],
+    cta: <StartButton variant="glass" size="md" />,
   },
   {
-    title: "Medical Guard",
-    body: "Pilih kondisi, alergi, dan makanan yang kamu hindari. Setiap rekomendasi diperiksa dulu, dan bisa dimatikan kapan saja.",
-    visual: <GuardVisual />,
-    tint: "tint-mint",
-  },
-  {
-    title: "LokaMakan",
-    body: "Peta warung sekitar kampus dengan harga, jarak jalan kaki, jam buka, dan menunya.",
-    visual: <MapVisual />,
-  },
-  {
-    title: "Mode Tanggal Tua",
-    body: "Masukkan sisa uang dan jumlah hari. Asupin menyusun rencana makan per hari, termasuk resep masak di kos.",
-    visual: <PlanVisual />,
-    tint: "tint-lime",
-  },
-  {
-    title: "Asisten AI & Quick Food Scan",
-    body: "Curhat, tanya soal gizi, catat makan dari teks, atau foto makananmu untuk perkiraan gizinya.",
-    visual: <ChatVisual />,
-    tint: "tint-sky",
-  },
-  {
-    title: "Mode Tenang",
-    body: "Latihan napas satu menit dan check-in mood harian, untuk hari yang terasa berat.",
-    visual: <CalmVisual />,
-    tint: "tint-teal",
-  },
-  {
-    title: "Laporan mingguan",
-    body: "Lihat pola makan, budget, dan suasana hatimu dalam satu skor kesejahteraan yang mudah dipahami.",
-    visual: <ReportVisual />,
-    span: "lg:col-span-2",
-    tint: "tint-mint",
+    title: "Aman untuk tubuhmu",
+    photo: saladPhoto,
+    alt: "Perempuan menyantap sayur segar",
+    overlay: "bg-gradient-to-t from-[#0b2a2e]/92 via-[#0b2a2e]/65 to-[#0b2a2e]/20",
+    points: [
+      "Medical Guard menjaga 14 kondisi dan alergi",
+      "Tambahkan makanan yang kamu hindari sendiri",
+      "Scan foto makanan, hasilnya selalu diberi label perkiraan",
+    ],
+    cta: (
+      <ButtonLink href="#medical-guard" variant="glass" size="md">
+        Lihat Medical Guard
+      </ButtonLink>
+    ),
   },
 ];
 
-const STEPS = [
-  {
-    icon: UserRound,
-    title: "Ceritakan dirimu",
-    body: "Isi tinggi, berat, aktivitas, dan kondisi kesehatan. Atau langsung coba sebagai tamu.",
-  },
-  {
-    icon: Wallet,
-    title: "Tentukan budget",
-    body: "Masukkan uang untuk sekali makan dan lokasimu. Asupin mencari yang terdekat dan aman.",
-  },
-  {
-    icon: Utensils,
-    title: "Makan, catat, pantau",
-    body: "Catat yang kamu makan, lalu lihat laporan gizi, budget, dan suasana hati setiap minggu.",
-  },
-];
-
-const HERO_STATS = [
-  { value: "300+", label: "tempat makan di Semarang" },
-  { value: "387", label: "makanan bisa dipindai" },
-  { value: "14", label: "kondisi dan alergi dijaga" },
+const GUARD_FACTS = [
+  { value: "14", label: "kondisi dan alergi" },
+  { value: "23", label: "aturan menu" },
+  { value: "0", label: "menu estimasi ditandai aman" },
 ];
 
 const FACTS = [
@@ -182,24 +164,6 @@ const TRUST: { icon: LucideIcon; title: string; body: ReactNode }[] = [
     icon: Stethoscope,
     title: "Bukan pengganti tenaga medis",
     body: "Saran Asupin bersifat umum. Untuk diagnosis atau diet khusus, konsultasikan ke dokter atau ahli gizi.",
-  },
-  {
-    icon: LifeBuoy,
-    title: "Bantuan saat kamu butuh",
-    body: (
-      <>
-        Jika percakapan menunjukkan tanda krisis, Asupin menampilkan layanan resmi Kemenkes:{" "}
-        <a
-          href="https://healing119.id"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`font-medium text-brand underline-offset-2 hover:underline ${FOCUS} rounded`}
-        >
-          Healing119.id
-        </a>
-        , telepon 119 ekstensi 8, atau 112 untuk keadaan darurat.
-      </>
-    ),
   },
   {
     icon: Lock,
@@ -265,7 +229,7 @@ export default function LandingPage() {
       <main id="konten" className="flex-1">
         {/* Hero */}
         <section className="px-3 pt-3" aria-labelledby="hero-title">
-          <div className="relative isolate flex min-h-[760px] overflow-hidden rounded-[32px] shadow-float sm:min-h-[720px] lg:min-h-[min(780px,calc(100svh-6.5rem))]">
+          <div className="relative isolate flex min-h-[720px] overflow-hidden rounded-[32px] shadow-float lg:min-h-[min(760px,calc(100svh-6.5rem))]">
             <Image
               src={heroPhoto}
               alt="Dua teman tertawa di warung, satu menyuapkan tomat dan selada ke yang lain"
@@ -275,13 +239,13 @@ export default function LandingPage() {
               sizes="100vw"
               className="-z-20 object-cover object-[82%_20%] lg:object-[50%_32%]"
             />
-            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-forest/95 via-forest/45 to-forest/5" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-forest/90 via-forest/40 to-forest/5" />
             <div
               aria-hidden="true"
-              className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest/75 via-forest/10 to-transparent lg:block"
+              className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest/80 via-forest/15 to-transparent lg:block"
             />
 
-            {/* the scan, as the app sees this photo; an estimate, so labelled as one */}
+            {/* Floating glass widgets, desktop only (like a product shot): what the app does with this plate */}
             <div aria-hidden="true" className="absolute left-[65%] top-[37%] hidden lg:block">
               <span className="relative flex h-3.5 w-3.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime opacity-70 motion-reduce:animate-none" />
@@ -295,200 +259,261 @@ export default function LandingPage() {
                 </p>
               </div>
             </div>
-
-            <div className={`${CONTAINER} relative flex flex-col justify-between gap-16 py-8 sm:py-12 lg:py-14`}>
-              <span className="glass anim-rise inline-flex h-9 w-fit items-center gap-2 rounded-full !bg-forest/40 px-3.5 text-[13px] font-medium text-white">
-                <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
-                Untuk mahasiswa dan anak kos
+            <div
+              aria-hidden="true"
+              className="glass absolute bottom-10 left-[46%] hidden w-[236px] rounded-3xl !bg-forest/35 p-4 text-white lg:block"
+            >
+              <p className="flex items-center gap-2 text-[13px] font-semibold">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
+                  <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={2} />
+                </span>
+                Medical Guard aktif
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-lime px-2.5 py-1 text-[11px] font-semibold text-forest">Maag</span>
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-medium">Alergi kacang</span>
+              </div>
+              <p className="mt-3 text-[12px] leading-relaxed text-white/80">Mie ayam pedas turun peringkat sebelum sampai ke kamu.</p>
+            </div>
+            <div
+              aria-hidden="true"
+              className="glass absolute bottom-10 right-[6%] hidden w-[300px] items-center gap-3 rounded-3xl !bg-forest/35 p-3 text-white lg:flex"
+            >
+              <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl">
+                <Image src={marketPhoto} alt="" fill sizes="64px" className="object-cover" />
               </span>
+              <p className="text-[12px] leading-relaxed text-white/85">
+                Menu yang gizinya <span className="font-semibold text-white">diperkirakan</span> tidak pernah ditandai aman. Cek bahan ke
+                penjual.
+              </p>
+            </div>
 
-              <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
-                <div className="anim-rise" style={{ "--d": "100ms" } as CSSProperties}>
-                  <h1
-                    id="hero-title"
-                    className="text-balance text-[44px] font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-[64px] lg:text-[80px]"
-                  >
-                    Makan aman, hemat, <span className="text-lime">dan tenang.</span>
-                  </h1>
-                  <p className="mt-5 max-w-[520px] text-base leading-relaxed text-white/85 sm:text-[17px]">
-                    Asupin memilihkan menu dekat kampus yang pas dengan budget dan kondisi kesehatanmu, mengecek gizinya lewat foto, lalu
-                    menemanimu saat hari terasa berat.
-                  </p>
-                  <div className="mt-8 flex flex-wrap items-center gap-3">
-                    <StartButton variant="lime" />
-                    <SignUpLink variant="glass" />
-                  </div>
-                  <p className="mt-4 inline-flex items-center gap-2 text-[13px] text-white/70">
-                    <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
-                    Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
-                  </p>
+            <div className={`${CONTAINER} relative flex items-center py-14 sm:py-16`}>
+              <div className="anim-rise flex max-w-[720px] flex-col justify-end max-lg:mt-auto lg:justify-center">
+                <h1 id="hero-title" className="text-[46px] leading-[1.02] tracking-[-0.04em] text-white sm:text-[64px] lg:text-[72px]">
+                  <span className="block font-bold">Makan aman, hemat,</span>
+                  <span className="mt-1 block font-light text-lime">dan tenang.</span>
+                </h1>
+                <p className="mt-6 max-w-[460px] text-[15px] leading-relaxed text-white/85">
+                  <strong className="font-semibold text-white">Asupin</strong> adalah teman makan untuk mahasiswa dan anak kos. Ia
+                  memilihkan menu dekat kampus yang pas dengan budget dan kondisi kesehatanmu, mengecek gizi lewat foto, lalu menemanimu
+                  saat hari terasa berat.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <StartButton variant="secondary" size="lg" className="h-14 min-w-[220px] px-8 text-[16px]" />
+                  <SignUpLink variant="glass" />
                 </div>
-
-                <dl
-                  className="glass anim-rise grid grid-cols-3 gap-3 rounded-3xl p-4 text-white lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-white/15 lg:p-2"
-                  style={{ "--d": "200ms" } as CSSProperties}
-                >
-                  {HERO_STATS.map((s) => (
-                    <div key={s.label} className="lg:flex lg:items-baseline lg:gap-4 lg:px-3 lg:py-3.5">
-                      <dd className="num text-[26px] font-medium leading-none tracking-[-0.03em] lg:w-[84px] lg:shrink-0 lg:text-[32px]">
-                        {s.value}
-                      </dd>
-                      <dt className="mt-2 text-[12px] leading-snug text-white/75 lg:mt-0 lg:text-[13px]">{s.label}</dt>
-                    </div>
-                  ))}
-                </dl>
+                <p className="mt-4 text-[13px] text-white/70">Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.</p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Why */}
-        <section id="kenapa" className={`${CONTAINER} py-14 sm:py-28`} aria-labelledby="kenapa-title">
-          <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
-            <Reveal className="md:sticky md:top-28 md:self-start">
-              <h2
-                id="kenapa-title"
-                className="text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink-950 sm:text-[36px]"
-              >
-                Memilih makan seharusnya tidak menambah beban.
+        {/* Sources */}
+        <section className={`${CONTAINER} py-10 sm:py-12`} aria-label="Sumber data dan rujukan">
+          <p className="text-center text-[13px] text-ink-500">Berdasarkan data dan rujukan dari</p>
+          <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-[19px] font-semibold tracking-[-0.02em] text-ink-700 sm:gap-x-14 sm:text-[22px]">
+            {SOURCES.map((src) => (
+              <li key={src}>{src}</li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Two paths */}
+        <section className={`${CONTAINER} pb-14 sm:pb-24`} aria-labelledby="jalur-title">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] lg:items-end lg:gap-14">
+            <Reveal>
+              <h2 id="jalur-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[44px]">
+                <span className="block font-light">Makan sehat,</span>
+                <span className="block font-light">dirancang untuk</span>
+                <span className="block font-semibold text-brand">kebutuhanmu.</span>
               </h2>
-              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-600 sm:text-base">
-                Asupin membantu memilih yang hemat, sehat, dan cepat sekaligus.
+              <p className="mt-5 max-w-[360px] text-[15px] leading-relaxed text-ink-600">
+                Entah sekadar bingung mau makan apa di tanggal tua, atau harus menjaga maag dan alergi, Asupin punya jalurnya.
               </p>
-              <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-[13px] font-medium text-brand-deep">
-                <HeartPulse className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                Selaras dengan SDG 3: kehidupan sehat dan sejahtera
-              </span>
-              <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-3xl md:aspect-[4/3]">
-                <Image
-                  src={marketPhoto}
-                  alt="Mahasiswi membeli sayur segar di lapak pasar tradisional"
-                  fill
-                  placeholder="blur"
-                  sizes="(min-width: 1200px) 440px, (min-width: 768px) 38vw, 100vw"
-                  className="object-cover object-[40%_50%]"
-                />
-              </div>
             </Reveal>
-            <ul className="border-b border-ink-200/70">
-              {PROBLEMS.map((p, i) => (
-                <Reveal as="li" key={p.title} delay={i * 80} className="flex gap-5 border-t border-ink-200/70 py-7">
-                  <IconDisc icon={p.icon} tint={p.tint} />
-                  <div className="min-w-0">
-                    <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{p.title}</h3>
-                    <p className="mt-1.5 hidden text-[15px] leading-relaxed text-ink-600 sm:block">{p.body}</p>
-                    <p className="mt-3 flex gap-2 text-[15px] leading-relaxed text-ink-900">
-                      <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                      {p.answer}
-                    </p>
-                  </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {PATHS.map((path, i) => (
+                <Reveal
+                  as="article"
+                  key={path.title}
+                  delay={i * 100}
+                  className="relative isolate flex min-h-[460px] flex-col justify-end overflow-hidden rounded-3xl p-6 text-white"
+                >
+                  <Image
+                    src={path.photo}
+                    alt={path.alt}
+                    fill
+                    placeholder="blur"
+                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, 100vw"
+                    className="-z-20 object-cover"
+                  />
+                  <div aria-hidden="true" className={`absolute inset-0 -z-10 ${path.overlay}`} />
+                  <h3 className="text-[30px] font-light tracking-[-0.03em]">{path.title}</h3>
+                  <ul className="mt-5 space-y-3 text-[14px] leading-snug text-white/90">
+                    {path.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime" strokeWidth={2.5} aria-hidden="true" />
+                        {pt}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-6">{path.cta}</div>
                 </Reveal>
               ))}
-            </ul>
+            </div>
           </div>
         </section>
 
         {/* Features */}
-        <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-14 sm:pb-28`} aria-labelledby="fitur-title">
-          <Reveal>
-            <SectionHead title={<span id="fitur-title">Semua yang kamu butuhkan untuk makan lebih baik</span>}>
-              Dari memilih menu sampai menjaga suasana hati, dalam satu aplikasi.
-            </SectionHead>
+        <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-16 sm:pb-28`} aria-labelledby="fitur-title">
+          <Reveal className="mb-10 grid gap-6 lg:mb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
+            <h2 id="fitur-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+              <span className="block font-light">Satu aplikasi,</span>
+              <span className="block font-semibold">
+                dari lapar sampai <span className="text-brand">tenang.</span>
+              </span>
+            </h2>
+            <p className="max-w-md text-[15px] leading-relaxed text-ink-600 lg:justify-self-end">
+              Semua yang dibutuhkan anak kos untuk makan lebih baik, dibuka dari browser HP tanpa pasang aplikasi.
+            </p>
           </Reveal>
-          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f, i) => (
+          <FeatureShowcase />
+        </section>
+
+        {/* How it works */}
+        <section id="cara-kerja" className={`${CONTAINER} scroll-mt-24 pb-16 sm:pb-28`} aria-labelledby="cara-title">
+          <Reveal>
+            <h2 id="cara-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+              <span className="font-light">Mulai dalam </span>
+              <span className="font-semibold text-brand">satu menit.</span>
+            </h2>
+          </Reveal>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {STEPS.map((step, i) => (
               <Reveal
                 as="article"
-                key={f.title}
-                delay={(i % 3) * 80}
-                className={`flex flex-col rounded-3xl p-5 sm:p-6 ${f.span ?? ""} ${f.forest ? "surface-forest text-white shadow-float md:col-span-2" : "bg-surface card-raise"}`}
+                key={step.title}
+                delay={i * 100}
+                className={`${step.tint} flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7`}
               >
-                <div className={`h-44 rounded-2xl p-4 ${f.forest ? "" : (f.tint ?? "bg-canvas")}`}>{f.visual}</div>
-                <h3 className={`mt-5 text-[19px] font-semibold tracking-[-0.015em] ${f.forest ? "text-white" : "text-ink-950"}`}>
-                  {f.title}
-                </h3>
-                <p className={`mt-1.5 text-[15px] leading-relaxed ${f.forest ? "text-white/70" : "text-ink-600"}`}>{f.body}</p>
+                <div aria-hidden="true" className="h-36">
+                  {step.visual}
+                </div>
+                <div className="mt-12">
+                  <h3 className="text-[26px] font-light tracking-[-0.03em] text-ink-950">{step.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-700">{step.body}</p>
+                </div>
               </Reveal>
             ))}
           </div>
         </section>
 
-        {/* How it works */}
-        <section id="cara-kerja" className="scroll-mt-24 px-3" aria-labelledby="cara-title">
-          <div className="rounded-[32px] bg-surface py-20 card-raise sm:py-28">
+        {/* Medical Guard */}
+        <section id="medical-guard" className="scroll-mt-24 px-3" aria-labelledby="guard-title">
+          <div className="surface-forest relative overflow-hidden rounded-[32px] py-16 text-white shadow-float sm:py-24">
             <div className={CONTAINER}>
-              <Reveal>
-                <SectionHead title={<span id="cara-title">Tiga langkah, langsung dapat menu</span>}>
-                  Kebutuhan gizimu dihitung otomatis dari data tubuh dan aktivitas.
-                </SectionHead>
+              <Reveal className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
+                <h2 id="guard-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] sm:text-[48px]">
+                  <span className="block font-light">Kondisimu,</span>
+                  <span className="block font-semibold text-lime">aturanmu.</span>
+                </h2>
+                <div>
+                  <p className="max-w-md text-[15px] leading-relaxed text-white/75">
+                    Medical Guard memeriksa setiap menu sebelum sampai ke kamu. Coba di bawah: pilih kondisi dan alergi, daftarnya langsung
+                    menyesuaikan dengan aturan yang sama seperti di aplikasi.
+                  </p>
+                  <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-white/15 pt-5">
+                    {GUARD_FACTS.map((f) => (
+                      <div key={f.label}>
+                        <dd className="num text-[28px] font-light leading-none tracking-[-0.03em] text-white">{f.value}</dd>
+                        <dt className="mt-2 text-[12px] leading-snug text-white/65">{f.label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               </Reveal>
-              <Reveal as="ul" className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
-                <span aria-hidden="true" className="absolute left-[22px] top-0 hidden h-full w-px bg-ink-100 max-md:block" />
-                <span aria-hidden="true" className="fill-line-y absolute left-[22px] top-0 hidden h-full w-px bg-brand max-md:block" />
-                <span aria-hidden="true" className="absolute left-0 right-0 top-[22px] hidden h-px bg-ink-100 md:block" />
-                <span aria-hidden="true" className="fill-line absolute left-0 right-0 top-[22px] hidden h-px bg-brand md:block" />
-                {STEPS.map((s) => (
-                  <li key={s.title} className="relative flex gap-5 md:block">
-                    <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-lime ring-8 ring-surface">
-                      <s.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                    <div className="md:mt-6">
-                      <h3 className="text-[19px] font-semibold tracking-[-0.015em] text-ink-950">{s.title}</h3>
-                      <p className="mt-1.5 max-w-sm text-[15px] leading-relaxed text-ink-600">{s.body}</p>
-                    </div>
-                  </li>
-                ))}
+              <Reveal className="mt-10 rounded-3xl bg-canvas p-5 text-ink-950 shadow-float sm:p-8">
+                <GuardDemo />
               </Reveal>
             </div>
           </div>
         </section>
 
-        {/* Medical Guard demo */}
-        <section id="medical-guard" className={`${CONTAINER} scroll-mt-24 py-14 sm:py-28`} aria-labelledby="guard-title">
-          <Reveal>
-            <SectionHead title={<span id="guard-title">Lihat Medical Guard bekerja</span>}>
-              Pilih kondisi dan alergi, daftar menu contoh langsung menyesuaikan.
-            </SectionHead>
-          </Reveal>
-          <Reveal className="mt-10 rounded-3xl bg-canvas p-5 ring-1 ring-ink-100 sm:p-8">
-            <GuardDemo />
-          </Reveal>
-        </section>
-
         {/* Data & trust */}
-        <section id="keamanan" className="scroll-mt-24 px-3" aria-labelledby="keamanan-title">
-          <div className="rounded-[32px] bg-surface py-14 card-raise sm:py-28">
-            <div className={CONTAINER}>
-              <Reveal>
-                <SectionHead title={<span id="keamanan-title">Data nyata, dirancang hati-hati</span>}>
-                  Angka per Desember 2026, terus bertambah setiap ada pencarian di area baru.
-                </SectionHead>
+        <section id="keamanan" className={`${CONTAINER} scroll-mt-24 py-16 sm:py-28`} aria-labelledby="keamanan-title">
+          <Reveal className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
+            <h2 id="keamanan-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+              <span className="block font-light">Data nyata,</span>
+              <span className="block font-semibold">
+                dirancang <span className="text-brand">hati-hati.</span>
+              </span>
+            </h2>
+            <p className="max-w-md text-[15px] leading-relaxed text-ink-600 lg:justify-self-end">
+              Ini soal kesehatan, jadi Asupin jujur tentang apa yang ia tahu dan tidak tahu. Angka per Desember 2026.
+            </p>
+          </Reveal>
+
+          <dl className="mt-12 grid grid-cols-2 gap-y-10 lg:grid-cols-4">
+            {FACTS.map((f, i) => (
+              <Reveal
+                key={f.label}
+                delay={i * 80}
+                className="flex flex-col border-ink-200/70 pr-4 lg:border-l lg:pl-6 lg:first:border-l-0 lg:first:pl-0"
+              >
+                <dt className="order-last mt-3">
+                  <span className="block text-[15px] font-medium text-ink-900">{f.label}</span>
+                  <span className="mt-1 block text-[13px] text-ink-500">{f.source}</span>
+                </dt>
+                <dd className="text-[52px] font-light leading-none tracking-[-0.05em] text-ink-950 sm:text-[64px]">
+                  <CountUp value={f.value} suffix={f.suffix} />
+                </dd>
               </Reveal>
-              <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-                {FACTS.map((f, i) => (
-                  <Reveal key={f.label} delay={i * 80} className="flex flex-col border-t border-ink-200/70 pt-6">
-                    <dt className="order-last mt-3">
-                      <span className="block text-[15px] font-medium text-ink-900">{f.label}</span>
-                      <span className="mt-1 hidden text-[13px] text-ink-500 sm:block">{f.source}</span>
-                    </dt>
-                    <dd className="text-[36px] font-medium leading-none tracking-[-0.04em] text-ink-950 sm:text-[48px]">
-                      <CountUp value={f.value} suffix={f.suffix} />
-                    </dd>
-                  </Reveal>
-                ))}
-              </dl>
-              <ul className="mt-12 grid gap-x-12 border-b border-ink-200/70 md:grid-cols-2 md:border-b-0">
-                {TRUST.map((t, i) => (
-                  <Reveal as="li" key={t.title} delay={(i % 2) * 80} className="flex gap-4 border-t border-ink-200/70 py-6">
-                    <IconDisc icon={t.icon} tint="tint-mint" />
-                    <div className="min-w-0">
-                      <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-ink-950">{t.title}</h3>
-                      <p className="mt-1 text-[14px] leading-relaxed text-ink-600">{t.body}</p>
-                    </div>
-                  </Reveal>
-                ))}
-              </ul>
-            </div>
+            ))}
+          </dl>
+
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <Reveal
+              as="article"
+              className="surface-forest flex flex-col justify-between rounded-[28px] p-7 text-white shadow-float sm:col-span-2 lg:col-span-1"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+                <LifeBuoy className="h-6 w-6 text-lime" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <div className="mt-10">
+                <h3 className="text-[26px] font-light leading-tight tracking-[-0.03em]">
+                  Bantuan nyata saat <span className="font-semibold text-lime">kamu butuh.</span>
+                </h3>
+                <p className="mt-3 text-[15px] leading-relaxed text-white/75">
+                  Jika percakapan menunjukkan tanda krisis, Asupin langsung menampilkan layanan resmi Kemenkes, bukan saran dari AI.
+                </p>
+                <ul className="mt-5 space-y-2 text-[14px]">
+                  <li>
+                    <a
+                      href="https://healing119.id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`font-semibold text-lime underline-offset-4 hover:underline ${FOCUS} rounded`}
+                    >
+                      Healing119.id
+                    </a>
+                  </li>
+                  <li className="text-white/85">Telepon 119 ekstensi 8</li>
+                  <li className="text-white/85">112 untuk keadaan darurat</li>
+                </ul>
+              </div>
+            </Reveal>
+            {TRUST.map((t, i) => (
+              <Reveal as="article" key={t.title} delay={(i + 1) * 80} className="flex flex-col rounded-[28px] bg-surface p-6 card-raise">
+                <span className="tint-mint flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+                  <t.icon className="h-5 w-5 text-forest" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div className="mt-16 lg:mt-auto lg:pt-10">
+                  <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-ink-950 lg:min-h-[2lh]">{t.title}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-ink-600">{t.body}</p>
+                </div>
+              </Reveal>
+            ))}
           </div>
         </section>
 
