@@ -26,3 +26,15 @@ Dipakai hanya untuk atribusi sumber; hak merek milik pemiliknya masing-masing.
 - `logo-osm.svg`: OpenStreetMap logo, Wikimedia Commons (CC BY-SA).
 - `logo-google-maps.svg`: Google Maps icon (2020), Wikimedia Commons.
 - `logo-healing119.png`: logo Kemenkes RS Marzoeki Mahdi dari healing119.id.
+
+## Latar kartu share (`public/share-bg/`)
+Foto dari Pexels (Lisensi Pexels), dipotong dan dikonversi ke WebP; `*-thumb.webp` adalah pratinjau kecil.
+
+| File | Judul di Pexels | Fotografer | Sumber |
+| --- | --- | --- | --- |
+| bambu.webp | Path in Bamboo Forest | Jeffry Surianto | https://www.pexels.com/photo/17924653/ |
+| bambu-sinar.webp | Serene Bamboo Forest Pathway in Sunlight | Ali Arapoğlu | https://www.pexels.com/photo/37953047/ |
+| kebun-binatang.webp | Lush Greenery at Saigon Zoo and Botanical Gardens | Nguyễn Thành Nhơn | https://www.pexels.com/photo/33429519/ |
+| sawah-kabut.webp | Golden Sunrise Over Misty Bali Rice Fields | Felix Schickel | https://www.pexels.com/photo/33099466/ |
+| bromo.webp | Mount Bromo and Surrounding Landscape during a Foggy Weather | Anne Lorenz | https://www.pexels.com/photo/20139557/ |
+| pantai-senja.webp | The Golden Hour at the Beach | Yaroslava Borz | https://www.pexels.com/photo/10069899/ |

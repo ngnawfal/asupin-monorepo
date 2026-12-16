@@ -4,11 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Camera,
   Check,
+  ChevronDown,
   Copy,
   Download,
-  Image as ImageIcon,
   Layers,
   Link2,
+  Loader2,
   RefreshCw,
   Share2,
   Sparkles,
@@ -16,25 +17,17 @@ import {
 } from "lucide-react";
 import { Button, IconButton } from "@/components/ds";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { formatRupiah } from "@/lib/format";
+import {
+  ASPECTS,
+  BG_PHOTOS,
+  THEMES,
+  drawShareCard,
+  trimTransparent,
+  type AspectKey,
+  type CardBackground,
+  type ThemeKey,
+} from "@/lib/shareCard";
 import type { PandaCondition } from "./Panda3DAvatar";
-
-type AspectKey = "9:16" | "4:5" | "1:1";
-type BgMode = "gradient" | "photo" | "transparent";
-type ThemeKey = "forest" | "mint" | "sunset";
-
-const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; label: string }> = {
-  "9:16": { w: 1080, h: 1920, label: "9:16 TikTok / Story" },
-  "4:5": { w: 1080, h: 1350, label: "4:5 IG Feed" },
-  "1:1": { w: 1080, h: 1080, label: "1:1 Square" },
-};
-
-const CONDITION_BADGE: Record<PandaCondition, string> = {
-  happy: "Sehat & Terkendali",
-  hungry: "Lagi Lapar Mode",
-  broke: "Mode Hemat",
-  sick: "Mode Istirahat",
-};
 
 interface NutritionShareModalProps {
   open: boolean;
@@ -52,45 +45,95 @@ interface NutritionShareModalProps {
   onNotify?: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+type BgChoice =
+  | { kind: "photo"; id: string }
+  | { kind: "gradient" }
+  | { kind: "upload" }
+  | { kind: "transparent" };
+
+/** The dialog only mounts while open, so every open starts from fresh state. */
+export function NutritionShareModal(props: NutritionShareModalProps) {
+  if (!props.open) return null;
+  return <ShareDialog {...props} />;
 }
 
-function drawCoverImage(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  w: number,
-  h: number
-) {
-  const imgRatio = img.naturalWidth / img.naturalHeight;
-  const canvasRatio = w / h;
-  let drawW = w;
-  let drawH = h;
-  let offsetX = 0;
-  let offsetY = 0;
-
-  if (imgRatio > canvasRatio) {
-    drawH = h;
-    drawW = h * imgRatio;
-    offsetX = (w - drawW) / 2;
-  } else {
-    drawW = w;
-    drawH = w / imgRatio;
-    offsetY = (h - drawH) / 2;
-  }
-  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Gagal memuat ${src}`));
+    img.src = src;
+  });
 }
 
-export function NutritionShareModal({
-  open,
+/** Largest box with the card's ratio that fits the container. */
+function useFitBox(ref: React.RefObject<HTMLElement | null>, ratio: number) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const cw = entry.contentRect.width;
+      const ch = entry.contentRect.height;
+      const w = Math.max(0, Math.min(cw, ch * ratio));
+      setSize({ w: Math.floor(w), h: Math.floor(w / ratio) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, ratio]);
+  return size;
+}
+
+function Section({ title, children, hint }: { title: string; children: React.ReactNode; hint?: string }) {
+  return (
+    <section>
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <h3 className="text-[13px] font-bold text-ink-950">{title}</h3>
+        {hint && <span className="text-[11px] text-ink-400">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Switch({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="press flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-2xl bg-ink-50 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold text-ink-900">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs leading-snug text-ink-500">{hint}</span>}
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? "bg-brand" : "bg-ink-300"}`}
+      >
+        <span
+          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
+
+function ShareDialog({
   onClose,
   userName = "Kamu",
   consumedCalories,
@@ -105,52 +148,46 @@ export function NutritionShareModal({
   onNotify,
 }: NutritionShareModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoCache = useRef(new Map<string, HTMLImageElement>());
 
   const [aspect, setAspect] = useState<AspectKey>("9:16");
-  const [bgMode, setBgMode] = useState<BgMode>("gradient");
+  const [bg, setBg] = useState<BgChoice>({ kind: "photo", id: BG_PHOTOS[0].id });
   const [theme, setTheme] = useState<ThemeKey>("forest");
-  const [showBudget, setShowBudget] = useState(false);
   const [showInvite, setShowInvite] = useState(true);
-  const [shareUrl, setShareUrl] = useState("https://asupin.nawf.dev");
-  const [photoImg, setPhotoImg] = useState<HTMLImageElement | null>(null);
-  const [pandaImg, setPandaImg] = useState<HTMLImageElement | null>(null);
-  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
-  const [localSnapshotUrl, setLocalSnapshotUrl] = useState<string | null>(
-    pandaSnapshotUrl
-  );
-  const [copied, setCopied] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [showBudget, setShowBudget] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
 
-  useFocusTrap(open, dialogRef, onClose);
+  const [photos, setPhotos] = useState<Record<string, HTMLImageElement>>({});
+  const [uploadImg, setUploadImg] = useState<HTMLImageElement | null>(null);
+  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
+  const [qr, setQr] = useState<HTMLImageElement | null>(null);
+  const [retaken, setRetaken] = useState<string | null>(null);
+  const [panda, setPanda] = useState<HTMLCanvasElement | null>(null);
+  const [studio, setStudio] = useState<{ pose: PandaCondition; img: HTMLCanvasElement } | null>(null);
+  const [pandaSource, setPandaSource] = useState<"studio" | "live">("studio");
+  const [fontTick, setFontTick] = useState(0);
+  const [busy, setBusy] = useState<null | "download" | "share">(null);
+  const [copied, setCopied] = useState<null | "caption" | "link">(null);
 
-  useEffect(() => {
-    const envUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (envUrl) {
-      setShareUrl(envUrl);
-    } else if (
-      typeof window !== "undefined" &&
-      !window.location.hostname.includes("localhost") &&
-      window.location.hostname !== "127.0.0.1"
-    ) {
-      setShareUrl(window.location.origin);
+  const [appUrl] = useState(() => {
+    const env = process.env.NEXT_PUBLIC_APP_URL;
+    if (env) return env.replace(/\/$/, "");
+    if (typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) {
+      return window.location.origin;
     }
-  }, []);
+    return "https://asupin.nawf.dev";
+  });
+  const inviteHost = appUrl.replace(/^https?:\/\//, "");
 
-  useEffect(() => {
-    setLocalSnapshotUrl(pandaSnapshotUrl);
-  }, [pandaSnapshotUrl]);
+  useFocusTrap(true, dialogRef, onClose);
 
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => setLogoImg(img);
-    img.src = "/icons/icon.svg";
-  }, []);
+  const snapshotUrl = retaken ?? pandaSnapshotUrl;
+  const dims = ASPECTS[aspect];
+  const fitted = useFitBox(stageRef, dims.w / dims.h);
 
-  const personalizedShareUrl = useMemo(() => {
-    const base = shareUrl.replace(/\/$/, "");
+  const shareUrl = useMemo(() => {
     const qs = new URLSearchParams({
       n: userName,
       k: String(Math.round(consumedCalories)),
@@ -160,649 +197,596 @@ export function NutritionShareModal({
       f: String(Math.round(fatG)),
       cond: condition,
     });
-    return `${base}/share?${qs.toString()}`;
-  }, [
-    carbsG,
-    condition,
-    consumedCalories,
-    fatG,
-    proteinG,
-    shareUrl,
-    targetCalories,
-    userName,
-  ]);
+    return `${appUrl}/share?${qs.toString()}`;
+  }, [appUrl, carbsG, condition, consumedCalories, fatG, proteinG, targetCalories, userName]);
+
+  const caption = useMemo(() => {
+    const kcal = Math.round(consumedCalories).toLocaleString("id-ID");
+    const target = Math.round(targetCalories).toLocaleString("id-ID");
+    return `Hari ini aku udah makan ${kcal} dari ${target} kkal, ditemani Panda Asupin 🐼🥗\n\nCobain Asupin gratis buat pantau gizi dan cari makan hemat di sekitar kampus: ${shareUrl}\n\n#Asupin #MakanSehat #AnakKos`;
+  }, [consumedCalories, shareUrl, targetCalories]);
+
+  /* ---- assets ------------------------------------------------------------------------------- */
 
   useEffect(() => {
-    if (!localSnapshotUrl) {
-      setPandaImg(null);
+    let alive = true;
+    loadImage("/icons/icon.svg")
+      .then((img) => alive && setLogo(img))
+      .catch(() => undefined);
+    import("qrcode")
+      .then((m) =>
+        m.toDataURL(appUrl, {
+          margin: 0,
+          width: 360,
+          errorCorrectionLevel: "M",
+          color: { dark: "#0f2a1d", light: "#ffffff" },
+        })
+      )
+      .then(loadImage)
+      .then((img) => alive && setQr(img))
+      .catch(() => undefined);
+    document.fonts?.ready.then(() => alive && setFontTick((t) => t + 1));
+    return () => {
+      alive = false;
+    };
+  }, [appUrl]);
+
+  useEffect(() => {
+    let alive = true;
+    if (!snapshotUrl) return;
+    loadImage(snapshotUrl)
+      .then((img) => alive && setPanda(trimTransparent(img)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [snapshotUrl]);
+
+  useEffect(() => {
+    let alive = true;
+    loadImage(`/panda-render/panda-${condition}.webp`)
+      .then((img) => alive && setStudio({ pose: condition, img: trimTransparent(img) }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [condition]);
+
+  const studioReady = studio?.pose === condition ? studio.img : null;
+  const usingStudio = pandaSource === "studio" && !!studioReady;
+  const activePanda = usingStudio ? studioReady : panda;
+
+  const ensurePhoto = useCallback((id: string) => {
+    const hit = photoCache.current.get(id);
+    if (hit) {
+      setPhotos((p) => (p[id] ? p : { ...p, [id]: hit }));
       return;
     }
-    const img = new Image();
-    img.onload = () => setPandaImg(img);
-    img.src = localSnapshotUrl;
-  }, [localSnapshotUrl]);
+    const meta = BG_PHOTOS.find((p) => p.id === id);
+    if (!meta) return;
+    loadImage(meta.src)
+      .then((img) => {
+        photoCache.current.set(id, img);
+        setPhotos((p) => ({ ...p, [id]: img }));
+      })
+      .catch(() => onNotify?.("Foto latar gagal dimuat. Coba latar lain.", "error"));
+  }, [onNotify]);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        setPhotoImg(img);
-        setBgMode("photo");
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  };
+  useEffect(() => {
+    if (bg.kind === "photo") ensurePhoto(bg.id);
+  }, [bg, ensurePhoto]);
 
-  const renderCanvas = useCallback(() => {
+  const photoMeta = bg.kind === "photo" ? BG_PHOTOS.find((p) => p.id === bg.id) : undefined;
+  const photoReady = bg.kind === "photo" ? !!photos[bg.id] : bg.kind === "upload" ? !!uploadImg : true;
+
+  const background: CardBackground = useMemo(() => {
+    if (bg.kind === "photo") {
+      return { kind: "photo", img: photos[bg.id] ?? null, focus: photoMeta?.focus ?? [0.5, 0.5] };
+    }
+    if (bg.kind === "upload") return { kind: "photo", img: uploadImg, focus: [0.5, 0.5] };
+    if (bg.kind === "transparent") return { kind: "transparent" };
+    return { kind: "gradient", theme };
+  }, [bg, photoMeta, photos, theme, uploadImg]);
+
+  /* ---- render ------------------------------------------------------------------------------- */
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const { w, h } = ASPECT_DIMS[aspect];
-    canvas.width = w;
-    canvas.height = h;
-    ctx.clearRect(0, 0, w, h);
-
-    const isLight = theme === "mint";
-
-    // 1. Background
-    if (bgMode === "photo" && photoImg) {
-      drawCoverImage(ctx, photoImg, w, h);
-      const overlay = ctx.createLinearGradient(0, 0, 0, h);
-      overlay.addColorStop(0, "rgba(15, 42, 29, 0.45)");
-      overlay.addColorStop(0.5, "rgba(15, 42, 29, 0.25)");
-      overlay.addColorStop(1, "rgba(15, 42, 29, 0.72)");
-      ctx.fillStyle = overlay;
-      ctx.fillRect(0, 0, w, h);
-    } else if (bgMode === "gradient") {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      if (theme === "forest") {
-        grad.addColorStop(0, "#0f2a1d");
-        grad.addColorStop(0.55, "#1b7a56");
-        grad.addColorStop(1, "#2a9d92");
-      } else if (theme === "mint") {
-        grad.addColorStop(0, "#e7f7ee");
-        grad.addColorStop(0.5, "#ffffff");
-        grad.addColorStop(1, "#d5f0e1");
-      } else {
-        grad.addColorStop(0, "#1f2937");
-        grad.addColorStop(0.55, "#ef7656");
-        grad.addColorStop(1, "#f59e0b");
+    // A photo background that is still loading falls back to the forest gradient so the preview never flashes empty.
+    const effective: CardBackground =
+      background.kind === "photo" && !background.img ? { kind: "gradient", theme: "forest" } : background;
+    drawShareCard(
+      canvas,
+      {
+        userName,
+        consumedCalories,
+        targetCalories,
+        proteinG,
+        carbsG,
+        fatG,
+        remainingBudgetIdr,
+        condition,
+        dateLabel: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+      },
+      { aspect, background: effective, showInvite, showBudget, inviteHost },
+      {
+        logo,
+        panda: activePanda,
+        pandaDropShadow: !usingStudio,
+        qr,
+        fontFamily: getComputedStyle(document.body).fontFamily || "system-ui, sans-serif",
       }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Decorative soft glow blobs
-      ctx.save();
-      ctx.globalAlpha = isLight ? 0.35 : 0.16;
-      ctx.fillStyle = "#d4f36a";
-      ctx.beginPath();
-      ctx.arc(w * 0.85, h * 0.14, w * 0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    const padX = 76;
-    const textMain =
-      bgMode === "transparent" || !isLight ? "#FFFFFF" : "#0F2A1D";
-    const textSub =
-      bgMode === "transparent" || !isLight
-        ? "rgba(255,255,255,0.82)"
-        : "rgba(15,42,29,0.72)";
-    const accentLime = isLight && bgMode === "gradient" ? "#1B7A56" : "#D4F36A";
-
-    ctx.save();
-    if (bgMode !== "gradient" || !isLight) {
-      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 3;
-    }
-
-    // 2. Top Brand Logo + Date
-    const topY = aspect === "9:16" ? 110 : 68;
-    const logoSize = 84;
-    if (logoImg) {
-      ctx.drawImage(logoImg, padX, topY - 22, logoSize, logoSize);
-    }
-
-    const todayStr = new Date().toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-    ctx.textAlign = "right";
-    ctx.fillStyle = textSub;
-    ctx.font = "600 28px Inter, system-ui, -apple-system, sans-serif";
-    ctx.fillText(todayStr, w - padX, topY + 26);
-
-    // Condition pill
-    const pillY = topY + 76;
-    const badgeLabel = `Panda ${userName} • ${CONDITION_BADGE[condition]}`;
-    ctx.font = "700 26px Inter, system-ui, -apple-system, sans-serif";
-    const badgeW = ctx.measureText(badgeLabel).width + 52;
-    ctx.fillStyle =
-      isLight && bgMode === "gradient"
-        ? "rgba(27, 122, 86, 0.14)"
-        : "rgba(255, 255, 255, 0.16)";
-    drawRoundedRect(ctx, padX, pillY, badgeW, 52, 26);
-    ctx.fill();
-    ctx.textAlign = "left";
-    ctx.fillStyle = textMain;
-    ctx.fillText(badgeLabel, padX + 26, pillY + 35);
-
-    // 3. 3D Panda Pose Snapshot in Center
-    const pandaAreaY = aspect === "9:16" ? 310 : aspect === "4:5" ? 210 : 175;
-    const pandaSize = aspect === "9:16" ? 760 : aspect === "4:5" ? 540 : 410;
-    if (pandaImg) {
-      const imgAspect = pandaImg.naturalWidth / Math.max(1, pandaImg.naturalHeight);
-      const drawH = pandaSize;
-      const drawW = drawH * imgAspect;
-      const drawX = (w - drawW) / 2;
-      ctx.save();
-      ctx.shadowColor = "rgba(15, 42, 29, 0.35)";
-      ctx.shadowBlur = 36;
-      ctx.shadowOffsetY = 18;
-      ctx.drawImage(pandaImg, drawX, pandaAreaY, drawW, drawH);
-      ctx.restore();
-    }
-
-    // 4. Calorie & Macro Glass Card at Bottom
-    const cardW = w - padX * 2;
-    const cardH = aspect === "1:1" ? 330 : 410;
-    const inviteOffset = showInvite ? 82 : 0;
-    const cardY = h - cardH - (aspect === "9:16" ? 130 : 64) - inviteOffset;
-
-    ctx.save();
-    ctx.fillStyle =
-      bgMode === "transparent"
-        ? "rgba(15, 42, 29, 0.78)"
-        : isLight && bgMode === "gradient"
-          ? "rgba(255, 255, 255, 0.9)"
-          : "rgba(15, 42, 29, 0.62)";
-    drawRoundedRect(ctx, padX, cardY, cardW, cardH, 42);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle =
-      isLight && bgMode === "gradient"
-        ? "rgba(27, 122, 86, 0.2)"
-        : "rgba(255, 255, 255, 0.24)";
-    ctx.stroke();
-    ctx.restore();
-
-    const innerX = padX + 44;
-    const kcalPct =
-      targetCalories > 0
-        ? Math.min(100, Math.round((consumedCalories / targetCalories) * 100))
-        : 0;
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = textSub;
-    ctx.font = "600 26px Inter, system-ui, -apple-system, sans-serif";
-    ctx.fillText("ASUPAN KALORI HARI INI", innerX, cardY + 62);
-
-    ctx.fillStyle = textMain;
-    ctx.font = "800 84px Inter, system-ui, -apple-system, sans-serif";
-    const kcalText = `${Math.round(consumedCalories).toLocaleString("id-ID")}`;
-    ctx.fillText(kcalText, innerX, cardY + 150);
-
-    const kcalW = ctx.measureText(kcalText).width;
-    ctx.fillStyle = accentLime;
-    ctx.font = "700 34px Inter, system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      ` / ${Math.round(targetCalories).toLocaleString("id-ID")} kkal (${kcalPct}%)`,
-      innerX + kcalW + 10,
-      cardY + 148
     );
-
-    // Progress bar
-    const barW = cardW - 88;
-    const barY = cardY + 184;
-    ctx.fillStyle =
-      isLight && bgMode === "gradient"
-        ? "rgba(27, 122, 86, 0.14)"
-        : "rgba(255, 255, 255, 0.18)";
-    drawRoundedRect(ctx, innerX, barY, barW, 20, 10);
-    ctx.fill();
-
-    if (kcalPct > 0) {
-      ctx.fillStyle = accentLime;
-      drawRoundedRect(
-        ctx,
-        innerX,
-        barY,
-        Math.max(24, (barW * kcalPct) / 100),
-        20,
-        10
-      );
-      ctx.fill();
-    }
-
-    // Macro pills
-    const macroY = cardY + (aspect === "1:1" ? 238 : 250);
-    const macros = [
-      { label: "Protein", val: `${proteinG.toFixed(0)}g` },
-      { label: "Karbo", val: `${carbsG.toFixed(0)}g` },
-      { label: "Lemak", val: `${fatG.toFixed(0)}g` },
-    ];
-    if (showBudget && remainingBudgetIdr !== undefined) {
-      macros.push({ label: "Sisa Budget", val: formatRupiah(remainingBudgetIdr) });
-    }
-
-    const gap = 18;
-    const pillItemW = (barW - gap * (macros.length - 1)) / macros.length;
-    const pillItemH = aspect === "1:1" ? 82 : 108;
-
-    macros.forEach((m, idx) => {
-      const mx = innerX + idx * (pillItemW + gap);
-      ctx.fillStyle =
-        isLight && bgMode === "gradient"
-          ? "rgba(27, 122, 86, 0.08)"
-          : "rgba(255, 255, 255, 0.12)";
-      drawRoundedRect(ctx, mx, macroY, pillItemW, pillItemH, 24);
-      ctx.fill();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = textSub;
-      ctx.font = "600 22px Inter, system-ui, -apple-system, sans-serif";
-      ctx.fillText(m.label, mx + pillItemW / 2, macroY + 36);
-
-      ctx.fillStyle = textMain;
-      ctx.font = `800 ${macros.length === 4 ? 26 : 32}px Inter, system-ui, -apple-system, sans-serif`;
-      ctx.fillText(m.val, mx + pillItemW / 2, macroY + (aspect === "1:1" ? 68 : 80));
-    });
-
-    // 5. Invite CTA Banner ("Ajakan coba Asupin + Link" — clean without QR)
-    if (showInvite) {
-      const displayHost = shareUrl.replace(/^https?:\/\//, "");
-      const inviteY = cardY + cardH + 22;
-      const inviteH = 64;
-      ctx.save();
-      ctx.fillStyle =
-        isLight && bgMode === "gradient" ? "#1B7A56" : "rgba(212, 243, 106, 0.96)";
-      drawRoundedRect(ctx, padX, inviteY, cardW, inviteH, 32);
-      ctx.fill();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle =
-        isLight && bgMode === "gradient" ? "#FFFFFF" : "#0F2A1D";
-      ctx.font = "800 26px Inter, system-ui, -apple-system, sans-serif";
-      ctx.fillText(
-        `Cobain Asupin gratis sekarang!  •  ${displayHost}`,
-        w / 2,
-        inviteY + 41
-      );
-      ctx.restore();
-    }
-
-    ctx.restore();
   }, [
     aspect,
-    bgMode,
+    background,
     carbsG,
     condition,
     consumedCalories,
     fatG,
-    logoImg,
-    pandaImg,
-    photoImg,
+    fontTick,
+    inviteHost,
+    logo,
+    activePanda,
+    usingStudio,
     proteinG,
+    qr,
     remainingBudgetIdr,
-    shareUrl,
     showBudget,
     showInvite,
     targetCalories,
-    theme,
     userName,
+    fitted.w,
   ]);
 
-  useEffect(() => {
-    if (open) renderCanvas();
-  }, [open, renderCanvas]);
+  /* ---- actions ------------------------------------------------------------------------------ */
 
-  if (!open) return null;
+  const toBlob = () =>
+    new Promise<Blob | null>((resolve) => canvasRef.current?.toBlob((b) => resolve(b), "image/png"));
 
-  const captionText = `Hari ini udah makan ${Math.round(consumedCalories).toLocaleString("id-ID")} / ${Math.round(targetCalories).toLocaleString("id-ID")} kkal (Protein ${proteinG.toFixed(0)}g) bareng Panda Asupin! 🐼🥗\n\nYuk cobain Asupin gratis buat pantau kalori & cari makan hemat: ${personalizedShareUrl} #Asupin #MakanSehat #CalorieTracker`;
+  const fileName = () => {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    return `asupin-${aspect.replace(":", "x")}-${stamp}.png`;
+  };
 
-  const getPngBlob = (): Promise<Blob | null> =>
-    new Promise((resolve) => {
-      canvasRef.current?.toBlob((blob) => resolve(blob), "image/png", 1.0);
-    });
-
-  const handleDownload = async () => {
-    setExporting(true);
+  const download = async () => {
+    setBusy("download");
     try {
-      const blob = await getPngBlob();
-      if (!blob) throw new Error("Gagal membuat gambar");
+      const blob = await toBlob();
+      if (!blob) throw new Error("kosong");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `asupin-panda-${aspect.replace(":", "x")}.png`;
+      a.download = fileName();
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
-      onNotify?.("Kartu Panda berhasil diunduh! Siap upload ke TikTok / IG.", "success");
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      onNotify?.("Gambar tersimpan. Siap diunggah ke TikTok atau Instagram.", "success");
     } catch {
-      onNotify?.("Gagal mengunduh gambar.", "error");
+      onNotify?.("Gagal menyimpan gambar. Coba lagi.", "error");
     } finally {
-      setExporting(false);
+      setBusy(null);
     }
   };
 
-  const handleNativeShare = async () => {
-    setExporting(true);
+  const share = async () => {
+    setBusy("share");
     try {
-      const blob = await getPngBlob();
-      if (!blob) throw new Error("Gagal membuat gambar");
-      const file = new File([blob], "asupin-panda-kalori.png", {
-        type: "image/png",
-      });
-      if (
-        typeof navigator !== "undefined" &&
-        "canShare" in navigator &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          title: "Asupan Kalori Hari Ini — Asupin",
-          text: captionText,
-          url: personalizedShareUrl,
-          files: [file],
-        });
-        onNotify?.("Berhasil dibagikan!", "success");
+      const blob = await toBlob();
+      if (!blob) throw new Error("kosong");
+      const file = new File([blob], fileName(), { type: "image/png" });
+      const data = { title: "Asupan hari ini · Asupin", text: caption, files: [file] };
+      if (navigator.canShare?.(data)) {
+        await navigator.share(data);
+        onNotify?.("Terbagikan!", "success");
+      } else if (navigator.share) {
+        await navigator.share({ title: data.title, text: caption, url: shareUrl });
+        onNotify?.("Link terbagikan. Unduh gambarnya untuk melampirkannya.", "info");
       } else {
-        await handleDownload();
+        await download();
       }
     } catch (err) {
-      if ((err as Error)?.name !== "AbortError") {
-        await handleDownload();
-      }
+      if ((err as Error)?.name !== "AbortError") await download();
     } finally {
-      setExporting(false);
+      setBusy((b) => (b === "share" ? null : b));
     }
   };
 
-  const handleCopyCaption = async () => {
+  const copy = async (what: "caption" | "link") => {
     try {
-      await navigator.clipboard.writeText(captionText);
-      setCopied(true);
-      onNotify?.("Caption TikTok / IG disalin!", "success");
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(what === "caption" ? caption : shareUrl);
+      setCopied(what);
+      onNotify?.(what === "caption" ? "Caption disalin." : "Link disalin.", "success");
+      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
     } catch {
-      onNotify?.("Gagal menyalin caption.", "error");
+      onNotify?.("Gagal menyalin. Salin manual dari kotak caption.", "error");
     }
   };
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(personalizedShareUrl);
-      setCopiedLink(true);
-      onNotify?.("Link share Asupin disalin! Tempel ke IG Story Link Sticker, TikTok Bio, atau chat.", "success");
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      onNotify?.("Gagal menyalin link.", "error");
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      onNotify?.("Pilih berkas gambar (JPG, PNG, atau WebP).", "error");
+      return;
     }
+    const url = URL.createObjectURL(file);
+    loadImage(url)
+      .then((img) => {
+        setUploadImg(img);
+        setBg({ kind: "upload" });
+      })
+      .catch(() => onNotify?.("Gambar tidak bisa dibuka.", "error"))
+      .finally(() => URL.revokeObjectURL(url));
   };
+
+  const pickUpload = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = () => handleFile(input.files?.[0]);
+    input.click();
+  };
+
+  const retake = () => {
+    const fresh = onRetakeSnapshot?.();
+    if (fresh) setRetaken(fresh);
+  };
+
+  /* ---- ui ----------------------------------------------------------------------------------- */
+
+  const thumbBase =
+    "press relative h-[92px] w-[68px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-2xl ring-offset-2 ring-offset-surface transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  const ring = (on: boolean) => (on ? "ring-2 ring-brand" : "ring-1 ring-ink-200");
+  const label = (on: boolean) =>
+    `mt-1.5 line-clamp-2 block min-h-[28px] w-[68px] text-center text-[11px] leading-[14px] ${on ? "font-bold text-ink-950" : "font-medium text-ink-500"}`;
+
+  const bgOptions: { key: string; on: boolean; text: string; node: React.ReactNode; onSelect: () => void }[] = [
+    ...BG_PHOTOS.map((p) => ({
+      key: p.id,
+      on: bg.kind === "photo" && bg.id === p.id,
+      text: p.label,
+      onSelect: () => setBg({ kind: "photo", id: p.id }),
+      // eslint-disable-next-line @next/next/no-img-element
+      node: <img src={p.thumb} alt="" className="h-full w-full object-cover" draggable={false} />,
+    })),
+    {
+      key: "gradient",
+      on: bg.kind === "gradient",
+      text: "Gradien",
+      onSelect: () => setBg({ kind: "gradient" }),
+      node: (
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-forest via-brand to-teal-500 text-white">
+          <Layers className="h-5 w-5" aria-hidden="true" />
+        </span>
+      ),
+    },
+    {
+      key: "upload",
+      on: bg.kind === "upload",
+      text: uploadImg ? "Fotomu" : "Foto sendiri",
+      onSelect: uploadImg ? () => setBg({ kind: "upload" }) : pickUpload,
+      node: uploadImg ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={uploadImg.src} alt="" className="h-full w-full object-cover" draggable={false} />
+      ) : (
+        <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-ink-50 text-ink-600">
+          <Camera className="h-5 w-5" aria-hidden="true" />
+        </span>
+      ),
+    },
+    {
+      key: "transparent",
+      on: bg.kind === "transparent",
+      text: "Stiker",
+      onSelect: () => setBg({ kind: "transparent" }),
+      node: (
+        <span
+          className="flex h-full w-full items-center justify-center text-ink-700"
+          style={{ background: "repeating-conic-gradient(#e5ebe7 0% 25%, #fff 0% 50%) 50% / 14px 14px" }}
+        >
+          <Sparkles className="h-5 w-5" aria-hidden="true" />
+        </span>
+      ),
+    },
+  ];
+
+  const hasBudget = remainingBudgetIdr !== undefined;
+  const photoLoading = bg.kind === "photo" && !photoReady;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      <div
-        className="fixed inset-0 bg-ink-950/60 backdrop-blur-[3px]"
-        aria-hidden="true"
-        onClick={onClose}
-      />
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+      <div className="absolute inset-0 bg-ink-950/60 backdrop-blur-[3px]" aria-hidden="true" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Share Kalori & Pose Panda ke TikTok / Instagram"
-        className="anim-rise relative grid max-h-[92dvh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl bg-surface shadow-float md:grid-cols-12"
+        aria-labelledby="share-title"
+        className="anim-rise relative flex h-[94dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-t-[28px] bg-surface shadow-float md:h-[min(860px,92dvh)] md:flex-row md:rounded-[32px]"
       >
-        {/* Left: Live Card Preview */}
-        <div className="flex flex-col items-center justify-center bg-ink-950/95 p-5 md:col-span-6">
-          <div
-            className="relative flex max-h-[58dvh] items-center justify-center overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/15"
-            style={{
-              backgroundImage:
-                bgMode === "transparent"
-                  ? "repeating-conic-gradient(#1f2937 0% 25%, #374151 0% 50%) 50% / 20px 20px"
-                  : undefined,
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              className="max-h-[56dvh] w-auto max-w-full object-contain"
-            />
+        {/* mobile header */}
+        <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-4 md:hidden">
+          <h2 id="share-title" className="flex items-center gap-2 text-base font-bold text-ink-950">
+            <Sparkles className="h-4 w-4 text-brand" aria-hidden="true" />
+            Bagikan progresmu
+          </h2>
+          <IconButton label="Tutup" onClick={onClose}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </IconButton>
+        </header>
+
+        {/* preview */}
+        <section
+          aria-label="Pratinjau kartu"
+          className="relative h-[44dvh] shrink-0 bg-ink-950 md:h-auto md:w-[44%] md:shrink-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(60% 50% at 50% 0%, rgba(212,243,106,0.10), transparent 70%), radial-gradient(50% 40% at 50% 100%, rgba(42,157,146,0.16), transparent 70%)",
+          }}
+        >
+          <div ref={stageRef} className="absolute inset-x-4 inset-y-3 flex items-center justify-center md:inset-8">
+            <div
+              className="relative overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/15 md:rounded-3xl"
+              style={{
+                width: fitted.w || undefined,
+                height: fitted.h || undefined,
+                backgroundImage:
+                  bg.kind === "transparent"
+                    ? "repeating-conic-gradient(#1f2a24 0% 25%, #2b3730 0% 50%) 50% / 20px 20px"
+                    : undefined,
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                role="img"
+                aria-label="Pratinjau kartu asupan kalori dengan Panda"
+                className="block h-full w-full"
+              />
+              {photoLoading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-ink-950/30">
+                  <Loader2 className="h-6 w-6 animate-spin text-white" aria-hidden="true" />
+                  <span className="sr-only">Memuat foto latar</span>
+                </div>
+              )}
+            </div>
           </div>
-          {onRetakeSnapshot && (
+          {onRetakeSnapshot && !usingStudio && (
             <button
               type="button"
-              onClick={() => {
-                const fresh = onRetakeSnapshot();
-                if (fresh) setLocalSnapshotUrl(fresh);
-              }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/25 cursor-pointer"
+              onClick={retake}
+              aria-label="Ambil ulang pose Panda"
+              className="glass press absolute right-3 top-3 inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime md:right-5 md:top-5 md:w-auto md:px-3.5"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Ambil Ulang Pose Panda
+              <RefreshCw className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">Ambil ulang pose</span>
             </button>
           )}
-        </div>
+          <p className="pointer-events-none absolute bottom-2 left-0 right-0 hidden text-center font-mono text-[11px] text-white/45 md:block">
+            {dims.w} × {dims.h} px
+          </p>
+        </section>
 
-        {/* Right: Controls */}
-        <div className="flex flex-col justify-between overflow-y-auto p-5 sm:p-6 md:col-span-6">
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold text-ink-950">
-                  <Sparkles className="h-5 w-5 text-brand" aria-hidden="true" />
-                  Share ke TikTok &amp; IG
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-500">
-                  Bagikan progres kalorimu hari ini lengkap dengan pose Panda 3D.
-                </p>
-              </div>
-              <IconButton label="Tutup" onClick={onClose}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </IconButton>
-            </div>
-
-            {/* Aspect Ratio */}
+        {/* controls */}
+        <section className="flex min-h-0 flex-1 flex-col">
+          <header className="hidden shrink-0 items-start justify-between gap-4 px-7 pb-3 pt-6 md:flex">
             <div>
-              <p className="mb-1.5 text-xs font-semibold text-ink-700">
-                Ukuran Rasio
+              <h2 id="share-title-desktop" className="text-xl font-bold tracking-tight text-ink-950">
+                Bagikan progresmu
+              </h2>
+              <p className="mt-1 text-[13px] text-ink-500">
+                Kartu siap unggah ke TikTok dan Instagram, lengkap dengan Panda-mu.
               </p>
-              <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(ASPECT_DIMS) as AspectKey[]).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setAspect(k)}
-                    className={`h-8 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                      aspect === k
-                        ? "bg-forest text-white"
-                        : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                    }`}
-                  >
-                    {ASPECT_DIMS[k].label}
-                  </button>
-                ))}
-              </div>
             </div>
+            <IconButton label="Tutup" onClick={onClose}>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          </header>
 
-            {/* Background Mode */}
-            <div>
-              <p className="mb-1.5 text-xs font-semibold text-ink-700">
-                Latar Kartu
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBgMode("gradient")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold cursor-pointer ${
-                    bgMode === "gradient"
-                      ? "bg-brand text-white"
-                      : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                  }`}
-                >
-                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                  Gradien
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold cursor-pointer ${
-                    bgMode === "photo"
-                      ? "bg-brand text-white"
-                      : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                  }`}
-                >
-                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                  Foto Sendiri
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBgMode("transparent")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold cursor-pointer ${
-                    bgMode === "transparent"
-                      ? "bg-brand text-white"
-                      : "bg-ink-50 text-ink-700 hover:bg-ink-100"
-                  }`}
-                >
-                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  Stiker Transparan
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            {/* Color Theme */}
-            {bgMode === "gradient" && (
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-ink-700">
-                  Tema Warna
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { k: "forest", label: "Hijau Forest" },
-                      { k: "mint", label: "Putih Mint" },
-                      { k: "sunset", label: "Senja Coral" },
-                    ] as { k: ThemeKey; label: string }[]
-                  ).map((t) => (
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 md:px-7">
+            <Section title="Format" hint={dims.hint}>
+              <div role="radiogroup" aria-label="Format kartu" className="grid grid-cols-3 gap-2">
+                {(Object.keys(ASPECTS) as AspectKey[]).map((k) => {
+                  const on = aspect === k;
+                  const a = ASPECTS[k];
+                  const gw = k === "9:16" ? 14 : k === "4:5" ? 18 : 22;
+                  const gh = k === "9:16" ? 24 : k === "4:5" ? 22 : 22;
+                  return (
                     <button
-                      key={t.k}
+                      key={k}
                       type="button"
-                      onClick={() => setTheme(t.k)}
-                      className={`h-8 rounded-full px-3 text-xs font-semibold cursor-pointer ${
-                        theme === t.k
-                          ? "bg-forest text-white"
-                          : "bg-ink-50 text-ink-700 hover:bg-ink-100"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setAspect(k)}
+                      className={`press flex h-[68px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                        on ? "bg-forest text-white" : "bg-ink-50 text-ink-700 hover:bg-ink-100"
                       }`}
                     >
-                      {t.label}
+                      <span
+                        aria-hidden="true"
+                        className={`rounded-[4px] border-2 ${on ? "border-lime" : "border-ink-400"}`}
+                        style={{ width: gw, height: gh }}
+                      />
+                      <span className="text-[12px] font-bold leading-none">
+                        {a.name} <span className="font-medium opacity-70">{k}</span>
+                      </span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
+            </Section>
+
+            <Section title="Latar">
+              <div
+                role="radiogroup"
+                aria-label="Latar kartu"
+                className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
+              >
+                {bgOptions.map((o) => (
+                  <div key={o.key} className="shrink-0">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={o.on}
+                      aria-label={o.text}
+                      onClick={o.onSelect}
+                      className={`${thumbBase} ${ring(o.on)}`}
+                    >
+                      {o.node}
+                      {o.on && (
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white shadow">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      )}
+                    </button>
+                    <span className={label(o.on)}>{o.text}</span>
+                  </div>
+                ))}
+              </div>
+              {bg.kind === "photo" && (
+                <p className="mt-1 text-[11px] text-ink-400">Foto: Pexels. Kredit lengkap ada di repositori.</p>
+              )}
+            </Section>
+
+            {bg.kind === "gradient" && (
+              <Section title="Warna">
+                <div role="radiogroup" aria-label="Warna gradien" className="flex gap-4">
+                  {THEMES.map((t) => {
+                    const on = theme === t.key;
+                    return (
+                      <button
+                        key={t.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setTheme(t.key)}
+                        className="press group flex cursor-pointer flex-col items-center gap-1.5 focus-visible:outline-none"
+                      >
+                        <span
+                          className={`h-12 w-12 rounded-full ring-offset-2 ring-offset-surface group-focus-visible:ring-2 group-focus-visible:ring-brand ${
+                            on ? "ring-2 ring-brand" : "ring-1 ring-ink-200"
+                          }`}
+                          style={{ background: t.swatch }}
+                        />
+                        <span className={`text-[11px] ${on ? "font-bold text-ink-950" : "font-medium text-ink-500"}`}>
+                          {t.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Section>
             )}
 
-            {/* Toggles */}
-            <div className="space-y-2">
-              <label className="flex cursor-pointer items-center justify-between rounded-2xl bg-ink-50 px-3.5 py-2.5 text-xs font-medium text-ink-800">
-                <span>Tampilkan ajakan &amp; link coba Asupin</span>
-                <input
-                  type="checkbox"
-                  checked={showInvite}
-                  onChange={(e) => setShowInvite(e.target.checked)}
-                  className="h-4 w-4 accent-brand"
-                />
-              </label>
-              <label className="flex cursor-pointer items-center justify-between rounded-2xl bg-ink-50 px-3.5 py-2.5 text-xs font-medium text-ink-800">
-                <span>Tampilkan sisa budget di kartu</span>
-                <input
-                  type="checkbox"
-                  checked={showBudget}
-                  onChange={(e) => setShowBudget(e.target.checked)}
-                  className="h-4 w-4 accent-brand"
-                />
-              </label>
-            </div>
-
-            {/* Caption & Copy Link Box */}
-            <div className="rounded-2xl bg-mint-soft p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-brand-deep">
-                  Caption &amp; Link Ajakan
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
-                  >
-                    {copiedLink ? (
-                      <Check className="h-3 w-3" />
-                    ) : (
-                      <Link2 className="h-3 w-3" />
-                    )}
-                    {copiedLink ? "Link Disalin" : "Salin Link"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyCaption}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
-                  >
-                    {copied ? (
-                      <Check className="h-3 w-3" />
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                    {copied ? "Disalin" : "Salin Caption"}
-                  </button>
+            {studioReady && (
+              <Section title="Panda" hint={usingStudio ? "Render studio" : "Panda 3D milikmu"}>
+                <div role="radiogroup" aria-label="Sumber gambar Panda" className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { k: "studio", t: "Studio realistis", d: "Bulu detail, pose sesuai kondisi" },
+                      { k: "live", t: "Panda-ku", d: "Dekorasi dan warna buatanmu" },
+                    ] as const
+                  ).map((o) => {
+                    const on = pandaSource === o.k;
+                    return (
+                      <button
+                        key={o.k}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setPandaSource(o.k)}
+                        className={`press flex min-h-[64px] cursor-pointer flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                          on ? "bg-forest text-white" : "bg-ink-50 text-ink-800 hover:bg-ink-100"
+                        }`}
+                      >
+                        <span className="text-[13px] font-bold">{o.t}</span>
+                        <span className={`text-[11px] leading-snug ${on ? "text-white/70" : "text-ink-500"}`}>{o.d}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              </Section>
+            )}
+
+            <Section title="Tampilan">
+              <div className="space-y-2">
+                <Switch
+                  checked={showInvite}
+                  onChange={setShowInvite}
+                  label="Ajakan dan QR code"
+                  hint="Teman bisa langsung scan dari gambar."
+                />
+                {hasBudget && (
+                  <Switch
+                    checked={showBudget}
+                    onChange={setShowBudget}
+                    label="Sisa budget hari ini"
+                    hint="Hidupkan kalau kamu nyaman membagikannya."
+                  />
+                )}
               </div>
-              <p className="text-[11px] leading-relaxed text-ink-700">
-                {captionText}
-              </p>
-              <p className="text-[10px] text-ink-500">
-                Tips: Klik <strong>Salin Link</strong> lalu tempel di <em>IG Story Link Sticker</em>, <em>Bio TikTok</em>, atau kirim ke chat agar temanmu bisa langsung klik &amp; lihat progres kalorimu.
-              </p>
-            </div>
+            </Section>
+
+            <section className="rounded-2xl bg-mint-soft p-4">
+              <button
+                type="button"
+                aria-expanded={captionOpen}
+                onClick={() => setCaptionOpen((v) => !v)}
+                className="flex w-full cursor-pointer items-center justify-between text-left focus-visible:outline-none md:cursor-default"
+              >
+                <span className="text-[13px] font-bold text-brand-deep">Caption dan link</span>
+                <ChevronDown
+                  className={`h-4 w-4 text-brand-deep transition-transform md:hidden ${captionOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <div className={`${captionOpen ? "block" : "hidden"} md:block`}>
+                <p className="mt-2 whitespace-pre-line break-words text-xs leading-relaxed text-ink-700">{caption}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => copy("caption")}>
+                    {copied === "caption" ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {copied === "caption" ? "Tersalin" : "Salin caption"}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => copy("link")}>
+                    {copied === "link" ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {copied === "link" ? "Tersalin" : "Salin link"}
+                  </Button>
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-ink-500">
+                  Tempel link di stiker link Instagram Story atau bio TikTok supaya teman bisa langsung membukanya.
+                </p>
+              </div>
+            </section>
           </div>
 
-          {/* Export / Share Buttons */}
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <Button
-              variant="secondary"
-              onClick={handleDownload}
-              disabled={exporting}
-              className="flex-1"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Unduh PNG
+          <footer className="flex shrink-0 gap-2.5 border-t border-ink-100 bg-surface px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 md:px-7 md:pb-6">
+            <Button variant="secondary" size="lg" onClick={download} disabled={busy !== null} className="flex-1">
+              {busy === "download" ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
+              Unduh
             </Button>
-            <Button
-              variant="primary"
-              onClick={handleNativeShare}
-              disabled={exporting}
-              className="flex-1"
-            >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
-              Bagikan Sekarang
+            <Button variant="primary" size="lg" onClick={share} disabled={busy !== null} className="flex-[1.4]">
+              {busy === "share" ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              Bagikan
             </Button>
-          </div>
-        </div>
+          </footer>
+        </section>
       </div>
     </div>
   );
