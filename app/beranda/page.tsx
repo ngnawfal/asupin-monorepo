@@ -113,7 +113,7 @@ function KpiCard({
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { location, isAuthenticated, authReady, toast, user } = useApp();
+  const { isAuthenticated, toast, user } = useApp();
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,13 +125,15 @@ export default function DashboardPage() {
   const [todayMood, setTodayMood] = useState<MoodLevel | null | undefined>(
     undefined
   );
+  const [timelineVersion, setTimelineVersion] = useState(0);
+  const [recentVersion, setRecentVersion] = useState(0);
 
   const fetchSummary = useCallback(async () => {
     if (!isAuthenticated) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getDashboardSummary(location.lat, location.lng);
+      const data = await api.getDashboardSummary();
       setSummary(data);
     } catch (err) {
       if (err instanceof ApiError && err.code === "PROFILE_REQUIRED") {
@@ -145,13 +147,13 @@ export default function DashboardPage() {
       setLoading(false);
       setSettled(true);
     }
-  }, [isAuthenticated, location.lat, location.lng, router]);
+  }, [isAuthenticated, router]);
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated) return;
+    if (!isAuthenticated) return;
     let cancelled = false;
     api
-      .getDashboardSummary(location.lat, location.lng)
+      .getDashboardSummary()
       .then((data) => {
         if (cancelled) return;
         setSummary(data);
@@ -176,7 +178,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, isAuthenticated, location.lat, location.lng, router]);
+  }, [isAuthenticated, router]);
 
   const refreshMood = useCallback(() => {
     api.getMoods(1).then(
@@ -186,8 +188,19 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (authReady && isAuthenticated) refreshMood();
-  }, [authReady, isAuthenticated, refreshMood]);
+    if (isAuthenticated) refreshMood();
+  }, [isAuthenticated, refreshMood]);
+
+  const handlePickLogged = useCallback(() => {
+    setTimelineVersion((v) => v + 1);
+    setRecentVersion((v) => v + 1);
+    void fetchSummary();
+  }, [fetchSummary]);
+
+  const handleRecentLogged = useCallback(() => {
+    setTimelineVersion((v) => v + 1);
+    void fetchSummary();
+  }, [fetchSummary]);
 
   function handleQuickSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -456,10 +469,10 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12 xl:items-start">
           <div className="contents xl:col-span-8 xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
             <div className="order-1 min-w-0 xl:order-none">
-              <PickForMe onLogged={fetchSummary} footer={quickSearch} />
+              <PickForMe onLogged={handlePickLogged} footer={quickSearch} />
             </div>
             <div className="order-4 min-w-0 xl:order-none">
-              <MealTimeline refreshKey={summary?.consumed.entries} />
+              <MealTimeline refreshKey={timelineVersion} />
             </div>
 
             {summary?.tip && (
@@ -494,8 +507,8 @@ export default function DashboardPage() {
 
             <RecentMeals
               className="order-6 xl:order-none"
-              refreshKey={summary?.consumed.entries}
-              onLogged={fetchSummary}
+              refreshKey={recentVersion}
+              onLogged={handleRecentLogged}
             />
           </div>
 

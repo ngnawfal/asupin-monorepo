@@ -200,7 +200,7 @@ function getBreathPhaseAt(elapsedSec: number) {
 }
 
 function KondisiContent() {
-  const { profile, isAuthenticated, authReady, getFreshLocation } = useApp();
+  const { profile, isAuthenticated } = useApp();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
@@ -359,8 +359,7 @@ function KondisiContent() {
     setLoading(true);
     setError(null);
     try {
-      const loc = await getFreshLocation();
-      const data = await api.getDashboardSummary(loc.lat, loc.lng);
+      const data = await api.getDashboardSummary();
       setSummary(data);
     } catch (err) {
       setError(
@@ -369,15 +368,14 @@ function KondisiContent() {
     } finally {
       setLoading(false);
     }
-  }, [getFreshLocation, isAuthenticated]);
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated) return;
+    if (!isAuthenticated) return;
     let cancelled = false;
     void (async () => {
       try {
-        const loc = await getFreshLocation();
-        const data = await api.getDashboardSummary(loc.lat, loc.lng);
+        const data = await api.getDashboardSummary();
         if (!cancelled) {
           setSummary(data);
           setError(null);
@@ -395,7 +393,7 @@ function KondisiContent() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, isAuthenticated, getFreshLocation]);
+  }, [isAuthenticated]);
 
   const gender = profile?.body.gender ?? "male";
 

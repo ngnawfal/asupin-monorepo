@@ -51,23 +51,26 @@ export function RecentMeals({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const dates = Array.from({ length: DAYS_BACK }, (_, i) => isoDaysAgo(i));
+    const settled = await Promise.allSettled(
+      dates.map((d) => api.getTrackerLogs(d))
+    );
     const seen = new Set<string>();
     const out: TrackerLog[] = [];
     let anyOk = false;
-    for (let i = 0; i < DAYS_BACK && out.length < LIMIT; i++) {
-      try {
-        const res = await api.getTrackerLogs(isoDaysAgo(i));
-        anyOk = true;
-        const sorted = [...res.logs].sort((a, b) => b.eaten_at.localeCompare(a.eaten_at));
-        for (const log of sorted) {
-          if (seen.has(log.id)) continue;
-          seen.add(log.id);
-          out.push(log);
-          if (out.length >= LIMIT) break;
-        }
-      } catch {
-        if (i === 0) break;
+    for (const res of settled) {
+      if (res.status !== "fulfilled") continue;
+      anyOk = true;
+      const sorted = [...res.value.logs].sort((a, b) =>
+        b.eaten_at.localeCompare(a.eaten_at)
+      );
+      for (const log of sorted) {
+        if (seen.has(log.id)) continue;
+        seen.add(log.id);
+        out.push(log);
+        if (out.length >= LIMIT) break;
       }
+      if (out.length >= LIMIT) break;
     }
     setFailed(!anyOk);
     setItems(out);

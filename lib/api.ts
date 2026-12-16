@@ -186,6 +186,8 @@ interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>;
 }
 
+const inflightGets = new Map<string, Promise<unknown>>();
+
 async function request<T>(
   path: string,
   options: RequestOptions = {},
@@ -205,74 +207,96 @@ async function request<T>(
     if (qs) url += `?${qs}`;
   }
 
-  const headers: Record<string, string> = {};
-  if (!isFormData && body !== undefined) {
-    headers["Content-Type"] = "application/json";
+  const dedupeKey =
+    method === "GET" && !isRetry && body === undefined
+      ? `${auth ? "1" : "0"}:${url}`
+      : null;
+
+  if (dedupeKey) {
+    const existing = inflightGets.get(dedupeKey);
+    if (existing) return existing as Promise<T>;
   }
 
-  if (auth) {
-    const { accessToken } = getStoredTokens();
-    if (accessToken) {
-      headers["Authorization"] = `Bearer ${accessToken}`;
+  const run = async (): Promise<T> => {
+    const headers: Record<string, string> = {};
+    if (!isFormData && body !== undefined) {
+      headers["Content-Type"] = "application/json";
     }
-  }
 
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method,
-      headers,
-      body: isFormData
-        ? (body as FormData)
-        : body !== undefined
-          ? JSON.stringify(body)
-          : undefined,
-    });
-  } catch {
-    throw new ApiError(0, {
-      code: "NETWORK_ERROR",
-      message:
-        "Tidak dapat terhubung ke server Asupin. Periksa koneksi internet kamu.",
-    });
-  }
-
-  if (res.status === 401 && auth && !isRetry) {
-    const newToken = await refreshAccessToken();
-    if (newToken) {
-      return request<T>(path, options, true);
-    }
-    clearAuthSession();
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("asupin:unauthorized"));
-    }
-  }
-
-  if (res.status === 204) {
-    return undefined as T;
-  }
-
-  let json: unknown;
-  try {
-    json = await res.json();
-  } catch {
-    throw new ApiError(res.status, {
-      code: "INVALID_RESPONSE",
-      message: `Server mengembalikan status ${res.status}`,
-    });
-  }
-
-  if (!res.ok) {
-    const err = json as ApiErrorResponse;
-    throw new ApiError(
-      res.status,
-      err?.error || {
-        code: "HTTP_ERROR",
-        message: `Permintaan gagal (${res.status})`,
+    if (auth) {
+      const { accessToken } = getStoredTokens();
+      if (accessToken) {
+        headers["Authorization"] = `Bearer ${accessToken}`;
       }
-    );
-  }
+    }
 
-  return (json as ApiSuccessResponse<T>).data;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers,
+        body: isFormData
+          ? (body as FormData)
+          : body !== undefined
+            ? JSON.stringify(body)
+            : undefined,
+      });
+    } catch {
+      throw new ApiError(0, {
+        code: "NETWORK_ERROR",
+        message:
+          "Tidak dapat terhubung ke server Asupin. Periksa koneksi internet kamu.",
+      });
+    }
+
+    if (res.status === 401 && auth && !isRetry) {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        return request<T>(path, options, true);
+      }
+      clearAuthSession();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("asupin:unauthorized"));
+      }
+    }
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      throw new ApiError(res.status, {
+        code: "INVALID_RESPONSE",
+        message: `Server mengembalikan status ${res.status}`,
+      });
+    }
+
+    if (!res.ok) {
+      const err = json as ApiErrorResponse;
+      throw new ApiError(
+        res.status,
+        err?.error || {
+          code: "HTTP_ERROR",
+          message: `Permintaan gagal (${res.status})`,
+        }
+      );
+    }
+
+    return (json as ApiSuccessResponse<T>).data;
+  };
+
+  if (!dedupeKey) return run();
+
+  const promise = run().finally(() => {
+    if (inflightGets.get(dedupeKey) === promise) {
+      inflightGets.delete(dedupeKey);
+    }
+  });
+  inflightGets.set(dedupeKey, promise);
+  return promise;
 }
 
 /**
