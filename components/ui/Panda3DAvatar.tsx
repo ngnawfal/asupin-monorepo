@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import type { Gender } from "@/lib/types";
 
@@ -44,6 +50,10 @@ export const BACKDROP_CLASSES: Record<BackdropTheme, string> = {
 
 
 type HitZone = "head" | "belly" | "arm" | "foot" | "none";
+
+export interface Panda3DAvatarHandle {
+  captureSnapshot: () => string | null;
+}
 
 interface Panda3DAvatarProps {
   gender: Gender;
@@ -118,18 +128,29 @@ function damp(current: number, target: number, lambda: number, dt: number): numb
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
 
-export function Panda3DAvatar({
-  gender,
-  condition,
-  breathingCue = "off",
-  customization = DEFAULT_CUSTOMIZATION,
-  userName,
-  actionTrigger,
-  className = "",
-  onPoke,
-  children,
-}: Panda3DAvatarProps) {
+export const Panda3DAvatar = forwardRef<
+  Panda3DAvatarHandle,
+  Panda3DAvatarProps
+>(function Panda3DAvatar(
+  {
+    gender,
+    condition,
+    breathingCue = "off",
+    customization = DEFAULT_CUSTOMIZATION,
+    userName,
+    actionTrigger,
+    className = "",
+    onPoke,
+    children,
+  },
+  ref
+) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const captureFnRef = useRef<(() => string | null) | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    captureSnapshot: () => captureFnRef.current?.() ?? null,
+  }));
   const stateRef = useRef({
     gender,
     condition,
@@ -187,6 +208,7 @@ export function Panda3DAvatar({
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
+        preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       });
     } catch {
@@ -1377,7 +1399,17 @@ export function Panda3DAvatar({
 
     animate();
 
+    captureFnRef.current = () => {
+      try {
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL("image/png");
+      } catch {
+        return null;
+      }
+    };
+
     return () => {
+      captureFnRef.current = null;
       cancelAnimationFrame(rafId);
       canvasEl.removeEventListener("pointermove", onCanvasPointerMove);
       canvasEl.removeEventListener("pointerdown", onCanvasPointerDown);
@@ -1482,4 +1514,4 @@ export function Panda3DAvatar({
       {children}
     </div>
   );
-}
+});
