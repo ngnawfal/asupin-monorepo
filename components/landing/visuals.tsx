@@ -1,57 +1,7 @@
 import { Camera, Check, ShieldCheck, Shuffle, Sparkles, Wind, X } from "lucide-react";
-import Image from "next/image";
-import dashboardShot from "@/public/images/landing/app-beranda.webp";
-import scanShot from "@/public/images/landing/app-scan.webp";
 
 /* Illustrations for the landing page, made of the app's own UI shapes. Decorative: every visual
  * is aria-hidden and the surrounding text carries the meaning. Numbers are example data. */
-
-/**
- * Hero visual: real screenshots of the running app (not a drawn mockup) taken as a guest on
- * asupin.nawf.dev: the dashboard in a browser frame and the Quick Food Scan result on a phone.
- * The scanned photo is a Pexels image (see public/images/CREDITS.md). Retake them when the UI changes.
- */
-export function HeroShowcase() {
-  return (
-    <div className="relative mx-auto w-full max-w-[760px] sm:pb-16 lg:-mr-8 xl:-mr-16">
-      <div
-        aria-hidden="true"
-        className="tint-mint absolute inset-x-0 bottom-0 top-10 rounded-[40px] max-sm:bottom-6 max-sm:top-6 sm:inset-x-6"
-      />
-
-      <div className="relative hidden overflow-hidden rounded-2xl bg-surface shadow-float ring-1 ring-ink-200/80 sm:block">
-        <div className="flex h-9 items-center gap-3 border-b border-ink-100 bg-ink-50 px-3.5" aria-hidden="true">
-          <span className="flex gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-ink-200" />
-            <span className="h-2.5 w-2.5 rounded-full bg-ink-200" />
-            <span className="h-2.5 w-2.5 rounded-full bg-ink-200" />
-          </span>
-          <span className="mx-auto flex h-6 w-full max-w-[240px] items-center justify-center rounded-full bg-surface text-[11px] text-ink-500 ring-1 ring-ink-100">
-            asupin.nawf.dev
-          </span>
-          <span className="w-[42px]" />
-        </div>
-        <Image
-          src={dashboardShot}
-          alt="Beranda Asupin: kalori dan protein hari ini, sisa budget, dan tombol Pilihkan aku"
-          priority
-          sizes="(min-width: 1024px) 600px, 90vw"
-          className="h-auto w-full"
-        />
-      </div>
-
-      <div className="relative mx-auto w-[260px] rounded-[36px] bg-ink-950 p-1.5 shadow-float sm:absolute sm:-bottom-0 sm:right-5 sm:mx-0 sm:w-[31%] sm:rounded-[30px]">
-        <Image
-          src={scanShot}
-          alt="Hasil Scan Makanan di HP: Nasi Padang, 904 kkal, peringatan Medical Guard, dan tombol konfirmasi"
-          priority
-          sizes="(min-width: 640px) 200px, 260px"
-          className="h-auto w-full rounded-[30px] sm:rounded-[24px]"
-        />
-      </div>
-    </div>
-  );
-}
 
 export function PickVisual() {
   return (

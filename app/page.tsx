@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import {
   BadgeAlert,
+  CircleAlert,
   CloudRain,
   HeartPulse,
   LifeBuoy,
@@ -20,16 +21,8 @@ import { LogoMark } from "@/components/ds";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
 import { CountUp, Reveal } from "@/components/landing/Motion";
-import {
-  CalmVisual,
-  ChatVisual,
-  GuardVisual,
-  HeroShowcase,
-  MapVisual,
-  PickVisual,
-  PlanVisual,
-  ReportVisual,
-} from "@/components/landing/visuals";
+import { CalmVisual, ChatVisual, GuardVisual, MapVisual, PickVisual, PlanVisual, ReportVisual } from "@/components/landing/visuals";
+import heroPhoto from "@/public/images/hero-makan-sehat.webp";
 import marketPhoto from "@/public/images/pasar-sayur.webp";
 import joggingPhoto from "@/public/images/jogging.webp";
 
@@ -272,48 +265,78 @@ export default function LandingPage() {
       <main id="konten" className="flex-1">
         {/* Hero */}
         <section className="px-3 pt-3" aria-labelledby="hero-title">
-          <div className="relative overflow-hidden rounded-[32px] bg-surface card-raise">
+          <div className="relative isolate flex min-h-[760px] overflow-hidden rounded-[32px] shadow-float sm:min-h-[720px] lg:min-h-[min(780px,calc(100svh-6.5rem))]">
+            <Image
+              src={heroPhoto}
+              alt="Dua teman tertawa di warung, satu menyuapkan tomat dan selada ke yang lain"
+              fill
+              priority
+              placeholder="blur"
+              sizes="100vw"
+              className="-z-20 object-cover object-[82%_20%] lg:object-[50%_32%]"
+            />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-forest/95 via-forest/45 to-forest/5" />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-lime/30 blur-3xl"
+              className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-forest/75 via-forest/10 to-transparent lg:block"
             />
-            <div
-              className={`${CONTAINER} relative grid items-center gap-12 pb-14 pt-12 sm:pt-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10 lg:py-20`}
-            >
-              <div className="anim-rise">
-                <span className="inline-flex h-8 items-center gap-2 rounded-full bg-brand-soft px-3 text-[12px] font-semibold text-brand-deep">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-                  Untuk mahasiswa dan anak kos
-                </span>
-                <h1
-                  id="hero-title"
-                  className="mt-5 text-balance text-[44px] font-semibold leading-[1.04] tracking-[-0.04em] text-ink-950 sm:text-[56px] lg:text-[64px]"
-                >
-                  Makan aman, hemat, <span className="text-brand">dan tenang.</span>
-                </h1>
-                <p className="mt-5 max-w-[500px] text-base leading-relaxed text-ink-600 sm:text-[17px]">
-                  Asupin memilihkan menu dekat kampus yang pas dengan budget dan kondisi kesehatanmu, mengecek gizinya lewat foto, lalu
-                  menemanimu saat hari terasa berat.
+
+            {/* the scan, as the app sees this photo; an estimate, so labelled as one */}
+            <div aria-hidden="true" className="absolute left-[65%] top-[37%] hidden lg:block">
+              <span className="relative flex h-3.5 w-3.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime opacity-70 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-3.5 w-3.5 rounded-full border-2 border-white bg-lime" />
+              </span>
+              <div className="glass ml-3 mt-3 rounded-2xl !bg-forest/40 px-3.5 py-2.5 text-white">
+                <p className="text-[13px] font-semibold">Tomat + selada</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-white/80">
+                  <CircleAlert className="h-3 w-3 shrink-0" strokeWidth={2} />
+                  sekitar 45 kkal, perkiraan
                 </p>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <StartButton />
-                  <SignUpLink />
+              </div>
+            </div>
+
+            <div className={`${CONTAINER} relative flex flex-col justify-between gap-16 py-8 sm:py-12 lg:py-14`}>
+              <span className="glass anim-rise inline-flex h-9 w-fit items-center gap-2 rounded-full !bg-forest/40 px-3.5 text-[13px] font-medium text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
+                Untuk mahasiswa dan anak kos
+              </span>
+
+              <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
+                <div className="anim-rise" style={{ "--d": "100ms" } as CSSProperties}>
+                  <h1
+                    id="hero-title"
+                    className="text-balance text-[44px] font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-[64px] lg:text-[80px]"
+                  >
+                    Makan aman, hemat, <span className="text-lime">dan tenang.</span>
+                  </h1>
+                  <p className="mt-5 max-w-[520px] text-base leading-relaxed text-white/85 sm:text-[17px]">
+                    Asupin memilihkan menu dekat kampus yang pas dengan budget dan kondisi kesehatanmu, mengecek gizinya lewat foto, lalu
+                    menemanimu saat hari terasa berat.
+                  </p>
+                  <div className="mt-8 flex flex-wrap items-center gap-3">
+                    <StartButton variant="lime" />
+                    <SignUpLink variant="glass" />
+                  </div>
+                  <p className="mt-4 inline-flex items-center gap-2 text-[13px] text-white/70">
+                    <ShieldCheck className="h-4 w-4 text-lime" strokeWidth={1.75} aria-hidden="true" />
+                    Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
+                  </p>
                 </div>
-                <p className="mt-4 inline-flex items-center gap-2 text-[13px] text-ink-500">
-                  <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                  Gratis, tanpa daftar. Akun tamu dihapus otomatis dalam 24 jam.
-                </p>
-                <dl className="mt-10 grid max-w-[520px] grid-cols-3 gap-4 border-t border-ink-200/70 pt-6">
+
+                <dl
+                  className="glass anim-rise grid grid-cols-3 gap-3 rounded-3xl p-4 text-white lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-white/15 lg:p-2"
+                  style={{ "--d": "200ms" } as CSSProperties}
+                >
                   {HERO_STATS.map((s) => (
-                    <div key={s.label}>
-                      <dd className="num text-[28px] font-medium leading-none tracking-[-0.03em] text-ink-950">{s.value}</dd>
-                      <dt className="mt-2 text-[13px] leading-snug text-ink-500">{s.label}</dt>
+                    <div key={s.label} className="lg:flex lg:items-baseline lg:gap-4 lg:px-3 lg:py-3.5">
+                      <dd className="num text-[26px] font-medium leading-none tracking-[-0.03em] lg:w-[84px] lg:shrink-0 lg:text-[32px]">
+                        {s.value}
+                      </dd>
+                      <dt className="mt-2 text-[12px] leading-snug text-white/75 lg:mt-0 lg:text-[13px]">{s.label}</dt>
                     </div>
                   ))}
                 </dl>
-              </div>
-              <div className="anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
-                <HeroShowcase />
               </div>
             </div>
           </div>
