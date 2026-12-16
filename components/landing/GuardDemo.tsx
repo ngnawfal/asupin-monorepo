@@ -168,7 +168,7 @@ export function GuardDemo() {
               key={m.name}
               className={`rounded-2xl p-4 transition-colors ${m.status === "hidden" ? "bg-ink-50" : "bg-surface card-raise"}`}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
                 <div className="min-w-0">
                   <p
                     className={`text-[15px] font-semibold tracking-[-0.01em] ${m.status === "hidden" ? "text-ink-500 line-through" : "text-ink-950"}`}

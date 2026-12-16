@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { BadgeAlert, Check, LifeBuoy, Lock, Plus, Stethoscope, type LucideIcon } from "lucide-react";
 import { ButtonLink, LogoMark } from "@/components/ds";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
+import { MobileMenu } from "@/components/landing/MobileMenu";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
 import { CountUp, Reveal } from "@/components/landing/Motion";
@@ -209,7 +210,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 px-3 pt-3">
         <nav
           aria-label="Navigasi utama"
-          className="glass-light mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-full pl-2 pr-2 shadow-card"
+          className="glass-light relative mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-full pl-2 pr-2 shadow-card max-lg:!bg-white/95"
         >
           <Link href="/" className={`flex items-center gap-2.5 rounded-full pr-2 ${FOCUS}`} aria-label="Asupin, ke halaman utama">
             <LogoMark size={40} />
@@ -227,7 +228,10 @@ export default function LandingPage() {
               </li>
             ))}
           </ul>
-          <NavActions />
+          <div className="flex items-center gap-1">
+            <NavActions />
+            <MobileMenu items={NAV} />
+          </div>
         </nav>
       </header>
 
@@ -391,7 +395,7 @@ export default function LandingPage() {
                 <div aria-hidden="true" className="h-36">
                   {step.visual}
                 </div>
-                <div className="mt-12">
+                <div className="mt-6 md:mt-12">
                   <h3 className="text-[26px] font-light tracking-[-0.03em] text-ink-950">{step.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-700">{step.body}</p>
                 </div>
@@ -495,11 +499,16 @@ export default function LandingPage() {
               </div>
             </Reveal>
             {TRUST.map((t, i) => (
-              <Reveal as="article" key={t.title} delay={(i + 1) * 80} className="flex flex-col rounded-[28px] bg-surface p-6 card-raise">
+              <Reveal
+                as="article"
+                key={t.title}
+                delay={(i + 1) * 80}
+                className="flex gap-4 rounded-[28px] bg-surface p-5 card-raise sm:flex-col sm:gap-0 sm:p-6"
+              >
                 <span className="tint-mint flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
                   <t.icon className="h-5 w-5 text-forest" strokeWidth={1.75} aria-hidden="true" />
                 </span>
-                <div className="mt-16 lg:mt-auto lg:pt-10">
+                <div className="sm:mt-16 lg:mt-auto lg:pt-10">
                   <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-ink-950 lg:min-h-[2lh]">{t.title}</h3>
                   <p className="mt-1.5 text-[14px] leading-relaxed text-ink-600">{t.body}</p>
                 </div>

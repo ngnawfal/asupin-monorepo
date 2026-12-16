@@ -92,7 +92,7 @@ export function NavActions() {
       {!signedIn && (
         <Link
           href="/login"
-          className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-ink-800 transition-colors hover:bg-ink-100/70 ${FOCUS}`}
+          className={`hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-ink-800 transition-colors hover:bg-ink-100/70 sm:inline-flex ${FOCUS}`}
         >
           Masuk
         </Link>
