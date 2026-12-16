@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Share2,
   Shuffle,
   Sparkles,
   Square,
@@ -33,10 +34,12 @@ import {
   type EyewearType,
   type HeadAccessory,
   type OutfitType,
+  type Panda3DAvatarHandle,
   type PandaActionType,
   type PandaCondition,
   type PandaCustomization,
 } from "@/components/ui/Panda3DAvatar";
+import { NutritionShareModal } from "@/components/ui/NutritionShareModal";
 import { api, ApiError } from "@/lib/api";
 import { formatRupiah } from "@/lib/format";
 import type { DashboardSummary } from "@/lib/types";
@@ -200,7 +203,10 @@ function getBreathPhaseAt(elapsedSec: number) {
 }
 
 function KondisiContent() {
-  const { profile, isAuthenticated } = useApp();
+  const { profile, isAuthenticated, getFreshLocation, toast } = useApp();
+  const pandaRef = useRef<Panda3DAvatarHandle | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareSnapshot, setShareSnapshot] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
@@ -423,11 +429,18 @@ function KondisiContent() {
     previewMode === "auto" ? liveCondition : previewMode;
   const meta = CONDITION_META[activeCondition];
 
+  function openShareModal() {
+    const snap = pandaRef.current?.captureSnapshot() ?? null;
+    setShareSnapshot(snap);
+    setShareOpen(true);
+  }
+
   return (
     <AppShell fitScreen>
       {/* Full-page interactive Panda Stage — always visible, synced with Atur Napas */}
       <div className="relative min-h-0 w-full flex-1">
         <Panda3DAvatar
+          ref={pandaRef}
           gender={gender}
           condition={activeCondition}
           breathingCue={activeBreathingCue}
@@ -501,6 +514,15 @@ function KondisiContent() {
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${decorOpen ? "bg-forest text-white" : "bg-white/80 text-ink-800 ring-1 ring-ink-100 hover:bg-white"}`}
                 >
                   <Palette className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={openShareModal}
+                  aria-label="Bagikan kalori & pose panda ke TikTok / IG"
+                  title="Share ke TikTok / IG"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand bg-brand text-white hover:bg-brand-deep"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -946,6 +968,22 @@ function KondisiContent() {
           </div>
         </Panda3DAvatar>
       </div>
+
+      <NutritionShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        userName={profile?.name ?? undefined}
+        consumedCalories={consumedCal}
+        targetCalories={targetCal}
+        proteinG={summary?.consumed.protein_g ?? 0}
+        carbsG={summary?.consumed.carbs_g ?? 0}
+        fatG={summary?.consumed.fat_g ?? 0}
+        remainingBudgetIdr={remainingBudget}
+        condition={activeCondition}
+        pandaSnapshotUrl={shareSnapshot}
+        onRetakeSnapshot={() => pandaRef.current?.captureSnapshot() ?? null}
+        onNotify={(msg, type) => toast(msg, type)}
+      />
     </AppShell>
   );
 }
