@@ -91,9 +91,9 @@ const NAV_BTN =
 /** Display-only meal slot, read from the local hour the food was eaten. */
 function slotFromTime(iso: string): Slot {
   const h = new Date(iso).getHours();
-  if (Number.isNaN(h) || h >= 21) return "Camilan";
+  if (Number.isNaN(h) || h >= 22 || h < 4) return "Camilan";
   if (h < 11) return "Pagi";
-  if (h < 15) return "Siang";
+  if (h < 17) return "Siang";
   return "Malam";
 }
 

@@ -47,9 +47,9 @@ const SLOT_ICON: Record<string, LucideIcon> = {
 
 /** Display-only meal slot from the local hour (same rule as the tracker page). */
 function slotFromHour(h: number): string {
-  if (Number.isNaN(h) || h >= 21) return "Camilan";
+  if (Number.isNaN(h) || h >= 22 || h < 4) return "Camilan";
   if (h < 11) return "Pagi";
-  if (h < 15) return "Siang";
+  if (h < 17) return "Siang";
   return "Malam";
 }
 
