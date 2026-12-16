@@ -24,7 +24,7 @@ import {
   CalmVisual,
   ChatVisual,
   GuardVisual,
-  HeroPhone,
+  HeroShowcase,
   MapVisual,
   PickVisual,
   PlanVisual,
@@ -278,7 +278,7 @@ export default function LandingPage() {
               className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-lime/30 blur-3xl"
             />
             <div
-              className={`${CONTAINER} relative grid items-center gap-12 pb-14 pt-12 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10 lg:py-20`}
+              className={`${CONTAINER} relative grid items-center gap-12 pb-14 pt-12 sm:pt-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10 lg:py-20`}
             >
               <div className="anim-rise">
                 <span className="inline-flex h-8 items-center gap-2 rounded-full bg-brand-soft px-3 text-[12px] font-semibold text-brand-deep">
@@ -313,7 +313,7 @@ export default function LandingPage() {
                 </dl>
               </div>
               <div className="anim-rise" style={{ "--d": "120ms" } as CSSProperties}>
-                <HeroPhone />
+                <HeroShowcase />
               </div>
             </div>
           </div>
