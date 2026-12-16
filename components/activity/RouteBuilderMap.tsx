@@ -8,6 +8,7 @@ import type { RouteCoord } from "@/lib/types";
 
 interface RouteBuilderMapProps {
   center: [number, number];
+  currentLocation?: { lat: number; lng: number } | null;
   waypoints: RouteCoord[];
   routePoints: RouteCoord[];
   onAddPoint: (coord: RouteCoord) => void;
@@ -30,6 +31,7 @@ function makePinIcon(index: number, total: number): L.DivIcon {
 
 export function RouteBuilderMap({
   center,
+  currentLocation = null,
   waypoints,
   routePoints,
   onAddPoint,
@@ -41,9 +43,14 @@ export function RouteBuilderMap({
   const bgPolyRef = useRef<L.Polyline | null>(null);
   const fgPolyRef = useRef<L.Polyline | null>(null);
   const markersRef = useRef<L.Marker[]>([]);
+  const userDotRef = useRef<L.CircleMarker | null>(null);
   const onAddRef = useRef(onAddPoint);
   const onMoveRef = useRef(onMovePoint);
   const didInitialFitRef = useRef(false);
+  const centerLat = center[0];
+  const centerLng = center[1];
+  const curLat = currentLocation?.lat ?? null;
+  const curLng = currentLocation?.lng ?? null;
 
   useEffect(() => {
     onAddRef.current = onAddPoint;
@@ -93,6 +100,7 @@ export function RouteBuilderMap({
       bgPolyRef.current = null;
       fgPolyRef.current = null;
       markersRef.current = [];
+      userDotRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -101,8 +109,35 @@ export function RouteBuilderMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || waypoints.length > 0) return;
-    map.setView(center, 15);
-  }, [center, waypoints.length]);
+    const target: [number, number] =
+      curLat !== null && curLng !== null ? [curLat, curLng] : [centerLat, centerLng];
+    map.setView(target, 15);
+  }, [centerLat, centerLng, curLat, curLng, waypoints.length]);
+
+  // Show user's current blue dot while drawing a route
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (curLat === null || curLng === null) {
+      if (userDotRef.current) {
+        userDotRef.current.remove();
+        userDotRef.current = null;
+      }
+      return;
+    }
+    if (!userDotRef.current) {
+      userDotRef.current = L.circleMarker([curLat, curLng], {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2.5,
+        fillColor: "#2563eb",
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(map);
+    } else {
+      userDotRef.current.setLatLng([curLat, curLng]);
+    }
+  }, [curLat, curLng]);
 
   // Update polyline + draggable waypoint pins
   useEffect(() => {

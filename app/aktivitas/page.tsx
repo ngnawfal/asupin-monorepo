@@ -15,6 +15,7 @@ import {
   Footprints,
   History,
   Loader2,
+  LocateFixed,
   MapPin,
   Mountain,
   Navigation,
@@ -131,6 +132,8 @@ export default function AktivitasPage() {
   const [movingSec, setMovingSec] = useState(0);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [livePos, setLivePos] = useState<{ lat: number; lng: number; acc: number; ts: number } | null>(null);
+  const [recenterNonce, setRecenterNonce] = useState(0);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [sessionTitle, setSessionTitle] = useState("");
   const [sessionNotes, setSessionNotes] = useState("");
@@ -157,6 +160,7 @@ export default function AktivitasPage() {
   // Refs for stable GPS callbacks
   const startedAtRef = useRef<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const livePosRef = useRef<{ lat: number; lng: number; acc: number; ts: number } | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const lastKeptPointRef = useRef<TrackPoint | null>(null);
   const lastRefAltRef = useRef<number | null>(null);
@@ -302,6 +306,40 @@ export default function AktivitasPage() {
     };
   }, [stopGpsWatch, releaseWakeLock]);
 
+  // Passive live GPS lock while idle on Record or Routes tab so the user immediately sees
+  // their pulsing blue dot on the map before pressing MULAI.
+  useEffect(() => {
+    if (recState !== "idle" || (tab !== "record" && tab !== "routes")) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+
+    const id = navigator.geolocation.watchPosition(
+      (pos) => {
+        const next = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy,
+          ts: pos.timestamp,
+        };
+        livePosRef.current = next;
+        setLivePos(next);
+        setGpsAccuracy(Math.round(pos.coords.accuracy));
+        setGpsError(null);
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError(
+            "Izin lokasi ditolak. Aktifkan izin GPS di browser agar titik & jalur lari terlihat di peta."
+          );
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(id);
+    };
+  }, [recState, tab]);
+
   const startRecording = (overrideType?: ActivityType) => {
     if (overrideType) {
       setActivityType(overrideType);
@@ -316,14 +354,30 @@ export default function AktivitasPage() {
     setTab("record");
     setJustSavedSession(null);
     setGpsError(null);
-    setPoints([]);
     setDistanceM(0);
     setElevationGainM(0);
     setElapsedSec(0);
     setMovingSec(0);
-    lastKeptPointRef.current = null;
     lastRefAltRef.current = null;
     startedAtRef.current = new Date().toISOString();
+
+    // Seed initial Start point immediately if we already have a passive GPS lock
+    const existing = livePosRef.current;
+    if (existing && existing.acc <= 250) {
+      const seedPt: TrackPoint = {
+        lat: existing.lat,
+        lng: existing.lng,
+        alt: null,
+        acc: existing.acc,
+        ts: existing.ts,
+      };
+      lastKeptPointRef.current = seedPt;
+      setPoints([seedPt]);
+    } else {
+      lastKeptPointRef.current = null;
+      setPoints([]);
+    }
+
     setRecState("recording");
     recStateRef.current = "recording";
     acquireWakeLock();
@@ -332,11 +386,22 @@ export default function AktivitasPage() {
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude, altitude, accuracy } = pos.coords;
+        const nextLive = { lat: latitude, lng: longitude, acc: accuracy, ts: pos.timestamp };
+        livePosRef.current = nextLive;
+        setLivePos(nextLive);
         setGpsAccuracy(Math.round(accuracy));
-        setGpsError(null);
 
         if (recStateRef.current !== "recording") return;
-        if (accuracy > 55) return;
+
+        const prev = lastKeptPointRef.current;
+        const maxAcc = prev ? 120 : 250;
+        if (accuracy > maxAcc) {
+          setGpsError(
+            `Sinyal GPS lemah (±${Math.round(accuracy)}m). Pindah ke area terbuka agar jalur terekam akurat.`
+          );
+          return;
+        }
+        setGpsError(null);
 
         const pt: TrackPoint = {
           lat: latitude,
@@ -349,7 +414,6 @@ export default function AktivitasPage() {
           ts: pos.timestamp || Date.now(),
         };
 
-        const prev = lastKeptPointRef.current;
         if (!prev) {
           lastKeptPointRef.current = pt;
           if (pt.alt !== null && pt.alt !== undefined) {
@@ -360,11 +424,12 @@ export default function AktivitasPage() {
         }
 
         const segM = haversineMeters(prev.lat, prev.lng, pt.lat, pt.lng);
-        if (segM < 2.5) return;
+        const minSegM = accuracy <= 25 ? 1.5 : 3.0;
+        if (segM < minSegM) return;
 
         const dtSec = Math.max(0.5, (pt.ts - prev.ts) / 1000);
         const maxSpeed = ACTIVITY_META[activityTypeRef.current].maxSpeedMps;
-        if (segM / dtSec > maxSpeed && segM > 25) return;
+        if (segM / dtSec > maxSpeed && segM > 30) return;
 
         lastKeptPointRef.current = pt;
         setDistanceM((d) => d + segM);
@@ -841,11 +906,24 @@ export default function AktivitasPage() {
                 <RunMap
                   points={points}
                   guidePoints={guideRoute?.points}
+                  currentLocation={livePos}
                   center={[location.lat, location.lng]}
+                  recenterNonce={recenterNonce}
                   heightClass="h-[52dvh] min-h-[320px] max-h-[560px] sm:h-[440px]"
                   frameClass=""
-                zoomControl={false}
+                  zoomControl={false}
                 />
+              )}
+              {recState === "idle" && (
+                <button
+                  type="button"
+                  onClick={() => setRecenterNonce((n) => n + 1)}
+                  aria-label="Pusatkan peta ke posisi saya"
+                  title="Pusatkan ke posisi saya"
+                  className={`press absolute right-3 bottom-9 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface/95 text-ink-900 shadow-card ring-1 ring-ink-100 hover:bg-surface cursor-pointer ${FOCUS}`}
+                >
+                  <LocateFixed className="h-[18px] w-[18px] text-brand" aria-hidden="true" />
+                </button>
               )}
               <div className="pointer-events-none absolute inset-x-3 top-3 z-10 space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -940,12 +1018,23 @@ export default function AktivitasPage() {
               <RunMap
                 points={points}
                 guidePoints={guideRoute?.points}
+                currentLocation={livePos}
                 center={[location.lat, location.lng]}
+                recenterNonce={recenterNonce}
                 live={recState === "recording"}
                 heightClass="h-full"
                 frameClass=""
                 zoomControl={false}
               />
+              <button
+                type="button"
+                onClick={() => setRecenterNonce((n) => n + 1)}
+                aria-label="Pusatkan peta ke posisi saya"
+                title="Pusatkan ke posisi saya"
+                className={`press absolute right-3 bottom-10 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface/95 text-ink-900 shadow-card ring-1 ring-ink-100 hover:bg-surface cursor-pointer ${FOCUS}`}
+              >
+                <LocateFixed className="h-5 w-5 text-brand" aria-hidden="true" />
+              </button>
               <div className="pointer-events-none absolute inset-x-3 top-[max(12px,env(safe-area-inset-top))] z-10 flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold shadow-card ${
@@ -1201,6 +1290,7 @@ export default function AktivitasPage() {
         {tab === "routes" && (
           <RouteBuilderPanel
             center={[location.lat, location.lng]}
+            currentLocation={livePos}
             locationLabel={location.label}
             weightKg={weightKg}
             burnTargetKcal={rec?.burn_target_kcal || 0}

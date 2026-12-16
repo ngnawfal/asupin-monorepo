@@ -87,6 +87,7 @@ function toTrackPoints(pts: RouteCoord[]): TrackPoint[] {
 
 interface RouteBuilderPanelProps {
   center: [number, number];
+  currentLocation?: { lat: number; lng: number } | null;
   locationLabel: string;
   weightKg: number;
   burnTargetKcal: number;
@@ -104,6 +105,7 @@ interface RouteBuilderPanelProps {
 
 export function RouteBuilderPanel({
   center,
+  currentLocation = null,
   locationLabel,
   weightKg,
   burnTargetKcal,
@@ -449,6 +451,7 @@ export function RouteBuilderPanel({
 
         <RouteBuilderMap
           center={center}
+          currentLocation={currentLocation}
           waypoints={waypoints}
           routePoints={activePolyline}
           onAddPoint={handleAddPoint}
