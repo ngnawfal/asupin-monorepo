@@ -1,0 +1,26 @@
+{
+  "poses": {
+    "happy": {
+      "src": "/panda-render/panda-happy.webp",
+      "width": 1500,
+      "height": 2000
+    },
+    "hungry": {
+      "src": "/panda-render/panda-hungry.webp",
+      "width": 1500,
+      "height": 2000
+    },
+    "broke": {
+      "src": "/panda-render/panda-broke.webp",
+      "width": 1500,
+      "height": 2000
+    },
+    "sick": {
+      "src": "/panda-render/panda-sick.webp",
+      "width": 1500,
+      "height": 2000
+    }
+  },
+  "source": "Blender 4.2 Cycles, procedural",
+  "generated": "2026-12-16"
+}
