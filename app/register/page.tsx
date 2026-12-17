@@ -15,6 +15,7 @@ import {
   AuthField,
   AuthLayout,
   GuestOption,
+  ACCOUNT_STEPS,
   ProgressSteps,
   authInputClass,
   authLinkClass,
@@ -158,7 +159,7 @@ export default function RegisterPage() {
       }
     >
       <div className="mb-6">
-        <ProgressSteps steps={["Akun", "Profil gizi"]} current={0} />
+        <ProgressSteps steps={ACCOUNT_STEPS} current={0} />
       </div>
 
       <AuthError message={errorMsg} />

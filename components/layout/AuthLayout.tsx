@@ -195,6 +195,9 @@ export function AuthDivider({ children = "atau" }: { children?: ReactNode }) {
   );
 }
 
+/** Satu urutan untuk seluruh pembuatan akun: daftar, lalu tiga langkah profil di onboarding. */
+export const ACCOUNT_STEPS = ["Akun", "Tubuh", "Aktivitas & tujuan", "Kesehatan"];
+
 /** Pill segments with labels: done = brand with a check, current = half-filled, upcoming = track. */
 export function ProgressSteps({
   steps,

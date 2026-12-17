@@ -33,6 +33,7 @@ import {
   AuthFieldError,
   AuthLayout,
   CORAL_TEXT,
+  ACCOUNT_STEPS,
   ProgressSteps,
   authInputClass,
 } from "@/components/layout/AuthLayout";
@@ -255,7 +256,7 @@ export default function OnboardingPage() {
       title="Lengkapi profil gizimu"
     >
       <div className="mb-6">
-        <ProgressSteps steps={STEPS} current={step} />
+        <ProgressSteps steps={ACCOUNT_STEPS} current={step + 1} />
       </div>
 
       <AuthError message={errorMsg} />
