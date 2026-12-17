@@ -13,6 +13,8 @@ export type LogoTone = "dark" | "light";
 
 const FOREST = "#0F2A1D";
 const LIME = "#C3EC4A";
+/** Pure lime vanishes on white, so the wordmark dot is a deeper lime on light surfaces. */
+const DOT_ON_LIGHT = "#7DBB2B";
 
 /** The crown and leaves are cut out of a solid fill with a mask, which is how the lime leaf gets its clear gap. */
 function SymbolBody({ uid, tone }: { uid: string; tone: LogoTone }) {
@@ -93,7 +95,10 @@ export function LogoMark({
   );
 }
 
-/** Symbol plus the "asupin" wordmark with its lime dot, as one lockup (228 x 58). `height` sets the size. */
+/**
+ * Symbol plus the "asupin" wordmark with its lime dot, as one lockup (218 x 58). `height` sets the size.
+ * The symbol is drawn about 1.45x larger than on the logo sheet so the broccoli and leaves stay readable next to the text.
+ */
 export function LogoLockup({
   height = 32,
   tone = "dark",
@@ -107,17 +112,17 @@ export function LogoLockup({
   const ink = tone === "light" ? "#FFFFFF" : FOREST;
   return (
     <svg
-      viewBox="0 0 228 58"
+      viewBox="0 0 218 58"
       height={height}
-      width={(height * 228) / 58}
+      width={(height * 218) / 58}
       className={`shrink-0 ${className}`}
       aria-hidden="true"
       focusable="false"
     >
-      <g transform="translate(0, 1) scale(0.875)">
+      <g transform="translate(0, 4) scale(1.45) translate(-13.8, -11.9)">
         <SymbolBody uid={uid} tone={tone} />
       </g>
-      <g transform="translate(56, 0)">
+      <g transform="translate(54, 0)">
         <g stroke={ink} strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" fill="none">
           <circle cx="21" cy="29" r="10.5" />
           <line x1="31.5" y1="18.5" x2="31.5" y2="39.5" />
@@ -130,7 +135,7 @@ export function LogoLockup({
           <line x1="140.5" y1="18.5" x2="140.5" y2="39.5" />
           <path d="M140.5 28 C140.5 21.8 144.8 18.5 150.2 18.5 C155.6 18.5 159.5 22 159.5 28 L159.5 39.5" />
         </g>
-        <circle cx="128.5" cy="9.5" r="3.2" fill={LIME} />
+        <circle cx="128.5" cy="9" r="4.2" fill={tone === "light" ? LIME : DOT_ON_LIGHT} />
       </g>
     </svg>
   );

@@ -460,7 +460,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: CardData, opts: C
   }
   const lockup = light ? assets.lockupOnLight : assets.lockupOnDark;
   const lockupH = 68;
-  if (lockup) ctx.drawImage(lockup, L.pad, L.topY, (lockupH * 228) / 58, lockupH);
+  if (lockup) ctx.drawImage(lockup, L.pad, L.topY, (lockupH * 218) / 58, lockupH);
   ctx.restore();
 
   if (!L.side) {
