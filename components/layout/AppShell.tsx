@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { LogoMark } from "@/components/ds/LogoMark";
-import { useApp } from "@/components/providers/AppProvider";
+import { displayLocationLabel, useApp } from "@/components/providers/AppProvider";
 import { LocationModal } from "@/components/ui/LocationModal";
 import { startTour } from "@/components/guide/FirstRun";
 import { formatRupiah, displayEmail } from "@/lib/format";
@@ -426,7 +426,7 @@ export function AppShell({
 
         <div className="mx-4 mb-2">
           <LocationPill
-            label={location.label}
+            label={displayLocationLabel(location)}
             locating={locating}
             onChange={() => setLocationModalOpen(true)}
           />
@@ -576,13 +576,13 @@ export function AppShell({
             data-tour="location"
             onClick={() => setLocationModalOpen(true)}
             disabled={locating}
-            aria-label={`Lokasi: ${location.label}. Ubah lokasi`}
+            aria-label={`Lokasi: ${displayLocationLabel(location)}. Ubah lokasi`}
             className={`press ml-auto flex h-10 min-w-0 items-center gap-1.5 rounded-full bg-surface pl-1 pr-3.5 text-[13px] font-medium text-ink-950 ring-1 ring-ink-100 cursor-pointer disabled:cursor-wait ${FOCUS_CANVAS}`}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
               <MapPin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
             </span>
-            <span className="truncate">{locating ? "Mencari…" : location.label}</span>
+            <span className="truncate">{locating ? "Mencari…" : displayLocationLabel(location)}</span>
           </button>
 
           <Link href="/profil" aria-label={`Profil ${displayName}`} className={`shrink-0 rounded-full ${FOCUS_CANVAS}`}>
@@ -696,7 +696,7 @@ export function AppShell({
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+20px)]">
               <LocationPill
-                label={location.label}
+                label={displayLocationLabel(location)}
                 locating={locating}
                 onChange={() => {
                   setSheetOpen(false);
