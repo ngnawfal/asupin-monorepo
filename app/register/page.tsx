@@ -7,6 +7,8 @@ import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApp } from "@/components/providers/AppProvider";
 import { buttonClass } from "@/components/ds";
+import { GOOGLE_CLIENT_ID, GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { useGoogleLogin } from "@/components/auth/useGoogleLogin";
 import {
   AuthDivider,
   AuthError,
@@ -51,6 +53,14 @@ export default function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Set once this page routes on its own, so the "already signed in" redirect does not race it.
   const navigatingRef = useRef(false);
+
+  const google = useGoogleLogin({
+    onStart: () => {
+      setErrorMsg(null);
+      setFieldErrors({});
+    },
+    onError: setErrorMsg,
+  });
 
   useEffect(() => {
     if (authReady && isAuthenticated && !navigatingRef.current) {
@@ -130,7 +140,7 @@ export default function RegisterPage() {
     }
   }
 
-  const busy = submitting || guestLoading;
+  const busy = submitting || guestLoading || google.loading;
   const describedBy = (field: Field) => (fieldErrors[field] ? `reg-${field}-error` : undefined);
 
   return (
@@ -265,9 +275,14 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <AuthDivider>atau lihat dulu</AuthDivider>
+      <AuthDivider>{GOOGLE_CLIENT_ID ? "atau" : "atau lihat dulu"}</AuthDivider>
 
-      <GuestOption id="reg-guest-note" busy={busy} loading={guestLoading} onClick={handleGuest} />
+      <div className="space-y-3">
+        {GOOGLE_CLIENT_ID && (
+          <GoogleSignIn mode="signup" busy={google.loading} onCredential={google.submit} />
+        )}
+        <GuestOption id="reg-guest-note" busy={busy} loading={guestLoading} onClick={handleGuest} />
+      </div>
     </AuthLayout>
   );
 }

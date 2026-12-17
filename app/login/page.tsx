@@ -7,6 +7,8 @@ import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApp } from "@/components/providers/AppProvider";
 import { buttonClass } from "@/components/ds";
+import { GOOGLE_CLIENT_ID, GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { useGoogleLogin } from "@/components/auth/useGoogleLogin";
 import {
   AuthDivider,
   AuthError,
@@ -37,6 +39,14 @@ export default function LoginPage() {
   const [guestLoading, setGuestLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const google = useGoogleLogin({
+    onStart: () => {
+      setErrorMsg(null);
+      setFieldErrors({});
+    },
+    onError: setErrorMsg,
+  });
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
@@ -94,7 +104,7 @@ export default function LoginPage() {
     }
   }
 
-  const busy = loading || guestLoading;
+  const busy = loading || guestLoading || google.loading;
 
   return (
     <AuthLayout
@@ -176,7 +186,12 @@ export default function LoginPage() {
 
       <AuthDivider>atau</AuthDivider>
 
-      <GuestOption id="guest-note" busy={busy} loading={guestLoading} onClick={handleGuest} />
+      <div className="space-y-3">
+        {GOOGLE_CLIENT_ID && (
+          <GoogleSignIn mode="signin" busy={google.loading} onCredential={google.submit} />
+        )}
+        <GuestOption id="guest-note" busy={busy} loading={guestLoading} onClick={handleGuest} />
+      </div>
     </AuthLayout>
   );
 }

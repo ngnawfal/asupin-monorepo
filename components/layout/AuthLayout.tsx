@@ -79,7 +79,7 @@ export function AuthLayout({
   photo?: keyof typeof PHOTOS;
 }) {
   const shot = PHOTOS[photo];
-  const column = narrow ? "max-w-[420px]" : "max-w-[540px]";
+  const column = narrow ? "max-w-[400px]" : "max-w-[540px]";
 
   return (
     <div className="flex min-h-dvh w-full flex-col bg-forest lg:grid lg:h-dvh lg:grid-cols-2 lg:gap-3 lg:overflow-hidden lg:bg-transparent lg:p-3">
