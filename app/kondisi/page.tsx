@@ -203,7 +203,7 @@ function getBreathPhaseAt(elapsedSec: number) {
 }
 
 function KondisiContent() {
-  const { profile, isAuthenticated, getFreshLocation, toast } = useApp();
+  const { profile, isAuthenticated, toast } = useApp();
   const pandaRef = useRef<Panda3DAvatarHandle | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareSnapshot, setShareSnapshot] = useState<string | null>(null);
