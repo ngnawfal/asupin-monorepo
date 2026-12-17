@@ -24,7 +24,7 @@ export function StartButton({
   variant?: ButtonVariant;
   className?: string;
 }) {
-  const { authReady, isAuthenticated, setSessionFromAuth, applyPolinesLocation, toast } = useApp();
+  const { authReady, isAuthenticated, setSessionFromAuth, toast } = useApp();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -42,7 +42,6 @@ export function StartButton({
     try {
       const res = await api.guestLogin();
       setSessionFromAuth(res);
-      applyPolinesLocation();
       toast(res.notice || `Selamat datang, ${res.user.name}!`, res.notice ? "info" : "success");
       router.push("/beranda");
     } catch (err) {

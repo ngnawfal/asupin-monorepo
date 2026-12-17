@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ export const DEMO_LOCATION: UserLocation = {
   mode: "demo",
 };
 
-// Kampus Politeknik Negeri Semarang: lokasi untuk akses tamu dan demo juri.
+// Kampus Politeknik Negeri Semarang: cadangan kalau GPS tidak tersedia, ditolak, atau di luar Indonesia.
 export const POLINES_LOCATION: UserLocation = {
   lat: -7.0526,
   lng: 110.4354,
@@ -63,7 +64,6 @@ interface AppContextValue {
   getFreshLocation: () => Promise<UserLocation>;
   setCustomLocation: (lat: number, lng: number, label: string) => void;
   useDemoLocation: () => void;
-  applyPolinesLocation: () => void;
   toast: (message: string, type?: "success" | "error" | "info") => void;
 }
 
@@ -377,14 +377,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toast("Menggunakan lokasi Area Demo (Semarang).", "info");
   }, [toast]);
 
-  const applyPolinesLocation = useCallback(() => {
-    setLocation(POLINES_LOCATION);
+  // Lokasi awal = lokasi asli (GPS). Dijalankan sekali per sesi tab begitu pengguna masuk ke aplikasi,
+  // dan hanya kalau pengguna belum memilih lokasi sendiri. Polines hanya cadangan; nilai Polines
+  // yang tersimpan dari versi lama dianggap belum dipilih, supaya tidak terkunci selamanya.
+  const initialGpsTried = useRef(false);
+  useEffect(() => {
+    if (!authReady || !user || initialGpsTried.current) return;
+    initialGpsTried.current = true;
+    let hasChoice = false;
     try {
-      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(POLINES_LOCATION));
+      const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as UserLocation;
+        hasChoice = !(saved.mode === "demo" && saved.label === POLINES_LOCATION.label);
+      }
+      if (sessionStorage.getItem("asupin_gps_tried")) hasChoice = true;
+      sessionStorage.setItem("asupin_gps_tried", "1");
     } catch {
-      // ignore storage errors
+      // storage unavailable: just try GPS once
     }
-  }, []);
+    if (hasChoice) return;
+
+    const fallback = () => {
+      setLocation(POLINES_LOCATION);
+      try {
+        localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(POLINES_LOCATION));
+      } catch {
+        // ignore storage errors
+      }
+    };
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      fallback();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const inIndonesia = latitude >= -11 && latitude <= 6 && longitude >= 95 && longitude <= 141;
+        if (inIndonesia) applyGpsCoords(latitude, longitude, false);
+        else fallback();
+      },
+      fallback,
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 }
+    );
+  }, [authReady, user, applyGpsCoords]);
 
   // Service worker (cache aset statis + push). Hanya di produksi atau jika diaktifkan manual.
   useEffect(() => {
@@ -427,7 +463,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getFreshLocation,
         setCustomLocation,
         useDemoLocation,
-        applyPolinesLocation,
         toast,
       }}
     >

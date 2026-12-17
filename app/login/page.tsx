@@ -28,7 +28,6 @@ export default function LoginPage() {
     isAuthenticated,
     authReady,
     setSessionFromAuth,
-    applyPolinesLocation,
     toast,
   } = useApp();
 
@@ -83,7 +82,6 @@ export default function LoginPage() {
     try {
       const res = await api.guestLogin();
       setSessionFromAuth(res);
-      applyPolinesLocation();
       toast(
         res.notice || `Selamat datang, ${res.user.name}!`,
         res.notice ? "info" : "success"

@@ -38,7 +38,6 @@ export default function RegisterPage() {
     isAuthenticated,
     authReady,
     setSessionFromAuth,
-    applyPolinesLocation,
     toast,
   } = useApp();
 
@@ -120,7 +119,6 @@ export default function RegisterPage() {
       const res = await api.guestLogin();
       navigatingRef.current = true;
       setSessionFromAuth(res);
-      applyPolinesLocation();
       toast(
         res.notice || `Selamat datang, ${res.user.name}!`,
         res.notice ? "info" : "success"
