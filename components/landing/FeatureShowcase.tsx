@@ -225,6 +225,7 @@ export function FeatureShowcase() {
 
       <div
         id="fitur-panel"
+        data-fx="open"
         role="tabpanel"
         aria-labelledby={`fitur-tab-${FEATURES[active].key}`}
         className="relative order-1 isolate aspect-[4/5] overflow-hidden rounded-[28px] bg-forest sm:aspect-[4/3] lg:order-2 lg:aspect-auto lg:min-h-[560px]"

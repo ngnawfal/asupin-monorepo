@@ -275,6 +275,18 @@ body {
   }
 }
 
+/* Lenis smooth scroll (landing). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
 /* Scroll reveal (landing): <Reveal> sets data-shown once the block enters the viewport. */
 .reveal {
   opacity: 0;

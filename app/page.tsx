@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { BadgeAlert, Check, LifeBuoy, Lock, Plus, Stethoscope, type LucideIcon } from "lucide-react";
 import { ButtonLink, LogoLockup, LogoMark } from "@/components/ds";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
@@ -9,6 +9,7 @@ import { MobileMenu } from "@/components/landing/MobileMenu";
 import { GuardDemo } from "@/components/landing/GuardDemo";
 import { NavActions, SignUpLink, StartButton } from "@/components/landing/LandingActions";
 import { CountUp, Reveal } from "@/components/landing/Motion";
+import { ScrollStage } from "@/components/landing/ScrollStage";
 import heroPhoto from "@/public/images/hero-makan-sehat.webp";
 import nasiPhoto from "@/public/images/nasi-lauk.webp";
 import saladPhoto from "@/public/images/login-salad.webp";
@@ -234,10 +235,13 @@ export default function LandingPage() {
         </nav>
       </header>
 
-      <main id="konten" className="flex-1">
+      <ScrollStage id="konten" className="flex-1">
         {/* Hero */}
         <section className="px-3 pt-3" aria-labelledby="hero-title">
-          <div className="relative isolate flex min-h-[720px] overflow-hidden rounded-[32px] shadow-float lg:min-h-[min(760px,calc(100svh-6.5rem))]">
+          <div
+            data-fx="hero"
+            className="relative isolate flex min-h-[720px] overflow-hidden rounded-[32px] shadow-float lg:min-h-[min(760px,calc(100svh-6.5rem))]"
+          >
             <Image
               src={heroPhoto}
               alt="Dua teman tertawa di warung, satu menyuapkan tomat dan selada ke yang lain"
@@ -317,7 +321,7 @@ export default function LandingPage() {
         <section className={`${CONTAINER} pb-14 sm:pb-24`} aria-labelledby="jalur-title">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] lg:items-end lg:gap-14">
             <Reveal>
-              <h2 id="jalur-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[44px]">
+              <h2 id="jalur-title" data-fx="title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[44px]">
                 <span className="block font-light">Makan sehat,</span>
                 <span className="block font-light">dirancang untuk</span>
                 <span className="block font-semibold text-brand">kebutuhanmu.</span>
@@ -326,20 +330,21 @@ export default function LandingPage() {
                 Entah sekadar bingung mau makan apa di tanggal tua, atau harus menjaga maag dan alergi, Asupin punya jalurnya.
               </p>
             </Reveal>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div data-deck className="relative grid gap-4 md:grid-cols-2">
               {PATHS.map((path, i) => (
-                <Reveal
-                  as="article"
+                <article
+                  data-card
                   key={path.title}
-                  delay={i * 100}
-                  className="relative isolate flex min-h-[460px] flex-col justify-end overflow-hidden rounded-3xl p-6 text-white"
+                  style={{ "--i": i } as CSSProperties}
+                  className="relative isolate flex min-h-[460px] flex-col justify-end overflow-hidden rounded-3xl p-6 text-white max-md:sticky max-md:top-[calc(5.5rem+var(--i)*0.75rem)]"
                 >
                   <Image
                     src={path.photo}
                     alt={path.alt}
                     fill
                     placeholder="blur"
-                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, 100vw"
+                    sizes="(min-width: 1024px) 380px, (min-width: 768px) 45vw, 100vw"
+                    data-fx="zoom"
                     className="-z-20 object-cover"
                   />
                   <div aria-hidden="true" className={`absolute inset-0 -z-10 ${path.overlay}`} />
@@ -353,7 +358,7 @@ export default function LandingPage() {
                     ))}
                   </ul>
                   <div className="mt-6">{path.cta}</div>
-                </Reveal>
+                </article>
               ))}
             </div>
           </div>
@@ -362,7 +367,7 @@ export default function LandingPage() {
         {/* Features */}
         <section id="fitur" className={`${CONTAINER} scroll-mt-24 pb-16 sm:pb-28`} aria-labelledby="fitur-title">
           <Reveal className="mb-10 grid gap-6 lg:mb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-            <h2 id="fitur-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+            <h2 id="fitur-title" data-fx="title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
               <span className="block font-light">Satu aplikasi,</span>
               <span className="block font-semibold">
                 dari lapar sampai <span className="text-brand">tenang.</span>
@@ -378,18 +383,18 @@ export default function LandingPage() {
         {/* How it works */}
         <section id="cara-kerja" className={`${CONTAINER} scroll-mt-24 pb-16 sm:pb-28`} aria-labelledby="cara-title">
           <Reveal>
-            <h2 id="cara-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+            <h2 id="cara-title" data-fx="title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
               <span className="font-light">Mulai dalam </span>
               <span className="font-semibold text-brand">satu menit.</span>
             </h2>
           </Reveal>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div data-deck="shuffle" className="relative mt-10 grid gap-4 md:grid-cols-3">
             {STEPS.map((step, i) => (
-              <Reveal
-                as="article"
+              <article
+                data-card
                 key={step.title}
-                delay={i * 100}
-                className={`${step.tint} flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7`}
+                style={{ "--i": i } as CSSProperties}
+                className={`${step.tint} flex flex-col overflow-hidden rounded-[28px] p-6 shadow-card sm:p-7 max-md:sticky max-md:top-[calc(5.5rem+var(--i)*0.75rem)]`}
               >
                 <div aria-hidden="true" className="h-36">
                   {step.visual}
@@ -398,17 +403,17 @@ export default function LandingPage() {
                   <h3 className="text-[26px] font-light tracking-[-0.03em] text-ink-950">{step.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-700">{step.body}</p>
                 </div>
-              </Reveal>
+              </article>
             ))}
           </div>
         </section>
 
         {/* Medical Guard */}
         <section id="medical-guard" className="scroll-mt-24 px-3" aria-labelledby="guard-title">
-          <div className="surface-forest relative overflow-hidden rounded-[32px] py-16 text-white shadow-float sm:py-24">
+          <div data-fx="open" className="surface-forest relative overflow-hidden rounded-[32px] py-16 text-white shadow-float sm:py-24">
             <div className={CONTAINER}>
               <Reveal className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-                <h2 id="guard-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] sm:text-[48px]">
+                <h2 id="guard-title" data-fx="title" className="text-[34px] leading-[1.08] tracking-[-0.035em] sm:text-[48px]">
                   <span className="block font-light">Kondisimu,</span>
                   <span className="block font-semibold text-lime">aturanmu.</span>
                 </h2>
@@ -437,7 +442,7 @@ export default function LandingPage() {
         {/* Data & trust */}
         <section id="keamanan" className={`${CONTAINER} scroll-mt-24 py-16 sm:py-28`} aria-labelledby="keamanan-title">
           <Reveal className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-            <h2 id="keamanan-title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
+            <h2 id="keamanan-title" data-fx="title" className="text-[34px] leading-[1.08] tracking-[-0.035em] text-ink-950 sm:text-[48px]">
               <span className="block font-light">Data nyata,</span>
               <span className="block font-semibold">
                 dirancang <span className="text-brand">hati-hati.</span>
@@ -542,7 +547,7 @@ export default function LandingPage() {
 
         {/* Final CTA */}
         <section className="px-3" aria-labelledby="cta-title">
-          <Reveal className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
+          <div data-fx="open" className="surface-forest relative overflow-hidden rounded-[32px] shadow-float">
             <div
               aria-hidden="true"
               className="absolute inset-y-0 right-0 hidden w-[62%] [mask-image:linear-gradient(to_right,transparent,black_55%)] md:block"
@@ -560,6 +565,7 @@ export default function LandingPage() {
                 <LogoMark size={48} tone="light" />
                 <h2
                   id="cta-title"
+                  data-fx="title"
                   className="mt-6 text-balance text-[32px] font-light leading-[1.1] tracking-[-0.03em] text-white sm:text-[44px]"
                 >
                   Mulai makan lebih <span className="text-lime">tenang</span> hari ini.
@@ -573,9 +579,9 @@ export default function LandingPage() {
                 <SignUpLink variant="glass" />
               </div>
             </div>
-          </Reveal>
+          </div>
         </section>
-      </main>
+      </ScrollStage>
 
       {/* Footer */}
       <footer className={`${CONTAINER} py-12`}>
