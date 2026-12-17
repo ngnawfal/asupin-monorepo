@@ -100,6 +100,27 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Tokens live in localStorage, which "clear cookies" does not touch. A marker cookie (no secret in
+ * it) ties the session to cookies: when the visitor clears them, the stored session is treated as
+ * gone and removed, so clearing cookies really signs them out.
+ */
+const SESSION_COOKIE = "asupin_session";
+const SESSION_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 30;
+
+function hasSessionCookie(): boolean {
+  return document.cookie.split("; ").some((c) => c.startsWith(`${SESSION_COOKIE}=`));
+}
+
+function setSessionCookie() {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${SESSION_COOKIE}=1; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE_S}; SameSite=Lax${secure}`;
+}
+
+function clearSessionCookie() {
+  document.cookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 export function getStoredTokens(): {
   accessToken: string | null;
   refreshToken: string | null;
@@ -107,14 +128,18 @@ export function getStoredTokens(): {
   if (typeof window === "undefined") {
     return { accessToken: null, refreshToken: null };
   }
-  return {
-    accessToken: localStorage.getItem(STORAGE_KEYS.accessToken),
-    refreshToken: localStorage.getItem(STORAGE_KEYS.refreshToken),
-  };
+  const accessToken = localStorage.getItem(STORAGE_KEYS.accessToken);
+  const refreshToken = localStorage.getItem(STORAGE_KEYS.refreshToken);
+  if ((accessToken || refreshToken) && !hasSessionCookie()) {
+    clearAuthSession();
+    return { accessToken: null, refreshToken: null };
+  }
+  return { accessToken, refreshToken };
 }
 
 export function getStoredUser(): AuthUser | null {
   if (typeof window === "undefined") return null;
+  if (!hasSessionCookie()) return null;
   const raw = localStorage.getItem(STORAGE_KEYS.user);
   if (!raw) return null;
   try {
@@ -135,6 +160,7 @@ export function saveAuthSession(
   if (user) {
     localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
   }
+  setSessionCookie();
 }
 
 export function clearAuthSession() {
@@ -142,6 +168,7 @@ export function clearAuthSession() {
   localStorage.removeItem(STORAGE_KEYS.accessToken);
   localStorage.removeItem(STORAGE_KEYS.refreshToken);
   localStorage.removeItem(STORAGE_KEYS.user);
+  clearSessionCookie();
 }
 
 let refreshPromise: Promise<string | null> | null = null;

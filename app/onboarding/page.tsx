@@ -125,7 +125,7 @@ const NO_SPIN =
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { authReady, isAuthenticated, refreshProfile, toast } = useApp();
+  const { authReady, isAuthenticated, refreshProfile, logout, toast } = useApp();
 
   useEffect(() => {
     if (authReady && !isAuthenticated) {
@@ -590,6 +590,17 @@ export default function OnboardingPage() {
             )}
           </button>
         </div>
+        <p className="mt-5 text-center text-[13px] text-ink-500">
+          Belum mau lanjut?{" "}
+          <button
+            type="button"
+            onClick={() => void logout()}
+            disabled={submitting}
+            className="font-medium text-ink-700 underline decoration-ink-300 underline-offset-4 transition-colors hover:text-ink-950 disabled:opacity-50"
+          >
+            Nanti saja, keluar
+          </button>
+        </p>
       </form>
     </AuthLayout>
   );

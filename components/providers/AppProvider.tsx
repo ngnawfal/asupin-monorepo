@@ -121,12 +121,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       return p;
     } catch (err) {
-      // The admin panel works without a nutrition profile.
-      if (
-        err instanceof ApiError &&
-        err.code === "PROFILE_REQUIRED" &&
-        !window.location.pathname.startsWith("/admin")
-      ) {
+      // Only app pages push people into onboarding. The landing, sign-in and sign-up pages, the public
+      // share page and the admin panel (which works without a nutrition profile) stay reachable, so
+      // someone who stopped halfway is not dragged back every time they open the site.
+      const path = window.location.pathname;
+      const isPublicPath =
+        path === "/" ||
+        ["/login", "/register", "/share", "/onboarding", "/admin"].some(
+          (p) => path === p || path.startsWith(`${p}/`)
+        );
+      if (err instanceof ApiError && err.code === "PROFILE_REQUIRED" && !isPublicPath) {
         router.push("/onboarding");
       }
       return null;
