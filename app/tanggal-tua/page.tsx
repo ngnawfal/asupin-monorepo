@@ -38,6 +38,8 @@ export default function TanggalTuaPage() {
   const [error, setError] = useState<string | null>(null);
   const [minBudgetNeeded, setMinBudgetNeeded] = useState<number | null>(null);
   const [loggingKey, setLoggingKey] = useState<string | null>(null);
+  /** Id of the recipe whose steps are open; only one at a time. */
+  const [openRecipe, setOpenRecipe] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return;
@@ -431,11 +433,12 @@ export default function TanggalTuaPage() {
                         <ul className="space-y-2">
                           {day.meals.map((meal, idx) => {
                             const key = `${day.day}-${meal.slot}-${idx}`;
+                            const steps = meal.kind === "recipe" ? (meal.steps ?? []) : [];
+                            const recipeId = `${plan.plan_id}-${key}`;
+                            const recipeOpen = openRecipe === recipeId;
                             return (
-                              <li
-                                key={key}
-                                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-surface p-3 shadow-card sm:grid-cols-[8.5rem_minmax(0,1fr)_auto_auto] sm:gap-x-4 sm:rounded-full sm:py-2 sm:pl-2 sm:pr-2"
-                              >
+                              <li key={key}>
+                              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-surface p-3 shadow-card sm:grid-cols-[8.5rem_minmax(0,1fr)_auto_auto] sm:gap-x-4 sm:rounded-full sm:py-2 sm:pl-2 sm:pr-2">
                                 <div className="order-1">
                                   <SlotChip slot={meal.slot} />
                                 </div>
@@ -461,6 +464,21 @@ export default function TanggalTuaPage() {
                                       {meal.nutrition.carbs_g.toFixed(1)} · L{" "}
                                       {meal.nutrition.fat_g.toFixed(1)} g
                                     </span>
+                                    {steps.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setOpenRecipe(recipeOpen ? null : recipeId)}
+                                        aria-expanded={recipeOpen}
+                                        aria-controls={`resep-${recipeId}`}
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-brand-deep transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                      >
+                                        {recipeOpen ? "Tutup resep" : "Lihat resep"}
+                                        <ChevronDown
+                                          className={`h-3.5 w-3.5 transition-transform ${recipeOpen ? "rotate-180" : ""}`}
+                                          aria-hidden="true"
+                                        />
+                                      </button>
+                                    )}
                                   </p>
                                 </div>
                                 <span className="num order-2 text-right text-[17px] font-medium tracking-[-0.02em] text-ink-950 sm:order-3">
@@ -481,6 +499,39 @@ export default function TanggalTuaPage() {
                                   )}
                                   Catat
                                 </Button>
+                              </div>
+                              {recipeOpen && (
+                                <div
+                                  id={`resep-${recipeId}`}
+                                  className="anim-rise mt-2 rounded-2xl bg-mint-soft p-4 sm:ml-[9.5rem]"
+                                >
+                                  <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold text-ink-800">
+                                    <ChefHat className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Cara masak
+                                    {meal.needs_rice_cooker && (
+                                      <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-600">
+                                        Pakai rice cooker
+                                      </span>
+                                    )}
+                                  </p>
+                                  <ol className="space-y-2.5">
+                                    {steps.map((step, stepIdx) => (
+                                      <li key={stepIdx} className="flex gap-3 text-[13px] leading-snug text-ink-800">
+                                        <span
+                                          className="num mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest text-[11px] font-semibold text-lime"
+                                          aria-hidden="true"
+                                        >
+                                          {stepIdx + 1}
+                                        </span>
+                                        <span>{step}</span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  <p className="mt-3 text-[11px] text-ink-500">
+                                    Takaran, harga, dan gizi adalah perkiraan.
+                                  </p>
+                                </div>
+                              )}
                               </li>
                             );
                           })}

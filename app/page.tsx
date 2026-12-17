@@ -157,7 +157,7 @@ const FACTS = [
   { value: 300, suffix: "+", label: "tempat makan di Semarang", source: "Google Maps, OpenStreetMap, katalog" },
   { value: 1140, suffix: "+", label: "data pangan lokal", source: "Tabel Komposisi Pangan Indonesia (TKPI)" },
   { value: 14, suffix: "", label: "kondisi dan alergi dijaga", source: "23 aturan Medical Guard" },
-  { value: 23, suffix: "", label: "resep hemat anak kos", source: "untuk Mode Tanggal Tua" },
+  { value: 47, suffix: "", label: "resep hemat anak kos", source: "untuk Mode Tanggal Tua" },
 ];
 
 const TRUST: { icon: LucideIcon; title: string; body: ReactNode }[] = [

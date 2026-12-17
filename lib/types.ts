@@ -394,6 +394,9 @@ export interface SurvivalMeal {
   title: string;
   price_idr: number;
   nutrition: Nutrition;
+  /** Cooking steps for `recipe` meals; missing or empty for warung menus and older saved plans. */
+  steps?: string[];
+  needs_rice_cooker?: boolean;
 }
 
 export interface SurvivalDay {
