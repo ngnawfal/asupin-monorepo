@@ -213,7 +213,7 @@ export default function LandingPage() {
           className="glass-light relative mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-full pl-2 pr-2 shadow-card max-lg:!bg-white/95"
         >
           <Link href="/" className={`flex items-center gap-2.5 rounded-full pr-2 ${FOCUS}`} aria-label="Asupin, ke halaman utama">
-            <LogoLockup height={40} />
+            <LogoLockup height={40} className="!h-8 !w-auto sm:!h-10" />
           </Link>
           <ul className="hidden items-center gap-1 lg:flex">
             {NAV.map((item) => (
@@ -628,8 +628,16 @@ export default function LandingPage() {
             </p>
           </div>
         </div>
-        <div className="flex flex-col gap-2 pt-6 text-[13px] text-ink-500 sm:flex-row sm:justify-between">
-          <p>© 2026 Asupin</p>
+        <div className="flex flex-col gap-3 pt-6 text-[13px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <p>© 2026 Asupin</p>
+            <Link href="/privasi" className={`rounded hover:text-ink-950 ${FOCUS}`}>
+              Kebijakan Privasi
+            </Link>
+            <Link href="/syarat" className={`rounded hover:text-ink-950 ${FOCUS}`}>
+              Syarat
+            </Link>
+          </div>
           <p>Saran gizi bersifat umum dan bukan diagnosis medis.</p>
         </div>
       </footer>

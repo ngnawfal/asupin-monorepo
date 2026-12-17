@@ -124,7 +124,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const path = window.location.pathname;
       const isPublicPath =
         path === "/" ||
-        ["/login", "/register", "/share", "/onboarding", "/admin"].some(
+        ["/login", "/register", "/share", "/privasi", "/syarat", "/onboarding", "/admin"].some(
           (p) => path === p || path.startsWith(`${p}/`)
         );
       if (err instanceof ApiError && err.code === "PROFILE_REQUIRED" && !isPublicPath) {
