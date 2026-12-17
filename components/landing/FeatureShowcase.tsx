@@ -87,7 +87,7 @@ const FEATURES: Feature[] = [
   {
     key: "scan",
     title: "Scan makanan",
-    body: "Foto piringmu, Asupin mengenali 387 jenis makanan dan menghitung perkiraan gizinya. Salah tebak? Pilih yang benar dalam dua ketukan.",
+    body: "Foto piringmu, Asupin mengenali 388 jenis makanan dan menghitung perkiraan gizinya. Salah tebak? Pilih yang benar dalam dua ketukan.",
     photo: scanPhoto,
     alt: "Tangan memotret hidangan Indonesia di meja dengan ponsel",
     position: "object-[50%_55%]",
