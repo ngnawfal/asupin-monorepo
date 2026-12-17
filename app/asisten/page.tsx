@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/MedicalBadge";
 import { PlaceCoverCard, PlaceImage } from "@/components/ui/PlaceImage";
 import { LogMenuModal, type LoggableMenu } from "@/components/ui/LogMenuModal";
-import { BowlMascotAvatar } from "@/components/ui/BowlMascotAvatar";
+import { AssistantAvatar } from "@/components/ui/AssistantAvatar";
 import { BreathingModal } from "@/components/ui/BreathingExercise";
 import { CrisisCard } from "@/components/ui/CrisisCard";
 import { api, ApiError } from "@/lib/api";
@@ -63,7 +63,7 @@ const FOCUS =
 const REPLY_CHIP = `press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface px-4 py-2 text-left text-[13px] font-medium text-ink-800 ring-1 ring-ink-200 transition-colors hover:bg-mint-soft hover:ring-brand cursor-pointer ${FOCUS}`;
 
 const AVATAR = (
-  <BowlMascotAvatar state="idle" size="sm" className="mt-0.5" />
+  <AssistantAvatar state="idle" size="sm" className="mt-0.5" />
 );
 
 function formatTime(iso?: string): string | null {
@@ -523,7 +523,7 @@ function AsistenContent() {
                 </div>
               ) : chatTurns.length === 0 ? (
                 <div className="flex flex-col items-center py-6 text-center">
-                  <BowlMascotAvatar
+                  <AssistantAvatar
                     state={chatLoading ? "thinking" : "idle"}
                     size="lg"
                   />
@@ -743,7 +743,7 @@ function AsistenContent() {
 
               {chatLoading && (
                 <div className="mt-5 flex items-center gap-3" role="status">
-                  <BowlMascotAvatar state="thinking" size="md" />
+                  <AssistantAvatar state="thinking" size="md" />
                   <div className="inline-flex items-center gap-2.5 rounded-3xl rounded-tl-lg bg-mint-soft px-4 py-3 ring-1 ring-brand/15">
                     <span className="flex items-center gap-1" aria-hidden="true">
                       {[0, 150, 300].map((d) => (
