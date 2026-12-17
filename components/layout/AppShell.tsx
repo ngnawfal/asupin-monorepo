@@ -47,7 +47,7 @@ const PRIMARY_NAV: NavItem[] = [
 ];
 
 const SECONDARY_NAV: NavItem[] = [
-  { href: "/rekomendasi", label: "Cari per Budget", icon: Search },
+  { href: "/rekomendasi", label: "Rekomendasi Menu", icon: Search },
   { href: "/tanggal-tua", label: "Mode Tanggal Tua", icon: CalendarClock },
   { href: "/laporan", label: "Laporan Mingguan", icon: PieChart },
   { href: "/kondisi", label: "Kondisi & Napas", icon: HeartPulse },
