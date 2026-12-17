@@ -52,7 +52,12 @@ import {
   formatTimeID,
   getTodayISO,
 } from "@/lib/format";
-import type { AiFoodTextResponse, TrackerLog, TrackerLogsResponse } from "@/lib/types";
+import type {
+  ActivityRecommendation,
+  AiFoodTextResponse,
+  TrackerLog,
+  TrackerLogsResponse,
+} from "@/lib/types";
 
 const SOURCE_LABELS: Record<string, string> = {
   menu: "Menu warung",
@@ -405,14 +410,20 @@ export default function TrackerPage() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /** Today's exercise recommendation: already nets the calories burned by recorded runs. */
+  const [rec, setRec] = useState<ActivityRecommendation | null>(null);
 
   const fetchLogs = useCallback(async () => {
     if (!date) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getTrackerLogs(date);
+      const [res, recRes] = await Promise.all([
+        api.getTrackerLogs(date),
+        api.getActivityRecommendation().catch(() => null),
+      ]);
       setData(res);
+      setRec(recRes);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Gagal memuat catatan makan."
@@ -625,6 +636,26 @@ export default function TrackerPage() {
           { entries: 0, calories: 0, protein_g: 0, spent_idr: 0 }
         );
 
+  // Calories burned by today's recorded activity lower the net calories (consumed − burned).
+  const burnedToday = isToday ? (rec?.burned_today_kcal ?? 0) : 0;
+  const targetKcal = profile?.nutrition_targets?.target_kcal ?? rec?.target_kcal ?? 0;
+  const netKcal = totals ? totals.calories - burnedToday : 0;
+  const hasSurplus =
+    isToday &&
+    !!totals &&
+    (rec
+      ? rec.status === "surplus_calories" || rec.status === "surplus_macro"
+      : targetKcal > 0 && netKcal > targetKcal + 80);
+  const surplusKcal = rec ? rec.calorie_surplus_kcal : Math.max(0, netKcal - targetKcal);
+  const surplusCarbs = rec?.carbs_surplus_g ?? 0;
+  const coveredByActivity =
+    isToday &&
+    !!totals &&
+    burnedToday > 0 &&
+    !hasSurplus &&
+    targetKcal > 0 &&
+    totals.calories > targetKcal;
+
   const dailyBudget = profile?.daily_budget_idr ?? 0;
   const overBudget =
     !!totals && dailyBudget > 0 && totals.spent_idr > dailyBudget;
@@ -797,33 +828,44 @@ export default function TrackerPage() {
         </div>
 
         {/* Surplus Gizi -> Rekomendasi Lari prompt */}
-        {isToday &&
-          totals &&
-          profile?.nutrition_targets &&
-          (totals.calories > profile.nutrition_targets.target_kcal + 80 ||
-            totals.carbs_g >
-              profile.nutrition_targets.target_macros.carbs_g + 35) && (
-            <div className="card-raise rounded-3xl bg-forest text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-lime">
-                  {totals.calories > profile.nutrition_targets.target_kcal + 80
-                    ? `Surplus +${Math.round(totals.calories - profile.nutrition_targets.target_kcal)} kkal hari ini`
-                    : `Asupan karbo +${Math.round(totals.carbs_g - profile.nutrition_targets.target_macros.carbs_g)} g dari target`}
-                </p>
-                <p className="text-sm text-white/90">
-                  Yuk seimbangkan dengan jalan cepat atau jogging santai — bisa
-                  sekalian rekam jalur GPS &amp; kartu foto ala Strava!
-                </p>
-              </div>
-              <Link
-                href="/aktivitas"
-                className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95"
-              >
-                <Footprints className="h-4 w-4" aria-hidden="true" />
-                Lihat saran lari
-              </Link>
+        {hasSurplus && (
+          <div className="card-raise rounded-3xl bg-forest text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-lime">
+                {surplusKcal > 0
+                  ? `Kalori bersih melewati target +${kcal(surplusKcal)} kkal`
+                  : surplusCarbs >= 35
+                    ? `Asupan karbo +${kcal(surplusCarbs)} g dari target`
+                    : "Asupan lemak di atas target"}
+              </p>
+              <p className="text-sm text-white/90">
+                {burnedToday > 0
+                  ? `Kamu sudah bakar ${kcal(burnedToday)} kkal hari ini. `
+                  : "Kamu sudah melewati batas kalori hari ini. "}
+                {rec && rec.burn_target_kcal > 0
+                  ? `Bakar sekitar ${kcal(rec.burn_target_kcal)} kkal lagi lewat jalan cepat atau lari santai, dan kalori bersihmu turun otomatis.`
+                  : "Yuk seimbangkan dengan jalan cepat atau lari santai."}
+              </p>
             </div>
-          )}
+            <Link
+              href="/aktivitas"
+              className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-lime px-4 text-xs font-semibold text-forest hover:brightness-95"
+            >
+              <Footprints className="h-4 w-4" aria-hidden="true" />
+              {burnedToday > 0 ? "Lari lagi" : "Mulai lari"}
+            </Link>
+          </div>
+        )}
+        {coveredByActivity && (
+          <div className="rounded-3xl bg-mint-soft p-4 sm:p-5">
+            <p className="text-xs font-semibold text-brand-deep">Sudah imbang berkat gerak</p>
+            <p className="mt-0.5 text-sm text-ink-800">
+              Makan {kcal(totals?.calories ?? 0)} kkal dikurangi {kcal(burnedToday)} kkal yang kamu
+              bakar = kalori bersih {kcal(netKcal)} kkal, kembali di bawah target {kcal(targetKcal)}{" "}
+              kkal.
+            </p>
+          </div>
+        )}
 
         {/* Day totals */}
         {totals ? (
@@ -831,10 +873,14 @@ export default function TrackerPage() {
             <StatCard
               icon={Flame}
               tint="lime"
-              label="Kalori"
-              value={kcal(totals.calories)}
+              label={burnedToday > 0 ? "Kalori bersih" : "Kalori"}
+              value={kcal(netKcal)}
               unit="kkal"
-              context={`${totals.entries} kali makan`}
+              context={
+                burnedToday > 0
+                  ? `Makan ${kcal(totals.calories)} · Gerak −${kcal(burnedToday)}`
+                  : `${totals.entries} kali makan`
+              }
               className="anim-rise max-sm:flex-col max-sm:items-start"
             />
             <StatCard
