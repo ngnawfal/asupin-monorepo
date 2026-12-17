@@ -3,7 +3,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BadgeAlert, Check, LifeBuoy, Lock, Plus, Stethoscope, type LucideIcon } from "lucide-react";
-import { ButtonLink, LogoMark } from "@/components/ds";
+import { ButtonLink, LogoLockup, LogoMark } from "@/components/ds";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { GuardDemo } from "@/components/landing/GuardDemo";
@@ -213,8 +213,7 @@ export default function LandingPage() {
           className="glass-light relative mx-auto flex h-14 max-w-[1200px] items-center justify-between rounded-full pl-2 pr-2 shadow-card max-lg:!bg-white/95"
         >
           <Link href="/" className={`flex items-center gap-2.5 rounded-full pr-2 ${FOCUS}`} aria-label="Asupin, ke halaman utama">
-            <LogoMark size={40} />
-            <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+            <LogoLockup height={40} />
           </Link>
           <ul className="hidden items-center gap-1 lg:flex">
             {NAV.map((item) => (
@@ -558,7 +557,7 @@ export default function LandingPage() {
             </div>
             <div className={`${CONTAINER} relative flex flex-col items-start gap-8 py-16 sm:py-20`}>
               <div className="max-w-xl">
-                <LogoMark size={48} />
+                <LogoMark size={48} tone="light" />
                 <h2
                   id="cta-title"
                   className="mt-6 text-balance text-[32px] font-light leading-[1.1] tracking-[-0.03em] text-white sm:text-[44px]"
@@ -582,10 +581,7 @@ export default function LandingPage() {
       <footer className={`${CONTAINER} py-12`}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-b border-ink-200/70 pb-10 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] lg:gap-10">
           <div className="col-span-2 lg:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <LogoMark size={36} />
-              <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
-            </div>
+            <LogoLockup height={40} />
             <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-ink-600">
               Teman makan mahasiswa: aman untuk kondisimu, pas di kantong, dan peduli suasana hatimu.
             </p>

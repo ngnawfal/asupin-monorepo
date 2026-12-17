@@ -1,7 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LogoMark } from "@/components/ds/LogoMark";
+import { LogoLockup } from "@/components/ds/LogoMark";
 import {
   ArrowRight,
   CalendarClock,
@@ -166,18 +166,9 @@ export function AuthLayout({
   );
 }
 
-/** Brand lock-up on the forest surfaces: mascot on a soft white tile so it reads on dark green. */
+/** Brand lock-up on the forest surfaces: the white-crown version reads directly on dark green and photos. */
 function Logo() {
-  return (
-    <div className="inline-flex items-center gap-2.5">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 shadow-card">
-        <LogoMark size={34} />
-      </span>
-      <div className="leading-none">
-        <p className="text-lg font-semibold tracking-[-0.02em] text-white">Asupin</p>
-      </div>
-    </div>
-  );
+  return <LogoLockup height={40} tone="light" />;
 }
 
 /** Link style for the "switch between login and register" line and other inline auth links. */

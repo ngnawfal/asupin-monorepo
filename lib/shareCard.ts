@@ -82,7 +82,12 @@ export interface CardOptions {
 }
 
 export interface CardAssets {
+  /** App icon tile. Used as the big fallback mark when a card has no panda. */
   logo: HTMLImageElement | null;
+  /** Official lockup (symbol + wordmark) with a dark wordmark, for the light (mint) card. */
+  lockupOnLight: HTMLImageElement | null;
+  /** Official lockup with a white wordmark, for forest/sunset cards and photos. */
+  lockupOnDark: HTMLImageElement | null;
   /** Panda render with the transparent margin already trimmed. */
   panda: HTMLCanvasElement | HTMLImageElement | null;
   /** Add a drop shadow under the panda. Studio renders already carry their own soft shadow. */
@@ -453,15 +458,9 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: CardData, opts: C
     ctx.shadowBlur = 12;
     ctx.shadowOffsetY = 2;
   }
-  const logo = 68;
-  if (assets.logo) ctx.drawImage(assets.logo, L.pad, L.topY, logo, logo);
-  ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
-  ctx.fillStyle = P.text;
-  ctx.font = `800 42px ${F}`;
-  setSpacing(ctx, -1);
-  ctx.fillText("Asupin", L.pad + logo + 16, L.topY + 47);
-  setSpacing(ctx, 0);
+  const lockup = light ? assets.lockupOnLight : assets.lockupOnDark;
+  const lockupH = 68;
+  if (lockup) ctx.drawImage(lockup, L.pad, L.topY, (lockupH * 228) / 58, lockupH);
   ctx.restore();
 
   if (!L.side) {

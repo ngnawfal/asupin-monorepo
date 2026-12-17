@@ -28,7 +28,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { LogoMark } from "@/components/ds/LogoMark";
+import { LogoLockup, LogoMark } from "@/components/ds/LogoMark";
 import { displayLocationLabel, useApp } from "@/components/providers/AppProvider";
 import { LocationModal } from "@/components/ui/LocationModal";
 import { startTour } from "@/components/guide/FirstRun";
@@ -113,8 +113,8 @@ function useIsDesktop() {
   );
 }
 
-function ShellLogo({ size = "md" }: { size?: "sm" | "md" }) {
-  return <LogoMark size={size === "sm" ? 36 : 40} />;
+function ShellLogo() {
+  return <LogoMark size={40} />;
 }
 
 function Avatar({ initial, size = "md" }: { initial: string; size?: "sm" | "md" }) {
@@ -420,8 +420,7 @@ export function AppShell({
           href="/beranda"
           className={`mx-4 mt-4 mb-3 flex items-center gap-3 self-start rounded-full pr-3 ${FOCUS}`}
         >
-          <ShellLogo />
-          <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+          <LogoLockup height={40} />
         </Link>
 
         <div className="mx-4 mb-2">
@@ -565,10 +564,8 @@ export function AppShell({
         {/* Mobile top bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-canvas/80 px-4 backdrop-blur-md lg:hidden">
           <Link href="/beranda" aria-label="Asupin, ke beranda" className={`flex shrink-0 items-center gap-2 rounded-full ${FOCUS_CANVAS}`}>
-            <ShellLogo size="sm" />
-            <span className="text-base font-semibold tracking-[-0.02em] text-ink-950 max-[359px]:hidden">
-              Asupin
-            </span>
+            <LogoMark size={36} className="min-[360px]:hidden" />
+            <LogoLockup height={34} className="max-[359px]:hidden" />
           </Link>
 
           <button

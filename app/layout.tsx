@@ -20,7 +20,10 @@ export const metadata: Metadata = {
     "Budget + lokasi + riwayat penyakit → menu terdekat yang terjangkau dan aman dengan Medical Guard.",
   applicationName: "Asupin",
   icons: {
-    icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/icons/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {

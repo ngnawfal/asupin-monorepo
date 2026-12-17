@@ -1,28 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Asupin">
-  <ellipse cx="256" cy="466" rx="110" ry="20" fill="#0f2a1d" fill-opacity="0.12"/>
-  <path d="M200 132 C190 106, 208 90, 198 66" stroke="#1b7a56" stroke-opacity="0.55" stroke-width="12" stroke-linecap="round" fill="none"/>
-  <path d="M284 124 C274 98, 292 82, 282 58" stroke="#2a9d92" stroke-opacity="0.55" stroke-width="12" stroke-linecap="round" fill="none"/>
-  <path d="M204 388 L194 440" stroke="#0f2a1d" stroke-width="22" stroke-linecap="round" fill="none"/>
-  <ellipse cx="182" cy="448" rx="28" ry="16" fill="#1b7a56"/>
-  <path d="M308 388 L318 440" stroke="#0f2a1d" stroke-width="22" stroke-linecap="round" fill="none"/>
-  <ellipse cx="330" cy="448" rx="28" ry="16" fill="#1b7a56"/>
-  <path d="M114 270 C72 288, 68 326, 88 342" stroke="#0f2a1d" stroke-width="20" stroke-linecap="round" fill="none"/>
-  <circle cx="90" cy="344" r="18" fill="#d4f36a" stroke="#0f2a1d" stroke-width="10"/>
-  <path d="M398 270 C440 248, 450 212, 434 188" stroke="#0f2a1d" stroke-width="20" stroke-linecap="round" fill="none"/>
-  <circle cx="432" cy="186" r="18" fill="#d4f36a" stroke="#0f2a1d" stroke-width="10"/>
-  <path d="M128 220 C138 156, 202 140, 256 144 C310 140, 374 156, 384 220 Z" fill="#ffffff" stroke="#0f2a1d" stroke-width="12" stroke-linejoin="round"/>
-  <circle cx="194" cy="184" r="26" fill="#1b7a56"/>
-  <circle cx="222" cy="172" r="22" fill="#2a9d92"/>
-  <circle cx="312" cy="184" r="24" fill="#d4f36a" stroke="#1b7a56" stroke-width="7"/>
-  <circle cx="312" cy="184" r="10" fill="#ef7656"/>
-  <path d="M108 220 L404 220 C404 334, 342 396, 256 396 C170 396, 108 334, 108 220 Z" fill="#ffffff" stroke="#0f2a1d" stroke-width="14" stroke-linejoin="round"/>
-  <rect x="96" y="208" width="320" height="34" rx="17" fill="#1b7a56" stroke="#0f2a1d" stroke-width="12"/>
-  <path d="M200 394 L312 394" stroke="#1b7a56" stroke-width="16" stroke-linecap="round"/>
-  <circle cx="210" cy="294" r="15" fill="#0f2a1d"/>
-  <circle cx="205" cy="288" r="5" fill="#ffffff"/>
-  <circle cx="302" cy="294" r="15" fill="#0f2a1d"/>
-  <circle cx="297" cy="288" r="5" fill="#ffffff"/>
-  <ellipse cx="174" cy="316" rx="16" ry="9" fill="#ef7656" fill-opacity="0.45"/>
-  <ellipse cx="338" cy="316" rx="16" ry="9" fill="#ef7656" fill-opacity="0.45"/>
-  <path d="M232 318 C244 336, 268 336, 280 318" stroke="#0f2a1d" stroke-width="12" stroke-linecap="round" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <mask id="asupin-brok-app-main">
+      <rect width="64" height="64" fill="black"/>
+
+      <!-- Broccoli crown lobes -->
+      <circle cx="24" cy="25.5" r="7.8" fill="white"/>
+      <circle cx="32" cy="20.5" r="8.6" fill="white"/>
+      <circle cx="39.5" cy="26" r="7.8" fill="white"/>
+      <circle cx="32" cy="27" r="7.5" fill="white"/>
+      <!-- Subtle negative-space lobe cuts -->
+      <path d="M 20.5 23.5 A 5.2 5.2 0 0 1 26.5 19.8" stroke="black" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M 38.2 16.5 C 37.5 19.5, 36.5 21.5, 34.5 23.2" stroke="black" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Branching stems -->
+      <path d="M 24.5 31 L 29.5 46 L 34.5 46 L 39.5 31 L 35.5 30 L 32 39 L 28.5 30 Z" fill="white"/>
+      <rect x="30.2" y="27" width="3.6" height="19" fill="white"/>
+      <!-- Left flanking leaf -->
+      <path d="M 25.5 46 C 21 45, 16 42.5, 14.5 38.5 C 14 37, 15.5 36.2, 14.2 34.5 C 13 33, 14.5 31.2, 13.8 29 C 13.4 27.5, 15.2 27.2, 17 29.5 C 20 33.2, 23 36.8, 26.5 42.5 L 27.5 46 Z" fill="white"/>
+      <!-- Left leaf vein -->
+      <path d="M 25.2 46 C 23.2 41, 20.2 37, 16.8 33.5" stroke="black" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Right flanking leaf -->
+      <path d="M 38.5 46 C 43 45, 48 42.5, 49.5 38.5 C 50 37, 48.5 36.2, 49.8 34.5 C 51 33, 49.5 31.2, 50.2 29 C 50.6 27.5, 48.8 27.2, 47 29.5 C 44 33.2, 41 36.8, 37.5 42.5 L 36.5 46 Z" fill="white"/>
+      <!-- Right leaf vein -->
+      <path d="M 38.8 46 C 40.8 41, 43.8 37, 47.2 33.5" stroke="black" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Gap around foreground lime leaf -->
+      <path d="M 28.2 46.5 C 27.5 38.5, 32.5 33.5, 41.2 33.5 C 41.8 41.8, 36.8 46.5, 28.2 46.5 Z" fill="black" stroke="black" stroke-width="2.4" stroke-linejoin="round"/>
+
+    </mask>
+    <mask id="asupin-brok-app-leaf">
+      <rect width="64" height="64" fill="black"/>
+
+      <path d="M 28.6 46 C 28.0 38.8, 32.8 34.0, 40.6 34.0 C 41.1 41.5, 36.4 46.0, 28.6 46.0 Z" fill="white"/>
+      <path d="M 29.2 45.4 C 31.8 42.0, 34.6 39.2, 37.8 36.8" stroke="black" stroke-width="1.5" stroke-linecap="round"/>
+
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0F2A1D"/>
+  <g transform="translate(48, 52) scale(6.5)">
+    <g mask="url(#asupin-brok-app-main)">
+      <rect width="64" height="64" fill="#FFFFFF"/>
+    </g>
+    <g mask="url(#asupin-brok-app-leaf)">
+      <rect width="64" height="64" fill="#C3EC4A"/>
+    </g>
+  </g>
 </svg>

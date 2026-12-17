@@ -17,7 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { ButtonLink, IconButton, LogoMark } from "@/components/ds";
+import { ButtonLink, IconButton, LogoLockup } from "@/components/ds";
 import { useApp } from "@/components/providers/AppProvider";
 import { displayEmail } from "@/lib/format";
 import { AdminContext } from "./hooks";
@@ -150,8 +150,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         sidebar={
           <aside className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col rounded-l-[32px] border-r border-ink-100 bg-surface">
             <Link href="/admin" className={`mx-4 mt-4 mb-4 flex items-center gap-3 self-start rounded-full pr-3 ${FOCUS}`}>
-              <LogoMark size={40} />
-              <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+              <LogoLockup height={40} />
               <AdminBadge />
             </Link>
 
@@ -215,8 +214,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 bg-canvas/85 backdrop-blur-md lg:hidden">
           <div className="flex h-16 items-center gap-2 px-4">
             <Link href="/admin" aria-label="Panel admin Asupin" className={`flex min-w-0 items-center gap-2 rounded-full ${FOCUS_CANVAS}`}>
-              <LogoMark size={36} />
-              <span className="truncate text-base font-semibold tracking-[-0.02em] text-ink-950">Asupin</span>
+              <LogoLockup height={34} />
               <AdminBadge />
             </Link>
             <Link

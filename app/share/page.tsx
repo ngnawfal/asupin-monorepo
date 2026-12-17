@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Flame, Loader2, ShieldCheck, Sparkles } from "lucide-react";
-import { LogoMark } from "@/components/ds/LogoMark";
+import { LogoLockup } from "@/components/ds/LogoMark";
 
 const CONDITION_LABELS: Record<string, string> = {
   happy: "Sehat & Terkendali",
@@ -38,13 +38,10 @@ async function ShareContent({
   return (
     <div className="w-full max-w-md space-y-5">
       {/* Top Brand */}
-      <div className="flex items-center justify-center gap-2.5">
-        <LogoMark size={42} />
+      <div className="flex flex-col items-center gap-1.5">
+        <LogoLockup height={44} />
         <div>
-          <p className="text-xl font-bold tracking-tight text-ink-950 leading-none">
-            Asupin
-          </p>
-          <p className="text-xs text-ink-500 mt-0.5">
+          <p className="text-xs text-ink-500">
             Makan sehat, hemat &amp; aman medis
           </p>
         </div>

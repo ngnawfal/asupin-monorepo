@@ -162,6 +162,8 @@ function ShareDialog({
   const [photos, setPhotos] = useState<Record<string, HTMLImageElement>>({});
   const [uploadImg, setUploadImg] = useState<HTMLImageElement | null>(null);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
+  const [lockupOnLight, setLockupOnLight] = useState<HTMLImageElement | null>(null);
+  const [lockupOnDark, setLockupOnDark] = useState<HTMLImageElement | null>(null);
   const [qr, setQr] = useState<HTMLImageElement | null>(null);
   const [retaken, setRetaken] = useState<string | null>(null);
   const [panda, setPanda] = useState<HTMLCanvasElement | null>(null);
@@ -212,6 +214,12 @@ function ShareDialog({
     let alive = true;
     loadImage("/icons/icon.svg")
       .then((img) => alive && setLogo(img))
+      .catch(() => undefined);
+    loadImage("/icons/lockup-on-light.svg")
+      .then((img) => alive && setLockupOnLight(img))
+      .catch(() => undefined);
+    loadImage("/icons/lockup-on-dark.svg")
+      .then((img) => alive && setLockupOnDark(img))
       .catch(() => undefined);
     import("qrcode")
       .then((m) =>
@@ -312,6 +320,8 @@ function ShareDialog({
       { aspect, background: effective, showInvite, showBudget, inviteHost },
       {
         logo,
+        lockupOnLight,
+        lockupOnDark,
         panda: activePanda,
         pandaDropShadow: !usingStudio,
         qr,
@@ -328,6 +338,8 @@ function ShareDialog({
     fontTick,
     inviteHost,
     logo,
+    lockupOnLight,
+    lockupOnDark,
     activePanda,
     usingStudio,
     proteinG,
