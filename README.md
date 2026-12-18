@@ -10,7 +10,7 @@ Dibuat untuk **TECHCOMFEST 2027, kategori Web App**, sub-tema *Smart Lifestyle &
 |---|---|
 | Aplikasi (hosted) | https://asupin.nawf.dev |
 | API | https://asupinbe.nawf.dev/api/v1 |
-| Video demo | _tautan Google Drive diisi tim_ |
+| Video demo | https://drive.google.com/drive/folders/1wev_P0f8JicT6cJttY2dBp_v4k3tGmrZ |
 
 **Coba tanpa daftar:** tombol **Coba sekarang** di beranda membuat akun tamu dengan profil contoh (maag/GERD + alergi kacang). Akun tamu dihapus otomatis dalam 24 jam.
 
