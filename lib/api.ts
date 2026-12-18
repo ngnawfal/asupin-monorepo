@@ -791,10 +791,10 @@ export const api = {
       method: "DELETE",
     }),
 
-  snapActivityRoute: (waypoints: RouteCoord[], profile: "foot" | "bike" = "foot") =>
+  snapActivityRoute: (waypoints: RouteCoord[], mode: "foot" | "bike" = "foot") =>
     request<RouteSnapResponse>("/activity/route-snap", {
       method: "POST",
-      body: { waypoints, profile },
+      body: { waypoints, mode },
     }),
 
   getActivityRoutes: () =>
