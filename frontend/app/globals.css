@@ -1,0 +1,461 @@
+@import "tailwindcss";
+
+:root {
+  /* Asupin "Soft Future": cool white canvas, white cards, forest ink for primary actions,
+     brand green for identity, lime as the one bright highlight, mint and teal as soft tints.
+     Coral only for warnings and overspending. */
+  --backdrop: #e6ece8;
+  --canvas: #f2f5f3;
+  --surface: #ffffff;
+  --forest: #0f2a1d;
+  --forest-2: #173b2a;
+  --brand: #1b7a56;
+  --brand-deep: #135a3f;
+  --brand-soft: #dff2e7;
+  --mint: #d5f0e1;
+  --mint-soft: #ecf8f1;
+  --lime: #d4f36a;
+  --lime-deep: #9fc12a;
+  --lime-soft: #f2fbd2;
+  --teal: #2a9d92;
+  --teal-deep: #18756d;
+  --teal-soft: #d9f1ee;
+  --coral: #ef7656;
+  --coral-deep: #b83d1e;
+  --coral-soft: #fde6de;
+  --shadow-card: 0 1px 2px rgba(15, 42, 29, 0.04), 0 12px 32px -18px rgba(15, 42, 29, 0.16);
+  --shadow-float: 0 2px 6px rgba(15, 42, 29, 0.06), 0 24px 48px -24px rgba(15, 42, 29, 0.28);
+
+  /* Legacy names from the previous pass, mapped onto the new palette so nothing breaks while
+     pages migrate. Do not use them in new code. */
+  --paper: var(--canvas);
+  --kunyit: var(--lime-deep);
+  --kunyit-soft: var(--lime-soft);
+  --sambal: var(--coral);
+  --sambal-soft: var(--coral-soft);
+  --tempe: var(--teal);
+  --tempe-soft: var(--teal-soft);
+  --telang: #3c8fb3;
+  --telang-soft: #dcedf5;
+}
+
+@theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--color-ink-950);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-geist-mono);
+
+  --color-backdrop: var(--backdrop);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-lime: var(--lime);
+  --color-lime-deep: var(--lime-deep);
+  --color-lime-soft: var(--lime-soft);
+  --color-teal: var(--teal);
+  --color-teal-deep: var(--teal-deep);
+  --color-teal-soft: var(--teal-soft);
+  --color-coral: var(--coral);
+  --color-coral-deep: var(--coral-deep);
+  --color-coral-soft: var(--coral-soft);
+
+  --color-paper: var(--paper);
+  --color-kunyit: var(--kunyit);
+  --color-kunyit-soft: var(--kunyit-soft);
+  --color-sambal: var(--sambal);
+  --color-sambal-soft: var(--sambal-soft);
+  --color-tempe: var(--tempe);
+  --color-tempe-soft: var(--tempe-soft);
+  --color-telang: var(--telang);
+  --color-telang-soft: var(--telang-soft);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+}
+
+/* Cool neutral ink with a faint green cast. 50-200 fills and hairlines, 400-600 secondary
+   text, 800-950 primary text. */
+@theme {
+  --color-ink-50: #f4f6f5;
+  --color-ink-100: #e8edea;
+  --color-ink-200: #d7dfda;
+  --color-ink-300: #b7c2bc;
+  --color-ink-400: #7f8c85;
+  --color-ink-500: #59655f;
+  --color-ink-600: #48534d;
+  --color-ink-700: #3d4842;
+  --color-ink-800: #29322d;
+  --color-ink-900: #18201b;
+  --color-ink-950: #0e1511;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  color: var(--color-ink-950);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  /* soft mint light + fine grain: the "texture" behind the app frame */
+  background-color: var(--backdrop);
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgba(212, 243, 106, 0.28), transparent 60%),
+    radial-gradient(50rem 36rem at 110% 10%, rgba(42, 157, 146, 0.18), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
+/* Custom thin green scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-ink-200);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink-300);
+}
+
+/* ---- Motion (short, purposeful; every effect has a reduced-motion fallback below) ---------- */
+
+@keyframes asupin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes asupin-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes asupin-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Indeterminate progress: a bar sliding across the track (no real percentage is available). */
+@keyframes asupin-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+.bar-indeterminate {
+  animation: asupin-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Landing sources: logos slide endlessly, paused on hover, static for reduced motion. */
+@keyframes asupin-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.marquee-track {
+  animation: asupin-marquee 40s linear infinite;
+}
+.marquee-mask:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+  .marquee-mask {
+    overflow-x: auto !important;
+  }
+}
+
+/* Landing feature showcase: time left before the next feature. */
+@keyframes feature-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.feature-progress {
+  animation: feature-progress linear forwards;
+}
+
+@keyframes asupin-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 243, 106, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(27, 122, 86, 0);
+  }
+}
+
+/* Entrance: add `anim-rise` and optionally style={{ "--d": "80ms" }} for stagger. */
+.anim-rise {
+  animation: asupin-rise 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Feedback when a choice is selected. */
+.anim-pop {
+  animation: asupin-pop 0.32s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+/* Soft pulse that draws the eye to the one primary action on a screen. */
+.anim-glow {
+  animation: asupin-glow 2.4s ease-in-out infinite;
+}
+
+/* Loading placeholder: use instead of a lone spinner so the layout does not jump. */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-ink-100) 25%, var(--color-ink-50) 50%, var(--color-ink-100) 75%);
+  background-size: 200% 100%;
+  animation: asupin-shimmer 1.4s linear infinite;
+  border-radius: 0.75rem;
+}
+
+.press {
+  transition: transform 0.15s cubic-bezier(0.19, 1, 0.22, 1);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Gentle float for illustration cards; reduced motion keeps them still. Stagger with
+   style={{ "--float-delay": "-2s" }}. */
+@keyframes asupin-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asupin-float {
+    animation: asupin-float 7s ease-in-out infinite;
+    animation-delay: var(--float-delay, 0s);
+  }
+}
+
+/* Lenis smooth scroll (landing). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Scroll reveal (landing): <Reveal> sets data-shown once the block enters the viewport. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.7s cubic-bezier(0.19, 1, 0.22, 1),
+    transform 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+  transition-delay: var(--d, 0ms);
+}
+.reveal[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+/* A progress line that fills once its revealed parent is shown. */
+.fill-line {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.4s cubic-bezier(0.19, 1, 0.22, 1) 0.2s;
+}
+.fill-line-y {
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 1.4s cubic-bezier(0.19, 1, 0.22, 1) 0.2s;
+}
+.reveal[data-shown="true"] .fill-line,
+.reveal[data-shown="true"] .fill-line-y {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .fill-line,
+  .fill-line-y {
+    opacity: 1;
+    transform: none;
+  }
+  .anim-rise,
+  .anim-pop,
+  .anim-glow,
+  .skeleton {
+    animation: none;
+  }
+  .bar-indeterminate {
+    animation: none;
+    transform: translateX(80%);
+  }
+  .press:active {
+    transform: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Numbers that change or line up (prices, kcal, scores). */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* "Nota warung": the receipt edge used by the budget card. */
+.receipt-edge {
+  --tooth: 10px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  padding-bottom: calc(var(--tooth) / 2 + 12px);
+}
+
+/* ---- Soft Future surfaces --------------------------------------------------------------- */
+
+/* Frosted glass for floating chips and overlays on dark or gradient cards. */
+.glass {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.glass-light {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* Forest hero surface: deep green with a lime glow and grain. */
+.surface-forest {
+  background-color: var(--forest);
+  background-image:
+    radial-gradient(28rem 18rem at 100% 0%, rgba(212, 243, 106, 0.28), transparent 65%),
+    radial-gradient(22rem 16rem at 0% 110%, rgba(42, 157, 146, 0.35), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: #fff;
+}
+
+/* Pastel stat-card tints (soft diagonal wash, like a light source from the top-left). */
+.tint-mint { background: linear-gradient(135deg, #e7f7ee 0%, #d5f0e1 100%); }
+.tint-lime { background: linear-gradient(135deg, #f6fde0 0%, #e6f7a8 100%); }
+.tint-teal { background: linear-gradient(135deg, #e6f6f4 0%, #cdebe7 100%); }
+.tint-coral { background: linear-gradient(135deg, #fff1eb 0%, #fddccf 100%); }
+.tint-sky { background: linear-gradient(135deg, #eaf4f9 0%, #d6e9f3 100%); }
+
+/* Hatched fill for empty/inactive bars and placeholders. */
+.hatch {
+  background-color: var(--color-ink-50);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(14, 21, 17, 0.06) 0 2px,
+    transparent 2px 7px
+  );
+}
+
+/* ---- Assistant avatar animations ---------------------------------------------------------- */
+
+@keyframes assistant-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(1deg);
+  }
+}
+
+@keyframes assistant-think {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  25% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(4deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(-2deg);
+  }
+}
+
+@keyframes assistant-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1.5px) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-bob {
+    animation: assistant-bob 3.2s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+  .assistant-think {
+    animation: assistant-think 1.6s ease-in-out infinite;
+    transform-origin: center 70%;
+  }
+  .assistant-dot {
+    animation: assistant-dot 1.2s ease-in-out infinite;
+  }
+}
+
+/* Inner highlight that makes white cards read as raised glass on the canvas. */
+.card-raise {
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
