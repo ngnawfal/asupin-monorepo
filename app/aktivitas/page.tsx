@@ -44,6 +44,12 @@ import { RouteBuilderPanel } from "@/components/activity/RouteBuilderPanel";
 import { RouteMiniPreview } from "@/components/activity/RouteMiniPreview";
 import { RouteGuideCard } from "@/components/activity/RouteGuideCard";
 import { analyzeRoute, type RouteGuide } from "@/lib/routeGuide";
+import {
+  clearActivityDraft,
+  loadActivityDraft,
+  saveActivityDraft,
+  type ActivityDraft,
+} from "@/lib/activityDraft";
 import { ShareCardStudio } from "@/components/activity/ShareCardStudio";
 import { Drawer } from "@/components/admin/Dialogs";
 import { api, ApiError } from "@/lib/api";
@@ -143,6 +149,7 @@ export default function AktivitasPage() {
   const [savingSession, setSavingSession] = useState(false);
   const [justSavedSession, setJustSavedSession] =
     useState<ActivitySession | null>(null);
+  const [draft, setDraft] = useState<ActivityDraft | null>(null);
 
   // Manual form state
   const [manualType, setManualType] = useState<ActivityType>("brisk_walk");
@@ -249,6 +256,35 @@ export default function AktivitasPage() {
       cancelled = true;
     };
   }, [authReady, isAuthenticated]);
+
+  // A recording that was never saved (reload, killed phone tab) is offered back.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(loadActivityDraft());
+  }, []);
+
+  // Mirror the live recording to storage every 5 s and whenever it pauses, so nothing is lost.
+  const liveRef = useRef({ points, distanceM, elevationGainM, elapsedSec, movingSec, activityType });
+  useEffect(() => {
+    liveRef.current = { points, distanceM, elevationGainM, elapsedSec, movingSec, activityType };
+  });
+  useEffect(() => {
+    if (recState === "idle") return;
+    const persist = () =>
+      saveActivityDraft({ ...liveRef.current, startedAt: startedAtRef.current });
+    persist();
+    const id = window.setInterval(persist, 5000);
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", persist);
+    };
+  }, [recState]);
 
   // Live 1-second timer while recording/paused
   useEffect(() => {
@@ -497,7 +533,33 @@ export default function AktivitasPage() {
   const [saveSheetOpen, setSaveSheetOpen] = useState(false);
   const [sportSheetOpen, setSportSheetOpen] = useState(false);
 
+  const restoreDraft = () => {
+    if (!draft) return;
+    stopGpsWatch();
+    setActivityType(draft.activityType);
+    activityTypeRef.current = draft.activityType;
+    startedAtRef.current = draft.startedAt;
+    lastKeptPointRef.current = draft.points[draft.points.length - 1] ?? null;
+    setPoints(draft.points);
+    setDistanceM(draft.distanceM);
+    setElevationGainM(draft.elevationGainM);
+    setElapsedSec(draft.elapsedSec);
+    setMovingSec(draft.movingSec);
+    setJustSavedSession(null);
+    setTab("record");
+    setRecState("paused");
+    recStateRef.current = "paused";
+    setSaveSheetOpen(true);
+    setDraft(null);
+  };
+
+  const discardDraft = () => {
+    clearActivityDraft();
+    setDraft(null);
+  };
+
   const discardRecording = () => {
+    clearActivityDraft();
     stopGpsWatch();
     releaseWakeLock();
     setRecState("idle");
@@ -538,6 +600,7 @@ export default function AktivitasPage() {
         notes: sessionNotes.trim() || undefined,
       });
 
+      clearActivityDraft();
       setRecState("idle");
       setSaveSheetOpen(false);
       setJustSavedSession(saved);
@@ -717,6 +780,30 @@ export default function AktivitasPage() {
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Coba lagi
             </Button>
+          </div>
+        )}
+
+        {/* Unsaved recording found in storage */}
+        {draft && recState === "idle" && (
+          <div
+            role="status"
+            className="flex flex-col gap-3 rounded-3xl bg-lime-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          >
+            <div>
+              <p className="text-[15px] font-semibold text-ink-950">Ada rekaman yang belum tersimpan</p>
+              <p className="mt-0.5 text-sm text-ink-700">
+                {ACTIVITY_META[draft.activityType].label} · {(draft.distanceM / 1000).toFixed(2)} km ·{" "}
+                {formatDurationClock(draft.movingSec)}. Simpan sekarang supaya masuk Riwayat.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="primary" size="sm" onClick={restoreDraft}>
+                Simpan rekaman
+              </Button>
+              <Button variant="secondary" size="sm" onClick={discardDraft}>
+                Buang
+              </Button>
+            </div>
           </div>
         )}
 
