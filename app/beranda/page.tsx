@@ -608,7 +608,10 @@ export default function DashboardPage() {
                       <dl className="mt-5 divide-y divide-ink-100 border-y border-ink-100 text-sm">
                         {(
                           [
-                            ["Budget harian", summary.budget.daily_budget_idr],
+                            [
+                              summary.budget.is_default ? "Budget harian (bawaan)" : "Budget harian",
+                              summary.budget.daily_budget_idr,
+                            ],
                             ["Sisa minggu ini", summary.budget.remaining_week_idr],
                           ] as const
                         ).map(([label, value]) => (

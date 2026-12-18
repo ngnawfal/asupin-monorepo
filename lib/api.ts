@@ -1,3 +1,4 @@
+import type { KindPick, SlotPick } from "./meal";
 import { isGuardOff } from "./guardPref";
 import type {
   ActivityListResponse,
@@ -526,6 +527,8 @@ export const api = {
     title?: string;
     nutrition?: Nutrition;
     eaten_at?: string;
+    meal_slot?: SlotPick;
+    meal_kind?: KindPick;
   }) =>
     request<TrackerLogMutationResponse>("/tracker/log", {
       method: "POST",
@@ -544,6 +547,8 @@ export const api = {
       price_idr?: number;
       nutrition?: Nutrition;
       eaten_at?: string;
+      meal_slot?: SlotPick;
+      meal_kind?: KindPick;
     }
   ) =>
     request<TrackerLogMutationResponse>(`/tracker/logs/${id}`, {

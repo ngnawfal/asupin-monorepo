@@ -127,6 +127,8 @@ export interface UserProfile {
   body: ProfileBody;
   goal: Goal;
   daily_budget_idr: number;
+  /** False while the budget is still the Rp30.000 default the user never chose. */
+  daily_budget_set: boolean;
   other_conditions_note?: string | null;
   consent_training: boolean;
   medical_conditions: string[];
@@ -255,6 +257,8 @@ export interface DashboardSummary {
   exercise_recommendation?: ActivityRecommendation | null;
   budget: {
     daily_budget_idr: number;
+    /** True while the budget is the default Rp30.000 the user never chose. */
+    is_default: boolean;
     spent_today_idr: number;
     remaining_today_idr: number;
     weekly_budget_idr: number;
@@ -365,6 +369,10 @@ export interface TrackerLog {
   title: string;
   price_idr: number;
   nutrition: Nutrition;
+  /** Waktu makan chosen by the user; null = derived from the clock. */
+  meal_slot: "pagi" | "siang" | "malam" | null;
+  /** Jenis makanan chosen by the user; null = derived from calories. */
+  meal_kind: "berat" | "camilan" | null;
 }
 
 export interface DayTotals {
@@ -544,6 +552,8 @@ export interface WeeklyReportResponse {
   avg_calories_pct_of_target: number;
   total_spent_idr: number;
   weekly_budget_idr: number;
+  /** True while the budget is the default Rp30.000 a day the user never chose. */
+  budget_is_default: boolean;
   total_burned_calories?: number;
   total_distance_km?: number;
   total_activity_sessions?: number;

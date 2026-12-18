@@ -7,6 +7,20 @@ const LABEL: Record<string, string> = {
   Camilan: "Camilan",
 };
 
+const KIND_LABEL = { berat: "Makanan berat", camilan: "Camilan" } as const;
+
+/** Food-kind chip (heavy meal or snack): a separate idea from the meal slot. */
+export function KindChip({ kind, className = "" }: { kind: "berat" | "camilan"; className?: string }) {
+  const t = TONE[kind === "camilan" ? "coral" : "ink"];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${t.soft} text-ink-900 ${className}`}
+    >
+      {KIND_LABEL[kind]}
+    </span>
+  );
+}
+
 /** Meal-slot chip, same colour for the same slot everywhere. */
 export function SlotChip({ slot, className = "" }: { slot: string; className?: string }) {
   const tone = SLOT_TONE[slot] ?? "ink";

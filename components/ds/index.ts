@@ -5,6 +5,6 @@ export { LogoLockup, LogoMark } from "./LogoMark";
 export { Gauge, ProgressBar } from "./Progress";
 export { Receipt, ReceiptLine, ReceiptRule } from "./Receipt";
 export { Segmented } from "./Segmented";
-export { SlotChip } from "./SlotChip";
+export { KindChip, SlotChip } from "./SlotChip";
 export { StatCard, type StatTint } from "./StatCard";
 export { SLOT_TONE, TONE, TONE_VAR, type Tone } from "./tones";

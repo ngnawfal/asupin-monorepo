@@ -18,7 +18,6 @@ import {
   LocateFixed,
   MapPin,
   Mountain,
-  Navigation,
   Pause,
   Play,
   Plus,
@@ -43,6 +42,8 @@ import {
 } from "@/components/ds";
 import { RouteBuilderPanel } from "@/components/activity/RouteBuilderPanel";
 import { RouteMiniPreview } from "@/components/activity/RouteMiniPreview";
+import { RouteGuideCard } from "@/components/activity/RouteGuideCard";
+import { analyzeRoute, type RouteGuide } from "@/lib/routeGuide";
 import { ShareCardStudio } from "@/components/activity/ShareCardStudio";
 import { Drawer } from "@/components/admin/Dialogs";
 import { api, ApiError } from "@/lib/api";
@@ -133,6 +134,8 @@ export default function AktivitasPage() {
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [livePos, setLivePos] = useState<{ lat: number; lng: number; acc: number; ts: number } | null>(null);
+  const [routeGuide, setRouteGuide] = useState<RouteGuide | null>(null);
+  const guideProgressRef = useRef(0);
   const [recenterNonce, setRecenterNonce] = useState(0);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [sessionTitle, setSessionTitle] = useState("");
@@ -305,6 +308,20 @@ export default function AktivitasPage() {
       releaseWakeLock();
     };
   }, [stopGpsWatch, releaseWakeLock]);
+
+  // Guidance for the followed route: recomputed on every GPS fix. The previous progress is kept so
+  // loop routes (start = finish) do not jump to the wrong end.
+  useEffect(() => {
+    if (!guideRoute || !livePos) {
+      guideProgressRef.current = 0;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRouteGuide(null);
+      return;
+    }
+    const next = analyzeRoute(guideRoute.points, livePos, guideProgressRef.current);
+    if (next) guideProgressRef.current = next.progressM;
+    setRouteGuide(next);
+  }, [guideRoute, livePos]);
 
   // Passive live GPS lock while idle on Record or Routes tab so the user immediately sees
   // their pulsing blue dot on the map before pressing MULAI.
@@ -906,6 +923,8 @@ export default function AktivitasPage() {
                 <RunMap
                   points={points}
                   guidePoints={guideRoute?.points}
+                  guidePassed={routeGuide?.passed}
+                  guideTarget={routeGuide && routeGuide.state !== "on" && routeGuide.state !== "arrived" ? routeGuide.target : null}
                   currentLocation={livePos}
                   center={[location.lat, location.lng]}
                   recenterNonce={recenterNonce}
@@ -945,17 +964,12 @@ export default function AktivitasPage() {
                   </p>
                 )}
                 {guideRoute && (
-                  <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl bg-surface/95 py-1.5 pl-4 pr-1.5 text-[12px] text-ink-900 shadow-card">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Navigation className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden="true" />
-                      <span className="truncate">
-                        Ikuti rute <strong>{guideRoute.name}</strong> · {guideRoute.distanceKm.toFixed(2)} km
-                      </span>
-                    </div>
-                    <IconButton label="Lepas panduan rute" onClick={() => setGuideRoute(null)} className="!h-8 !w-8">
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </IconButton>
-                  </div>
+                  <RouteGuideCard
+                    name={guideRoute.name}
+                    guide={routeGuide}
+                    gpsDenied={Boolean(gpsError)}
+                    onClose={() => setGuideRoute(null)}
+                  />
                 )}
               </div>
             </div>
@@ -1018,6 +1032,8 @@ export default function AktivitasPage() {
               <RunMap
                 points={points}
                 guidePoints={guideRoute?.points}
+                guidePassed={routeGuide?.passed}
+                guideTarget={routeGuide && routeGuide.state !== "on" && routeGuide.state !== "arrived" ? routeGuide.target : null}
                 currentLocation={livePos}
                 center={[location.lat, location.lng]}
                 recenterNonce={recenterNonce}
@@ -1059,7 +1075,16 @@ export default function AktivitasPage() {
                   )}
                 </span>
               </div>
-              {gpsError && (
+              {guideRoute && (
+                <RouteGuideCard
+                  name={guideRoute.name}
+                  guide={routeGuide}
+                  gpsDenied={Boolean(gpsError)}
+                  onClose={() => setGuideRoute(null)}
+                  className="absolute inset-x-3 top-[calc(max(12px,env(safe-area-inset-top))+48px)] z-10"
+                />
+              )}
+              {gpsError && !guideRoute && (
                 <p role="alert" className="absolute inset-x-3 top-[calc(max(12px,env(safe-area-inset-top))+44px)] z-10 rounded-2xl bg-coral-soft/95 px-4 py-2.5 text-[13px] text-ink-900 shadow-card">
                   {gpsError}
                 </p>

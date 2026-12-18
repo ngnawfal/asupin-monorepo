@@ -141,7 +141,7 @@ export default function OnboardingPage() {
   const [weightKg, setWeightKg] = useState("65");
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>("light");
   const [goal, setGoal] = useState<Goal>("maintain");
-  const [dailyBudget, setDailyBudget] = useState("30000");
+  const [dailyBudget, setDailyBudget] = useState("");
   const [medicalConditions, setMedicalConditions] = useState<string[]>([]);
   const [allergies, setAllergies] = useState<string[]>([]);
   const [avoidFoods, setAvoidFoods] = useState<string[]>([]);
@@ -221,7 +221,7 @@ export default function OnboardingPage() {
         weight_kg: Number(weightKg),
         activity_level: activityLevel,
         goal,
-        daily_budget_idr: Number(dailyBudget) || 30000,
+        daily_budget_idr: dailyBudget.trim() ? Number(dailyBudget) : undefined,
         medical_conditions: medicalConditions,
         allergies,
         avoid_foods: avoidFoods,
@@ -449,7 +449,7 @@ export default function OnboardingPage() {
                 id="ob-daily_budget_idr"
                 label="Budget makan per hari"
                 error={errors.daily_budget_idr}
-                hint="Kosongkan untuk memakai Rp30.000."
+                hint="Opsional. Kosongkan untuk memakai Rp30.000 per hari; bisa diubah nanti di Profil."
               >
                 <div className="relative">
                   <span className={`${unitClass} left-4`}>Rp</span>
@@ -459,6 +459,7 @@ export default function OnboardingPage() {
                     inputMode="numeric"
                     step="1000"
                     min="3000"
+                    placeholder="30000"
                     value={dailyBudget}
                     onChange={(e) => {
                       setDailyBudget(e.target.value);

@@ -8,7 +8,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Cookie,
   Drumstick,
   Edit3,
   Flame,
@@ -33,6 +32,7 @@ import {
   CardHeader,
   IconButton,
   Segmented,
+  KindChip,
   SLOT_TONE,
   SlotChip,
   StatCard,
@@ -45,6 +45,20 @@ import {
 } from "@/components/ui/MedicalBadge";
 import { useApp } from "@/components/providers/AppProvider";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import {
+  AUTO_PICK,
+  KIND_NAME,
+  SLOT_NAME,
+  kindPickOf,
+  resolveKind,
+  resolveSlot,
+  slotPickOf,
+  type KindPick,
+  type MealKind,
+  type MealPick,
+  type MealSlot,
+  type SlotPick,
+} from "@/lib/meal";
 import { api, ApiError } from "@/lib/api";
 import {
   formatDateID,
@@ -66,16 +80,17 @@ const SOURCE_LABELS: Record<string, string> = {
   plan: "Tanggal Tua",
 };
 
-type Slot = "Pagi" | "Siang" | "Malam" | "Camilan";
+type Slot = MealSlot;
 type SlotFilter = "all" | Slot;
+type KindFilter = "all" | MealKind;
 
-const SLOTS: Slot[] = ["Pagi", "Siang", "Malam", "Camilan"];
+const SLOTS: Slot[] = ["Pagi", "Siang", "Malam"];
+const KINDS: MealKind[] = ["berat", "camilan"];
 
 const SLOT_ICON: Record<Slot, LucideIcon> = {
   Pagi: Sunrise,
   Siang: Sun,
   Malam: Moon,
-  Camilan: Cookie,
 };
 
 /** Desktop table columns: menu, kategori, kalori, protein, harga, aksi. */
@@ -92,18 +107,6 @@ const LABEL = "mb-1.5 block text-[12px] font-medium text-ink-600";
 
 const NAV_BTN =
   "press inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-ink-50 hover:text-ink-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
-
-/** Display-only meal slot, read from the local hour the food was eaten. */
-function slotFromHour(h: number): Slot {
-  if (Number.isNaN(h) || h >= 22 || h < 4) return "Camilan";
-  if (h < 11) return "Pagi";
-  if (h < 17) return "Siang";
-  return "Malam";
-}
-
-function slotFromTime(iso: string): Slot {
-  return slotFromHour(new Date(iso).getHours());
-}
 
 function nowHHMM(): string {
   const d = new Date();
@@ -130,19 +133,29 @@ function buildEatenAt(dateIso: string, hhmm: string): string | undefined {
   return dt.toISOString();
 }
 
-const TIME_PRESETS: { slot: Slot; label: string; time: string }[] = [
-  { slot: "Pagi", label: "Sarapan", time: "08:00" },
-  { slot: "Siang", label: "Siang", time: "12:30" },
-  { slot: "Malam", label: "Malam", time: "19:00" },
-  { slot: "Camilan", label: "Camilan", time: "22:00" },
+const SLOT_PICKS: { value: SlotPick; label: string }[] = [
+  { value: "auto", label: "Otomatis" },
+  { value: "pagi", label: "Sarapan" },
+  { value: "siang", label: "Siang" },
+  { value: "malam", label: "Malam" },
 ];
 
+const KIND_PICKS: { value: KindPick; label: string }[] = [
+  { value: "auto", label: "Otomatis" },
+  { value: "berat", label: "Makanan berat" },
+  { value: "camilan", label: "Camilan" },
+];
+
+/** Clock time plus the two meal choices. Both choices default to automatic. */
 function MealTimeField({
   id,
   value,
   onChange,
   isToday,
   maxTime,
+  kcal = 0,
+  pick,
+  onPick,
   compact = false,
 }: {
   id: string;
@@ -150,56 +163,34 @@ function MealTimeField({
   onChange: (v: string) => void;
   isToday: boolean;
   maxTime: string;
+  /** Calories of the food being logged; decides the automatic kind. */
+  kcal?: number;
+  pick: MealPick;
+  onPick: (p: MealPick) => void;
   compact?: boolean;
 }) {
   const curHHMM = isToday ? maxTime : "23:59";
   const parsedHour = Number(value.split(":")[0]);
-  const activeSlot = Number.isNaN(parsedHour) ? "Siang" : slotFromHour(parsedHour);
+  const slot = resolveSlot(pick.slot === "auto" ? null : pick.slot, parsedHour);
+  const kind = resolveKind(pick.kind === "auto" ? null : pick.kind, kcal);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-[12px] font-medium text-ink-600">
-          Waktu makan
-        </label>
-        <SlotChip slot={activeSlot} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {isToday && (
-          <button
-            type="button"
-            onClick={() => onChange(nowHHMM())}
-            className="press h-8 rounded-full bg-ink-100 px-2.5 text-[11px] font-semibold text-ink-800 transition-colors hover:bg-ink-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            Sekarang
-          </button>
-        )}
-        {TIME_PRESETS.map((p) => {
-          const inFuture = isToday && p.time > curHHMM;
-          const active = value === p.time;
-          return (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={id} className="text-[12px] font-medium text-ink-600">
+            Jam makan
+          </label>
+          {isToday && (
             <button
-              key={p.slot}
               type="button"
-              disabled={inFuture}
-              title={
-                inFuture
-                  ? `${p.label} (${p.time}) belum masuk waktunya hari ini`
-                  : `${p.label} · ${p.time}`
-              }
-              onClick={() => onChange(p.time)}
-              className={`press h-8 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                inFuture
-                  ? "cursor-not-allowed bg-ink-50 text-ink-300"
-                  : active
-                    ? "cursor-pointer bg-forest text-white"
-                    : "cursor-pointer bg-ink-50 text-ink-700 ring-1 ring-inset ring-ink-200 hover:bg-ink-100"
-              }`}
+              onClick={() => onChange(nowHHMM())}
+              className="press h-8 rounded-full bg-ink-100 px-2.5 text-[11px] font-semibold text-ink-800 transition-colors hover:bg-ink-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              {p.label}
+              Sekarang
             </button>
-          );
-        })}
+          )}
+        </div>
         <input
           id={id}
           type="time"
@@ -208,10 +199,50 @@ function MealTimeField({
           onChange={(e) => {
             if (e.target.value) onChange(e.target.value);
           }}
-          className={`num ml-auto rounded-full px-3 text-[12px] font-semibold text-ink-950 ring-1 ring-inset ring-ink-200 focus:outline-none focus:ring-2 focus:ring-brand ${
-            compact ? "h-8 bg-white" : "h-8 bg-ink-50 focus:bg-white"
+          className={`num h-9 w-full rounded-full px-4 text-sm font-semibold text-ink-950 ring-1 ring-inset ring-ink-200 focus:outline-none focus:ring-2 focus:ring-brand ${
+            compact ? "bg-white" : "bg-ink-50 focus:bg-white"
           }`}
         />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-ink-600">Waktu makan</span>
+          <SlotChip slot={slot} />
+        </div>
+        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <Segmented
+            value={pick.slot}
+            onChange={(v) => onPick({ ...pick, slot: v })}
+            options={SLOT_PICKS}
+            label="Waktu makan"
+            size="sm"
+          />
+        </div>
+        {pick.slot === "auto" && (
+          <p className="text-[12px] text-ink-500">Otomatis dari jam makan: {SLOT_NAME[slot].toLowerCase()}.</p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-ink-600">Jenis makanan</span>
+          <KindChip kind={kind} />
+        </div>
+        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <Segmented
+            value={pick.kind}
+            onChange={(v) => onPick({ ...pick, kind: v })}
+            options={KIND_PICKS}
+            label="Jenis makanan"
+            size="sm"
+          />
+        </div>
+        {pick.kind === "auto" && (
+          <p className="text-[12px] text-ink-500">
+            Otomatis dari kalori: di bawah 300 kkal dianggap camilan, selebihnya makanan berat.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -366,6 +397,7 @@ export default function TrackerPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<SlotFilter>("all");
+  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
 
   useEffect(() => {
     // Tanggal dihitung di client agar tidak mismatch saat prerender.
@@ -379,6 +411,7 @@ export default function TrackerPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newTime, setNewTime] = useState("12:30");
+  const [newPick, setNewPick] = useState<MealPick>(AUTO_PICK);
   const [modalMaxTime, setModalMaxTime] = useState("23:59");
   const [newPrice, setNewPrice] = useState("10000");
   const [newCal, setNewCal] = useState("400");
@@ -392,6 +425,7 @@ export default function TrackerPage() {
   const [foodText, setFoodText] = useState("");
   const [textResult, setTextResult] = useState<AiFoodTextResponse | null>(null);
   const [textTime, setTextTime] = useState("12:30");
+  const [textPick, setTextPick] = useState<MealPick>(AUTO_PICK);
   const [textPrice, setTextPrice] = useState("15000");
   const [textLoading, setTextLoading] = useState(false);
   const [textError, setTextError] = useState<string | null>(null);
@@ -401,6 +435,7 @@ export default function TrackerPage() {
   const [editLog, setEditLog] = useState<TrackerLog | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editTime, setEditTime] = useState("12:30");
+  const [editPick, setEditPick] = useState<MealPick>(AUTO_PICK);
   const [editPrice, setEditPrice] = useState("");
   const [editCal, setEditCal] = useState("");
   const [editProtein, setEditProtein] = useState("");
@@ -445,6 +480,7 @@ export default function TrackerPage() {
     const cur = nowHHMM();
     setModalMaxTime(cur);
     setNewTime(isToday ? cur : "12:30");
+    setNewPick(AUTO_PICK);
     setAddOpen(true);
   }
 
@@ -452,6 +488,7 @@ export default function TrackerPage() {
     const cur = nowHHMM();
     setModalMaxTime(cur);
     setTextTime(isToday ? cur : "12:30");
+    setTextPick(AUTO_PICK);
     setAutoOpen(true);
   }
 
@@ -464,6 +501,8 @@ export default function TrackerPage() {
         title: newTitle.trim(),
         price_idr: Number(newPrice) || 0,
         eaten_at: buildEatenAt(date, newTime),
+        meal_slot: newPick.slot,
+        meal_kind: newPick.kind,
         nutrition: {
           calories: Number(newCal) || 0,
           protein_g: Number(newProtein) || 0,
@@ -518,6 +557,8 @@ export default function TrackerPage() {
         title: title.slice(0, 120),
         price_idr: Number(textPrice) || 0,
         eaten_at: buildEatenAt(date, textTime),
+        meal_slot: textPick.slot,
+        meal_kind: textPick.kind,
         nutrition: textResult.total_nutrition,
       });
       toast("Catatan otomatis berhasil disimpan!", "success");
@@ -541,6 +582,7 @@ export default function TrackerPage() {
     setEditLog(log);
     setEditTitle(log.title);
     setEditTime(isoToHHMM(log.eaten_at));
+    setEditPick({ slot: slotPickOf(log.meal_slot), kind: kindPickOf(log.meal_kind) });
     setEditPrice(String(log.price_idr));
     setEditCal(String(log.nutrition.calories));
     setEditProtein(String(log.nutrition.protein_g));
@@ -557,6 +599,8 @@ export default function TrackerPage() {
         title: editTitle.trim(),
         price_idr: Number(editPrice) || 0,
         eaten_at: buildEatenAt(editLog.local_date || date, editTime),
+        meal_slot: editPick.slot,
+        meal_kind: editPick.kind,
         nutrition: {
           calories: Number(editCal) || 0,
           protein_g: Number(editProtein) || 0,
@@ -604,22 +648,36 @@ export default function TrackerPage() {
     () =>
       (data?.logs ?? []).map((log) => ({
         log,
-        slot: slotFromTime(log.eaten_at),
+        slot: resolveSlot(log.meal_slot, new Date(log.eaten_at).getHours()),
+        kind: resolveKind(log.meal_kind, log.nutrition.calories),
       })),
     [data]
   );
 
   const counts = useMemo(() => {
-    const c: Record<Slot, number> = { Pagi: 0, Siang: 0, Malam: 0, Camilan: 0 };
-    for (const r of rows) c[r.slot] += 1;
-    return c;
+    const c: Record<Slot, number> = { Pagi: 0, Siang: 0, Malam: 0 };
+    const k: Record<MealKind, number> = { berat: 0, camilan: 0 };
+    for (const r of rows) {
+      c[r.slot] += 1;
+      k[r.kind] += 1;
+    }
+    return { slot: c, kind: k };
   }, [rows]);
 
-  const visible = filter === "all" ? rows : rows.filter((r) => r.slot === filter);
+  const filtered = filter !== "all" || kindFilter !== "all";
+  const filterLabel = [
+    filter === "all" ? null : SLOT_NAME[filter].toLowerCase(),
+    kindFilter === "all" ? null : KIND_NAME[kindFilter].toLowerCase(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const visible = rows.filter(
+    (r) => (filter === "all" || r.slot === filter) && (kindFilter === "all" || r.kind === kindFilter)
+  );
 
   // Jumlah baris: total server untuk "Semua", dijumlah ulang saat difilter.
   const shownTotals =
-    filter === "all" && totals
+    !filtered && totals
       ? {
           entries: totals.entries,
           calories: totals.calories,
@@ -724,7 +782,11 @@ export default function TrackerPage() {
 
   const filterOptions: { value: SlotFilter; label: string; count: number }[] = [
     { value: "all", label: "Semua", count: rows.length },
-    ...SLOTS.map((s) => ({ value: s as SlotFilter, label: s, count: counts[s] })),
+    ...SLOTS.map((s) => ({ value: s as SlotFilter, label: SLOT_NAME[s], count: counts.slot[s] })),
+  ];
+  const kindOptions: { value: KindFilter; label: string; count: number }[] = [
+    { value: "all", label: "Semua jenis", count: rows.length },
+    ...KINDS.map((k) => ({ value: k as KindFilter, label: KIND_NAME[k], count: counts.kind[k] })),
   ];
 
   return (
@@ -993,6 +1055,15 @@ export default function TrackerPage() {
                   size="sm"
                 />
               </div>
+              <div className="-mx-5 mb-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <Segmented
+                  value={kindFilter}
+                  onChange={setKindFilter}
+                  options={kindOptions}
+                  label="Saring menurut jenis makanan"
+                  size="sm"
+                />
+              </div>
 
               {/* Table head (desktop) */}
               <div
@@ -1011,16 +1082,18 @@ export default function TrackerPage() {
                 <div className="flex flex-col items-start gap-3 border-b border-ink-100 py-6 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-ink-600">
                     Belum ada catatan{" "}
-                    {filter === "all" ? "" : `di waktu ${filter.toLowerCase()}`} pada
-                    tanggal ini.
+                    {filtered ? `untuk ${filterLabel}` : ""} pada tanggal ini.
                   </p>
-                  <Button variant="ghost" size="sm" onClick={() => setFilter("all")}>
+                  <Button variant="ghost" size="sm" onClick={() => {
+                      setFilter("all");
+                      setKindFilter("all");
+                    }}>
                     Lihat semua
                   </Button>
                 </div>
               ) : (
                 <ul className="divide-y divide-ink-100 border-b border-ink-100">
-                  {visible.map(({ log, slot }) => {
+                  {visible.map(({ log, slot, kind }) => {
                     const time = formatTimeID(log.eaten_at);
                     const source = SOURCE_LABELS[log.source] || log.source;
                     const confirming = confirmId === log.id;
@@ -1051,6 +1124,7 @@ export default function TrackerPage() {
                             </p>
                             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                               <SlotChip slot={slot} />
+                              <KindChip kind={kind} />
                               <span className="num text-[12px] text-ink-700">
                                 {kcal(log.nutrition.calories)} kkal ·{" "}
                                 {grams(log.nutrition.protein_g)} g protein
@@ -1094,8 +1168,9 @@ export default function TrackerPage() {
                               </p>
                             </div>
                           </div>
-                          <span>
+                          <span className="flex flex-col items-start gap-1">
                             <SlotChip slot={slot} />
+                            <KindChip kind={kind} />
                           </span>
                           <span className="num text-right text-sm text-ink-950">
                             {kcal(log.nutrition.calories)}
@@ -1119,11 +1194,11 @@ export default function TrackerPage() {
                 className={`${BLEED} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4 md:grid md:gap-x-3 ${TABLE_COLS}`}
               >
                 <span className="text-[13px] font-semibold text-ink-950 md:col-span-2">
-                  {filter === "all"
+                  {!filtered
                     ? isToday
                       ? "Jumlah hari ini"
                       : "Jumlah tanggal ini"
-                    : `Jumlah ${filter.toLowerCase()}`}
+                    : `Jumlah ${filterLabel}`}
                   <span className="ml-2 font-normal text-ink-500">
                     {shownTotals.entries} catatan
                   </span>
@@ -1178,6 +1253,9 @@ export default function TrackerPage() {
               onChange={setNewTime}
               isToday={isToday}
               maxTime={modalMaxTime}
+              kcal={Number(newCal) || 0}
+              pick={newPick}
+              onPick={setNewPick}
             />
             <NumberField id="add-price" label="Harga (Rp)" value={newPrice} onChange={setNewPrice} step={500} />
             <div className="grid grid-cols-2 gap-3">
@@ -1230,6 +1308,9 @@ export default function TrackerPage() {
               onChange={setEditTime}
               isToday={(editLog.local_date || date) === todayIso}
               maxTime={modalMaxTime}
+              kcal={Number(editCal) || 0}
+              pick={editPick}
+              onPick={setEditPick}
             />
             <NumberField id="edit-price" label="Harga (Rp)" value={editPrice} onChange={setEditPrice} />
             <div className="grid grid-cols-2 gap-3">
@@ -1355,6 +1436,9 @@ export default function TrackerPage() {
                     onChange={setTextTime}
                     isToday={isToday}
                     maxTime={modalMaxTime}
+                    kcal={textResult.total_nutrition.calories}
+                    pick={textPick}
+                    onPick={setTextPick}
                     compact
                   />
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

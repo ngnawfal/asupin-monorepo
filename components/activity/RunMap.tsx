@@ -15,6 +15,10 @@ export interface LivePosition {
 interface RunMapProps {
   points: TrackPoint[];
   guidePoints?: RouteCoord[];
+  /** Part of the guide route already covered, drawn faded over it. */
+  guidePassed?: RouteCoord[];
+  /** Nearest point of the guide route; a dashed line leads there from the user when set. */
+  guideTarget?: RouteCoord | null;
   /** Live user GPS position (shown as a pulsing blue dot even before recording starts). */
   currentLocation?: LivePosition | null;
   center?: [number, number];
@@ -47,6 +51,8 @@ function makeUserDotIcon(recording: boolean): L.DivIcon {
 export function RunMap({
   points,
   guidePoints,
+  guidePassed,
+  guideTarget = null,
   currentLocation = null,
   center = [-6.9932, 110.4203],
   live = false,
@@ -59,6 +65,9 @@ export function RunMap({
   const mapRef = useRef<L.Map | null>(null);
   const guideBgRef = useRef<L.Polyline | null>(null);
   const guideFgRef = useRef<L.Polyline | null>(null);
+  const guidePassedRef = useRef<L.Polyline | null>(null);
+  const guideLeadRef = useRef<L.Polyline | null>(null);
+  const fittedGuideRef = useRef<RouteCoord[] | null>(null);
   const bgPolylineRef = useRef<L.Polyline | null>(null);
   const fgPolylineRef = useRef<L.Polyline | null>(null);
   const startMarkerRef = useRef<L.CircleMarker | null>(null);
@@ -103,6 +112,22 @@ export function RunMap({
       lineJoin: "round",
     }).addTo(map);
 
+    guidePassedRef.current = L.polyline([], {
+      color: "#94a3b8",
+      weight: 4,
+      opacity: 0.95,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+
+    guideLeadRef.current = L.polyline([], {
+      color: "#f97316",
+      weight: 4,
+      opacity: 0.95,
+      dashArray: "2 9",
+      lineCap: "round",
+    }).addTo(map);
+
     bgPolylineRef.current = L.polyline([], {
       color: "#ffffff",
       weight: 9,
@@ -134,6 +159,9 @@ export function RunMap({
       mapRef.current = null;
       guideBgRef.current = null;
       guideFgRef.current = null;
+      guidePassedRef.current = null;
+      guideLeadRef.current = null;
+      fittedGuideRef.current = null;
       bgPolylineRef.current = null;
       fgPolylineRef.current = null;
       startMarkerRef.current = null;
@@ -157,6 +185,16 @@ export function RunMap({
     ]);
     guideBgRef.current?.setLatLngs(guideLatLngs);
     guideFgRef.current?.setLatLngs(guideLatLngs);
+    guidePassedRef.current?.setLatLngs((guidePassed ?? []).map((p) => [p.lat, p.lng]));
+    guideLeadRef.current?.setLatLngs(
+      guideTarget && curLat !== null && curLng !== null
+        ? [
+            [curLat, curLng],
+            [guideTarget.lat, guideTarget.lng],
+          ]
+        : []
+    );
+    if (guideLatLngs.length < 2) fittedGuideRef.current = null;
 
     const latLngs: [number, number][] = points.map((p) => [p.lat, p.lng]);
     // While actively recording, connect the last kept point to the live GPS position so the trail looks immediate
@@ -230,9 +268,15 @@ export function RunMap({
         endMarkerRef.current = null;
       }
 
-      if (guideLatLngs.length >= 2) {
+      if (guideLatLngs.length >= 2 && fittedGuideRef.current !== guidePoints) {
+        // Frame the whole route once, plus the user so the way to the start is visible.
+        // Not on every GPS tick, or the map would snap back while the user pans it.
+        fittedGuideRef.current = guidePoints ?? null;
         const bounds = L.latLngBounds(guideLatLngs);
+        if (curLat !== null && curLng !== null) bounds.extend([curLat, curLng]);
         map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+      } else if (guideLatLngs.length >= 2 && !live) {
+        // Route already framed: leave the viewport to the user.
       } else if (curLat !== null && curLng !== null) {
         if (!didInitialCenterRef.current || live) {
           didInitialCenterRef.current = true;
@@ -245,7 +289,7 @@ export function RunMap({
         map.setView([centerLat, centerLng], 15);
       }
     }
-  }, [points, guidePoints, centerLat, centerLng, curLat, curLng, live]);
+  }, [points, guidePoints, guidePassed, guideTarget, centerLat, centerLng, curLat, curLng, live]);
 
   // Update pulsing "My Location" dot & accuracy halo whenever GPS position updates
   useEffect(() => {

@@ -237,7 +237,10 @@ export default function ProfilPage() {
         birth_date: birthDate,
         activity_level: activityLevel,
         goal,
-        daily_budget_idr: Number(dailyBudget),
+        // Only send the budget when the user actually changed it, so saving the profile
+        // never turns the default into a budget they "chose".
+        daily_budget_idr:
+          profile && Number(dailyBudget) === profile.daily_budget_idr ? undefined : Number(dailyBudget),
         other_conditions_note: otherNote.trim(),
         consent_training: consentTraining,
       });
@@ -523,6 +526,11 @@ export default function ProfilPage() {
                       className={`${INPUT} num pl-11`}
                     />
                   </div>
+                  {profile && !profile.daily_budget_set && (
+                    <p className="mt-2 text-[13px] text-ink-500">
+                      Ini angka bawaan Asupin, bukan pilihanmu. Ubah sesuai uang makanmu per hari.
+                    </p>
+                  )}
                 </Field>
                 <Field id="pf-note" label="Kondisi lain yang tidak ada di daftar" className="sm:col-span-2">
                   <input

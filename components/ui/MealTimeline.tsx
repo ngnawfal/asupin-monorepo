@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveKind, resolveSlot } from "@/lib/meal";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -44,14 +45,6 @@ const SLOT_ICON: Record<string, LucideIcon> = {
   Malam: Moon,
   Camilan: Cookie,
 };
-
-/** Display-only meal slot from the local hour (same rule as the tracker page). */
-function slotFromHour(h: number): string {
-  if (Number.isNaN(h) || h >= 22 || h < 4) return "Camilan";
-  if (h < 11) return "Pagi";
-  if (h < 17) return "Siang";
-  return "Malam";
-}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const pct = (hour: number) => `${((hour - START) / SPAN) * 100}%`;
@@ -127,7 +120,11 @@ export function MealTimeline({ refreshKey, className = "" }: { refreshKey?: numb
     for (const log of data.logs) {
       const d = new Date(log.eaten_at);
       const hour = d.getHours() + d.getMinutes() / 60;
-      const slot = slotFromHour(d.getHours());
+      // A snack fills the "Camilan" reminder; any other food fills its own time-of-day slot.
+      const slot =
+        resolveKind(log.meal_kind, log.nutrition.calories) === "camilan"
+          ? "Camilan"
+          : resolveSlot(log.meal_slot, d.getHours());
       eaten.add(slot);
       events.push({
         key: `log-${log.id}`,

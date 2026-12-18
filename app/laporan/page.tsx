@@ -490,7 +490,9 @@ export default function LaporanPage() {
                   context={
                     overBudget
                       ? `Lewat ${formatRupiah(report.total_spent_idr - report.weekly_budget_idr)} dari budget`
-                      : `Budget ${formatRupiah(report.weekly_budget_idr)}`
+                      : report.budget_is_default
+                        ? `Budget bawaan ${formatRupiah(report.weekly_budget_idr)} · atur di Profil`
+                        : `Budget ${formatRupiah(report.weekly_budget_idr)}`
                   }
                   className="anim-rise max-sm:flex-col max-sm:items-start"
                   style={{ "--d": "120ms" } as React.CSSProperties}
