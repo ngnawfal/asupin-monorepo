@@ -28,7 +28,11 @@ Ditulis dengan Rust (Axum, SQLx, PostgreSQL + PostGIS).
   - `POST /ai/food-text`: catat makanan dari teks bebas. Gizi diambil dari tabel TKPI jika cocok, estimasi AI ditandai `ai_estimate`.
   - `POST /ai/chat`: chat meminta rekomendasi. AI hanya memilih dari kandidat yang sudah lolos filter, tidak bisa menambah menu atau mengubah harga dan gizi.
   - Jika LLM gagal atau timeout, rekomendasi biasa tetap dikembalikan.
-- **Quick Food Scan:** upload foto, deteksi makanan (YOLO), estimasi porsi, gizi, dan peringatan medis, lalu konfirmasi untuk membuat catatan. Aktif jika detector dikonfigurasi.
+- **Quick Food Scan:** upload foto, kenali makanan (SigLIP2 zero-shot, 388 label), estimasi porsi, gizi, dan peringatan medis, lalu konfirmasi untuk membuat catatan. Mengembalikan 3 alternatif dan `GET /foods/search` untuk koreksi. Aktif jika detector dikonfigurasi.
+- **Aktivitas dan rute:** sesi GPS dan manual (jarak, pace, split, kalori via MET), rute tersimpan, pemasangan titik rute ke jalan lewat OSRM (fallback garis lurus), dan rekomendasi olahraga dari surplus kalori.
+- **Wellbeing:** check-in mood/stres, skor mingguan, deteksi krisis yang hanya merujuk Healing119.id / 119 ext 8 / 112.
+- **Akun tamu, Google, dan push:** `POST /auth/guest` (dihapus 24 jam), `POST /auth/google`, Web Push (VAPID).
+- **Panel admin:** pengguna, warung, menu, aturan Medical Guard, tips, audit, notifikasi massal, dan pembaruan server.
 - **Edukasi:** tips gizi yang dipersonalisasi (kondisi medis dan tujuan) dengan bookmark.
 - **Privasi:** `DELETE /account` menghapus semua data user, EXIF foto dibuang, foto scan disimpan maksimal 90 hari kecuali user setuju dipakai untuk training.
 
@@ -40,10 +44,10 @@ flowchart LR
     CF --> API[api · Axum]
     API --> DOM[domain · logika murni]
     API --> DB[db · SQLx]
-    API --> VIS[vision · YOLO]
+    API --> VIS[vision · klien detektor]
     API -->|opsional| LLM[LLM API]
     DB --> PG[(PostgreSQL + PostGIS)]
-    VIS -->|sidecar HTTP / ONNX| MODEL[Model YOLO]
+    VIS -->|sidecar HTTP / ONNX| MODEL[SigLIP2 ONNX]
 ```
 
 Workspace Cargo:
@@ -52,7 +56,8 @@ Workspace Cargo:
 |---|---|
 | `crates/domain` | Logika murni tanpa IO: nutrisi (BMR/TDEE/makro), Medical Guard, skor rekomendasi, jam buka, solver Mode Tanggal Tua, matematika laporan. Mudah dites tanpa DB atau HTTP. |
 | `crates/db` | Repository SQLx (query runtime). Enum dibaca sebagai teks, geography lewat `ST_X/ST_Y`. |
-| `crates/vision` | Pra/pasca-proses YOLOv8 (letterbox, NMS), estimasi porsi, sanitasi gambar, detector HTTP dan ONNX (feature `onnx`). |
+| `crates/vision` | Pra/pasca-proses gambar, estimasi porsi, sanitasi gambar (EXIF dibuang), klien detector HTTP dan ONNX (feature `onnx`). |
+| `tools/food-detector` | Sidecar Python SigLIP2 (`server.py`) dan skrip kosakata, prompt, evaluasi, penyetelan. |
 | `crates/api` | Aplikasi Axum: routes, auth, error envelope, OpenAPI (utoipa), rate limit, layer LLM. |
 | `tools/seeder` | Migrasi, data demo (warung, menu, resep, tips), dan akun demo. |
 | `tools/importer` | Impor warung massal: `importer osm --lat --lng --radius` dan `importer csv --file places.csv`. |
@@ -65,7 +70,7 @@ Semua di bawah `/api/v1`. Selain `/auth/*` dan `/meta/*`, wajib header `Authoriz
 
 | Grup | Endpoint |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/guest`, `/auth/refresh`, `/auth/logout` |
 | Meta (publik) | `GET /meta/register-options`, `/meta/medical-options` |
 | Profil | `GET/PATCH /profile`, `POST /profile/nutri-setup`, `PUT /profile/medical`, `GET/PUT /profile/reminders`, `DELETE /account` |
 | Dashboard | `GET /dashboard/summary` |
@@ -73,7 +78,11 @@ Semua di bawah `/api/v1`. Selain `/auth/*` dan `/meta/*`, wajib header `Authoriz
 | Rekomendasi | `POST /recommendations/search`, `GET /recommendations/today` |
 | Tracker | `POST /tracker/log`, `GET /tracker/logs`, `PATCH/DELETE /tracker/logs/{id}` |
 | Planner | `POST /planner/survival-mode`, `GET /planner/survival-mode/latest` |
-| AI | `POST /ai/chat`, `/ai/food-text`, `/ai/food-scan`, `/ai/food-scan/{scan_id}/confirm` |
+| AI | `POST /ai/chat`, `GET/DELETE /ai/chat/history`, `GET/DELETE /ai/chat/memory`, `POST /ai/food-text`, `/ai/food-scan`, `/ai/food-scan/{scan_id}/confirm`, `GET /foods/search` |
+| Aktivitas | `GET/POST /activity/sessions`, `GET/DELETE /activity/sessions/{id}`, `GET/POST /activity/routes`, `DELETE /activity/routes/{id}`, `POST /activity/route-snap`, `GET /activity/recommendation` |
+| Wellbeing | `GET/POST /wellbeing/mood`, `DELETE /wellbeing/mood/{id}` |
+| Push | `POST/DELETE /push/subscribe`, `POST /push/test`, `GET /push/vapid-key` |
+| Admin | `/admin/*` (khusus peran admin): overview, users, vendors, menus, guard-rules, tips, audit, push/broadcast, deploy |
 | Edukasi | `GET /education/tips`, `/education/bookmarks`, `POST/DELETE /education/tips/{id}/bookmark` |
 | Laporan | `GET /reports/weekly` |
 | Infra (root) | `GET /health`, `/ready` |
@@ -169,15 +178,15 @@ Warung hasil sinkronisasi membawa `maps_url`, foto tempat, rating, jumlah ulasan
 
 ## Food scan (opsional)
 
-Scan tidak aktif secara default (`DETECTOR=none`, endpoint menjawab 503). Untuk mengaktifkan, siapkan model YOLOv8 hasil ekspor ONNX beserta `labels.json`, lalu pilih:
-- `DETECTOR=http` dengan sidecar Python/Ultralytics yang menyediakan `POST /detect` dan `GET /health`, atau
-- `DETECTOR=onnx` dan build `cargo build -p api --features onnx` (butuh ONNX Runtime di mesin).
+Scan tidak aktif secara default (`DETECTOR=none`, endpoint menjawab 503). Untuk mengaktifkan, jalankan sidecar di `tools/food-detector` (`pip install -r requirements.txt`, taruh `vision_model_quantized.onnx` dan `text_embeddings.npz` di folder `DETECTOR_MODELS_DIR` (default `models`; embedding dibuat dengan `build_embeddings.py`, berkas model besar tidak disertakan di repo), lalu `uvicorn server:app --port 9000`) dan setel:
+- `DETECTOR=http` dan `DETECTOR_URL=http://localhost:9000` (sidecar menyediakan `POST /detect` dan `GET /health`), atau
+- `DETECTOR=onnx` dan build `cargo build -p api --features onnx` (butuh ONNX Runtime di mesin dan model yang kompatibel).
 
-Label kelas model dipetakan ke tabel `food_items.yolo_label`. Hasil scan selalu `needs_confirmation: true` karena porsi dari foto 2D hanyalah estimasi.
+Sidecar mencocokkan foto dengan embedding teks 388 label (`build_vocab.py` membangun kosakata dan prompt, `evaluate.py` mengukur akurasi). Label dipetakan ke tabel `food_items`. Hasil scan selalu `needs_confirmation: true` karena porsi dari foto 2D hanyalah estimasi, dan hidangan yang tampak mirip masih bisa tertukar.
 
 ## Data demo
 
-`seed/` berisi data **sintetis** untuk pengembangan: 30 warung contoh di sekitar titik demo, 100 menu dengan komposisi bahan bergaya TKPI, 23 resep masak kos, dan 24 tips. Nilai gizi dan harga bukan hasil survei. Ganti dengan data nyata (TKPI Kemenkes, survei warung) sebelum dipakai pengguna sungguhan, dan tinjau aturan Medical Guard bersama ahli gizi.
+`seed/` berisi data untuk pengembangan, termasuk 47 resep masak kos, tips gizi, dan kosakata hidangan scan. Menu dan harga warung contoh bersifat **sintetis atau estimasi**. Nilai gizi dan harga bukan hasil survei. Ganti dengan data nyata (TKPI Kemenkes, survei warung) sebelum dipakai pengguna sungguhan, dan tinjau aturan Medical Guard bersama ahli gizi.
 
 ## Catatan dan batasan
 
